@@ -12,8 +12,8 @@ still available, and must say **functionality** or **performance** in the
 inventory. A performance row is incomplete without a quantified A/B.
 
 The web build currently pins gl4es commit
-`a025615bc79ac43ec911dced8fe5b8eb45a0b72d` (upstream `master`, 2026-10-15), which
-already contains nine of the original seventeen patches - see
+`2037865590d410bcd7b8d1f22b841472ed6d39ac` (upstream `master`, 2026-10-23), which
+already contains twelve of the original seventeen patches - see
 [Landed upstream](#landed-upstream). Patches are applied in the order
 listed in `GL4ES_PATCHES` in `scripts/web-deps.sh`. That script stamps the pin
 SHA plus a hash of every patch file; a mismatch resets the managed
@@ -29,16 +29,13 @@ functionality patch) and the change exists to cut a measured cost. Performance
 numbers are browser-, scene-, and viewport-specific; they are attribution for
 the workload named in the row, not universal multipliers.
 
-Eight patches: five functionality, three performance.
+Five patches: three functionality, two performance.
 
 | Patch | Kind | Why applied | Measured |
 |---|---|---|---|
 | `gl4es-accum-fbo.patch` | functionality | Implement the accumulation buffer with an internal FBO instead of stubbing `glAccum`. Without it, web either paid N scene passes for the last image only, or (after detection) disabled Accum AA / Blur entirely. | - |
 | `gl4es-accum-deferred-return.patch` | performance | Cache LOAD/ACCUM snapshots and reduce their weights once at RETURN, dropping the per-sample RGBA16F read/modify/write chain. | In-app Chromium/WebGL2, default logo, 1280x676, 16x accum AA + 4x canvas MSAA: **33.962 -> 37.035 FPS (+9.05%)**, mean callback **29.444 -> 27.002 ms (-2.443 ms)**. |
 | `gl4es-accum-deferred-scissor.patch` | performance | Size and copy deferred samples to the WebGL scene scissor so the code-panel area is not snapshotted. | Same run, incremental over deferred RETURN: **37.035 -> 38.545 FPS (+4.08%)**, **27.002 -> 25.944 ms (-1.058 ms)**. Together with RETURN: **+13.49%**, **-3.500 ms/frame**. |
-| `gl4es-polygon-line-drawarrays.patch` | performance | Avoid Emscripten's client-index upload and JavaScript index-range scan for polygon-mode lines by expanding edges and issuing `glDrawArrays`. | Aurora observatory, paused, `t = 0`: plain wireframe **28.5 -> 60.0 FPS** (display cap). Hidden-line, vertex outlines, and polygon highlight went from bottlenecked to **60 FPS**. Unpatched wireframe spent ~35 ms/frame, **28.71 ms** of it in `bufferSubData` (~128 ELEMENT_ARRAY_BUFFER uploads). |
-| `gl4es-polygon-line-quad-edges.patch` | functionality | Draw quad and quad-strip boundary edges under polygon-mode lines instead of the triangulation's spokes and diagonals. | - |
-| `gl4es-edge-flag.patch` | functionality | Implement `glEdgeFlag`: build polygon-mode line edges from the original primitive topology and drop the suppressed ones. Upstream stubbed the call, so tessellated outlines showed every interior diagonal. | - |
 | `gl4es-polygon-offset-line.patch` | functionality | Shadow `GL_POLYGON_OFFSET_LINE` (not a GLES enum) and apply a projection-row depth bias around polygon-mode line draws so vertex outlines are not a silent `GL_INVALID_ENUM`. | - |
 | `gl4es-line-width-quads.patch` | functionality | Expand `glLineWidth` > 1 into screen-space quads on stacks whose `ALIASED_LINE_WIDTH_RANGE` is `[1, 1]` (ANGLE / WebGL). Without it every `glLineWidth` is a no-op. | - |
 
@@ -47,8 +44,8 @@ Eight patches: five functionality, three performance.
 Merged into ptitSeb/gl4es from the `drewwoods/gl4es` fork (the upstreaming
 effort is [gl4es#515](https://github.com/ptitSeb/gl4es/issues/515)) and
 deleted here when the pin moved past their merge (`a444cc94` for #517-#520,
-`ec16bedd` for #521, `a025615b` for #522). Their investigation-log entries
-below stay as history.
+`ec16bedd` for #521, `a025615b` for #522, `20378655` for #524). Their
+investigation-log entries below stay as history.
 
 | Patch | Upstream | Notes |
 |---|---|---|
@@ -61,6 +58,9 @@ below stay as history.
 | `gl4es-color-material-face.patch` | #521 | Split into two commits (track the selected face; answer and save `GL_COLOR_MATERIAL_FACE` / `_PARAMETER`); same code. |
 | `gl4es-point-smooth.patch` | #522 | Same code, plus a comment commit marking where point smoothing and the `GL_POINT_SIZE_MAX` default of 32 differ from GL. |
 | `gl4es-point-size-batch.patch` | #522 | Same PR. #522 also computes the fixed-function eye-space position in highp, which gl-repl never carried; it changes nothing in the web catalog. |
+| `gl4es-polygon-line-drawarrays.patch` | [#524](https://github.com/ptitSeb/gl4es/pull/524) | Restricted upstream to Emscripten: native drivers avoid the extra array expansion. Original web measurement: Aurora observatory wireframe **28.5 -> 60.0 FPS** (display cap), removing ~28.71 ms/frame of client-index uploads. |
+| `gl4es-polygon-line-quad-edges.patch` | #524 | Same quad and quad-strip boundary reconstruction. |
+| `gl4es-edge-flag.patch` | #524 | Upstream also ignores edge flags for quad strips, as GL requires, and documents two remaining display-list limitations. The local allocation-test hooks were not upstreamed. |
 
 The pin also brought #516, an upstream fix for `glBitmap` clipping at the
 viewport's left edge (an out-of-bounds write the old pin had), and #513, an
@@ -70,6 +70,32 @@ The dated sections below are the investigation log. Every patch has a
 dated entry; the table and each patch file's leading prose are the quick
 reference. The 2026-07-15 performance pair is reconstructed
 from the original commit measurements so those numbers are not git-only.
+
+## 2026-10-23: re-pin to upstream `20378655`; PR07 patches retired
+
+[#524](https://github.com/ptitSeb/gl4es/pull/524) merged PR07
+(`pr-07-polygon-lines`), so the pin moved from `a025615b` to `20378655` and
+the polygon-line drawarrays, quad-boundary and edge-flag patches are gone.
+The accumulation patches and polygon-offset-line patch apply unchanged.
+The wide-line patch is rebased at its transient-array cleanup, preserving
+unconditional cleanup after the wide-line draw path.
+
+Compared with the retired patches, upstream restricts expanded line arrays
+to Emscripten, draws every quad-strip edge regardless of its edge flag, and
+adds TODOs for display lists that inherit an edge flag or restore it through
+`glPopAttrib(GL_CURRENT_BIT)`. The edge-flag coverage oracle now asserts
+the quad-strip rule. Its batch-growth case checks errors and nonempty,
+matching fill coverage through the public API, since upstream omits the
+local patch's allocation-test hooks.
+
+Validation: `make web`, `make test` (89 binaries, 36,555 assertions), the C99,
+ownership and doc-link guards, and the edge-flag / wide-line browser coverage
+oracles pass. A/B against the old pin plus eight patches finds no new GL
+oracle failures (including the same 119 unlisted inspector failures on both
+sides). The full A/B rerun under `caffeinate -is` passes: all eight rendering
+pixel oracles pass, with no significant timing regressions, and all 43 web
+catalog examples are pixel-identical at frame 300. Reports are in
+`build/gl4es-ab-pr07-merged/`.
 
 ## 2026-10-15: re-pin to upstream `a025615b`; the point patches retired
 
@@ -178,7 +204,7 @@ Upstream gl4es carries a `TODO` at each of the three spots (from #517), and
 
 ## 2026-08-24: `glEdgeFlag` under polygon-mode lines
 
-Patch: [`gl4es-edge-flag.patch`](gl4es-edge-flag.patch)
+Patch: `gl4es-edge-flag.patch` (retired in [#524](https://github.com/ptitSeb/gl4es/pull/524)).
 
 Kind: functionality.
 
@@ -319,7 +345,7 @@ noted rather than touched.
 
 ## 2026-08-24: quad and quad-strip boundary edges under polygon-mode lines
 
-Patch: [`gl4es-polygon-line-quad-edges.patch`](gl4es-polygon-line-quad-edges.patch)
+Patch: `gl4es-polygon-line-quad-edges.patch` (retired in [#524](https://github.com/ptitSeb/gl4es/pull/524)).
 
 Kind: functionality.
 
@@ -627,7 +653,7 @@ client-side state to flush on. No symptom chased down yet.
 
 ## 2026-08-02: polygon-mode lines via `glDrawArrays`
 
-Patch: [`gl4es-polygon-line-drawarrays.patch`](gl4es-polygon-line-drawarrays.patch)
+Patch: `gl4es-polygon-line-drawarrays.patch` (retired in [#524](https://github.com/ptitSeb/gl4es/pull/524)).
 
 Kind: performance.
 

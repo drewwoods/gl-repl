@@ -63,9 +63,9 @@ license text, reproduced verbatim from `third_party/freeglut/COPYING`:
   `third_party/web/gl4es/` (not vendored in-tree - the build is
   toolchain-specific to the pinned Emscripten SDK). Pinned SHA recorded in
   `third_party/web/PINNED.txt` after a build; default pin at time of writing
-  is `a025615bc79ac43ec911dced8fe5b8eb45a0b72d`.
+  is `2037865590d410bcd7b8d1f22b841472ed6d39ac`.
 - **Local patches:** applied by `scripts/web-deps.sh` after cloning, before
-  building, in this order. Nine earlier ones are upstream since #517-#522
+  building, in this order. Twelve earlier ones are upstream since #517-#524
   (listed in `packaging/web/patches/README.md`); these are the rest, also
   carried on the `drewwoods/gl4es` fork while they go upstream:
   - `packaging/web/patches/gl4es-accum-fbo.patch` - implement the
@@ -84,17 +84,6 @@ license text, reproduced verbatim from `third_party/freeglut/COPYING`:
     LOAD/ACCUM snapshots and reduce their weights once at RETURN.
   - `packaging/web/patches/gl4es-accum-deferred-scissor.patch` - size and
     copy deferred samples to the WebGL scene scissor.
-  - `packaging/web/patches/gl4es-polygon-line-drawarrays.patch` - expand
-    polygon-mode edges to `glDrawArrays` instead of client-indexed
-    `glDrawElements`.
-  - `packaging/web/patches/gl4es-polygon-line-quad-edges.patch` - draw a
-    quad's (and quad strip's) boundary edges under polygon-mode lines
-    instead of the triangulation's spokes and diagonals.
-  - `packaging/web/patches/gl4es-edge-flag.patch` - implement `glEdgeFlag`
-    (upstream a stub): polygon-mode line edges are built from the original
-    primitive topology and suppressed edges are dropped, so tessellated
-    outlines no longer show every interior diagonal. `GL_EDGE_FLAG` is
-    answered by the getter.
   - `packaging/web/patches/gl4es-polygon-offset-line.patch` - shadow
     `GL_POLYGON_OFFSET_LINE` and apply a projection-row depth bias
     around polygon-mode line draws so vertex outlines are not a

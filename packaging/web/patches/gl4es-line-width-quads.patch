@@ -778,10 +778,10 @@ index b5413cab..781406f0 100644
 +
  #endif // _GL4ES_LINE_H
 diff --git a/src/gl/listdraw.c b/src/gl/listdraw.c
-index 7143f9ee..925a6c80 100644
+index b33db282..97321cd0 100644
 --- a/src/gl/listdraw.c
 +++ b/src/gl/listdraw.c
-@@ -605,6 +605,7 @@ void draw_renderlist(renderlist_t *list) {
+@@ -619,6 +619,7 @@ void draw_renderlist(renderlist_t *list) {
      GLint needclean[MAX_TEX] = {0};
      bool stipple;
      int stipple_tmu;
@@ -789,7 +789,7 @@ index 7143f9ee..925a6c80 100644
      GLenum stipple_env;
      GLenum stipple_afunc;
      GLfloat stipple_aref;
-@@ -912,6 +913,9 @@ void draw_renderlist(renderlist_t *list) {
+@@ -926,6 +927,9 @@ void draw_renderlist(renderlist_t *list) {
              bind_stipple_tex();
              modeinit_t tmp; tmp.mode_init = list->mode_init; tmp.ilen=list->ilen?list->ilen:list->len;
              list->tex[stipple_tmu] = gen_stipple_tex_coords(list->vert, list->indices, list->mode_inits?list->mode_inits:&tmp, list->vert_stride, list->mode_inits?list->mode_init_len:1, (list->use_glstate)?(list->vert+8+stipple_tmu*4):NULL);
@@ -799,7 +799,7 @@ index 7143f9ee..925a6c80 100644
          }
          #define RS(A, len) if(glstate->texgenedsz[A]<len) {free(glstate->texgened[A]); glstate->texgened[A]=malloc(4*sizeof(GLfloat)*len); glstate->texgenedsz[A]=len; } use_texgen[A]=1
          // cannot use list->maxtex because some TMU can be using TexGen or point sprites...
-@@ -994,11 +998,83 @@ void draw_renderlist(renderlist_t *list) {
+@@ -1008,11 +1012,83 @@ void draw_renderlist(renderlist_t *list) {
  
          realize_textures(1);
  
@@ -884,15 +884,18 @@ index 7143f9ee..925a6c80 100644
                  use_vbo_array = list2VBO(list);
          }
          if (use_line_arrays && list->line_arrays == line_arrays &&
-@@ -1133,6 +1209,7 @@ void draw_renderlist(renderlist_t *list) {
+@@ -1147,8 +1223,8 @@ void draw_renderlist(renderlist_t *list) {
              listInactiveVBO(list, saved);
          if(use_line_vbo)
              listInactiveVBO(&line_vbo_view, line_saved);
+-        if (use_line_arrays && line_arrays == &transient_line_arrays)
+-            clear_line_arrays(&transient_line_arrays);
 +        } /* !wide_drew */
-         clear_line_arrays(&transient_line_arrays);
++        clear_line_arrays(&transient_line_arrays);
  
          #define TEXTURE(A) if (cur_tex!=A) {gl4es_glClientActiveTexture(A+GL_TEXTURE0); cur_tex=A;}
-@@ -1155,6 +1232,7 @@ void draw_renderlist(renderlist_t *list) {
+         if(hardext.esversion==1)
+@@ -1170,6 +1246,7 @@ void draw_renderlist(renderlist_t *list) {
              if(!list->use_glstate)   //TODO: avoid that malloc/free...
                  free(list->tex[stipple_tmu]);
              list->tex[stipple_tmu]=NULL;

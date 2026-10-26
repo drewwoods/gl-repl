@@ -304,7 +304,7 @@ gap this plan closes.
 
 Width 1.0 must stay a native `GL_LINES` draw. That is the
 polygon-mode / wireframe path
-[`gl4es-polygon-line-drawarrays.patch`](../../../packaging/web/patches/gl4es-polygon-line-drawarrays.patch)
+[gl4es's polygon-line optimization](https://github.com/ptitSeb/gl4es/pull/524)
 already made cheap.
 
 ## Current gl4es surfaces this will touch

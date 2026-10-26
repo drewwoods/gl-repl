@@ -32,14 +32,11 @@ ROOT="$(git rev-parse --show-toplevel)"
 WEB_DEPS_ROOT="$ROOT/third_party/web"
 
 GL4ES_URL="https://github.com/ptitSeb/gl4es.git"
-GL4ES_SHA="a025615bc79ac43ec911dced8fe5b8eb45a0b72d"
+GL4ES_SHA="2037865590d410bcd7b8d1f22b841472ed6d39ac"
 GL4ES_PATCHES=(
 	"$ROOT/packaging/web/patches/gl4es-accum-fbo.patch"
 	"$ROOT/packaging/web/patches/gl4es-accum-deferred-return.patch"
 	"$ROOT/packaging/web/patches/gl4es-accum-deferred-scissor.patch"
-	"$ROOT/packaging/web/patches/gl4es-polygon-line-drawarrays.patch"
-	"$ROOT/packaging/web/patches/gl4es-polygon-line-quad-edges.patch"
-	"$ROOT/packaging/web/patches/gl4es-edge-flag.patch"
 	"$ROOT/packaging/web/patches/gl4es-polygon-offset-line.patch"
 	"$ROOT/packaging/web/patches/gl4es-line-width-quads.patch"
 )

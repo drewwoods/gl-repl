@@ -1,7 +1,7 @@
 /* Correctness cases for the gl4es edge-flag emulation.
  *
  * This is a coverage oracle, not a timing benchmark. gl4es stubbed
- * glEdgeFlag to nothing, so polygon-mode lines drew every edge; the patch
+ * glEdgeFlag to nothing, so polygon-mode lines drew every edge; upstream now
  * records the flag per vertex and builds the boundary edges from the original
  * primitive topology, in vertex-specification order.
  *
@@ -27,10 +27,6 @@
 static int g_frame;
 static int g_failures;
 static char g_report[512];
-
-/* Internal web-oracle hook supplied by the edge-flag gl4es patch. */
-extern int gl4es_edgeflag_test_last_capacity(void);
-extern void gl4es_edgeflag_test_reset_capacity(void);
 
 static int coverage(void)
 {
@@ -374,14 +370,13 @@ static void test_quad_strip_boundary_edges(void)
         fail("quad strip is missing boundary edges", got, outline);
     report(" qstrip=%d/%d", got, outline);
 
-    /* clearing v0 suppresses the edge v0 -> v1, the first rung */
+    /* GL ignores edge flags for strips, so clearing v0 keeps every edge. */
     clear_scene();
     quad_strip_ladder(0);
     int flagged = finish_coverage();
-    int want = outline - rung;
-    if (flagged < want - slack || flagged > want + slack)
-        fail("quad strip: wrong edge suppressed", flagged, want);
-    report(" qstripflag=%d/%d", flagged, want);
+    if (flagged != got)
+        fail("quad strip honored an edge flag", flagged, got);
+    report(" qstripflag=%d/%d", flagged, got);
 }
 
 /* Edge flags are per-vertex state: a flag cleared for one primitive must not
@@ -439,8 +434,9 @@ static void test_fill_mode_ignores_flags(void)
 }
 
 /* A merger batch grows glstate->merger_cap beyond the default list capacity.
- * The next FILL list must size a pre-glBegin GL_FALSE edge array from that
- * merger capacity, not from its still-small per-list cap. */
+ * The next FILL list must handle a pre-glBegin GL_FALSE without an error or
+ * changed coverage. Check through the public API: upstream does not expose
+ * the old local patch's edge-array allocation hook. */
 static void emit_capacity_triangles(void)
 {
     const int triangles = 32;
@@ -456,10 +452,8 @@ static void emit_capacity_triangles(void)
     glEnd();
 }
 
-static void test_fill_prebegin_capacity(void)
+static void test_fill_prebegin_after_batch_growth(void)
 {
-    gl4es_edgeflag_test_reset_capacity();
-
     clear_scene();
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     emit_capacity_triangles();
@@ -471,7 +465,6 @@ static void test_fill_prebegin_capacity(void)
     glEdgeFlag(GL_FALSE);
     emit_capacity_triangles();
     int error = glGetError();
-    int capacity = gl4es_edgeflag_test_last_capacity();
     int all_false = finish_coverage();
 
     clear_scene();
@@ -482,11 +475,11 @@ static void test_fill_prebegin_capacity(void)
 
     if (error != GL_NO_ERROR)
         fail("prebegin GL_FALSE FILL raised an error", error, GL_NO_ERROR);
-    if (capacity < 96)
-        fail("prebegin GL_FALSE FILL edge storage was undersized", capacity, 96);
+    if (all_true <= 0)
+        fail("GL_FILL batch-growth calibration is empty", all_true, 1);
     if (all_false != all_true)
-        fail("GL_FILL capacity path changed coverage", all_false, all_true);
-    report3(" fill-capacity=%d/%d/%d", capacity, all_false, all_true);
+        fail("GL_FILL batch-growth path changed coverage", all_false, all_true);
+    report(" fill-growth=%d/%d", all_false, all_true);
 }
 
 /* glPushAttrib(GL_CURRENT_BIT) must save and restore the flag. */
@@ -649,7 +642,7 @@ static void display(void)
         test_quad_strip_boundary_edges();
         test_flag_is_per_vertex();
         test_fill_mode_ignores_flags();
-        test_fill_prebegin_capacity();
+        test_fill_prebegin_after_batch_growth();
         test_push_attrib_round_trip();
         test_getter();
         test_display_list_inherited_flag();
