@@ -68,21 +68,29 @@
 /* One wasm binary runs on every host OS, so the wheel-zoom profile picked
  * at compile time for native macOS/Linux (GLR_WHEEL_ZOOM_LOG_SPACE et al,
  * config.h) can't apply here - it's runtime state instead, defaulted to
- * the DETENT profile and switched to COCOA by
- * glr_camera_set_wheel_zoom_profile() (see glr_camera.h). */
+ * the DETENT profile and switched by glr_camera_set_wheel_zoom_profile()
+ * (see glr_camera.h). */
 static int   g_wheel_zoom_log_space = GLR_WHEEL_ZOOM_LOG_SPACE;
 static float g_wheel_zoom_step      = GLR_WHEEL_ZOOM_STEP;
 static float g_wheel_zoom_decay     = CAM_DECAY_ZOOM;
 
-void glr_camera_set_wheel_zoom_profile(int cocoa_like) {
-    if (cocoa_like) {
+void glr_camera_set_wheel_zoom_profile(int profile) {
+    switch (profile) {
+    case GLR_WHEEL_ZOOM_PROFILE_COCOA:
         g_wheel_zoom_log_space = 0;
         g_wheel_zoom_step = GLR_WHEEL_ZOOM_STEP_COCOA;
         g_wheel_zoom_decay = CAM_DECAY_ZOOM_COCOA;
-    } else {
+        break;
+    case GLR_WHEEL_ZOOM_PROFILE_PRECISE:
+        g_wheel_zoom_log_space = 1;
+        g_wheel_zoom_step = GLR_WHEEL_ZOOM_STEP_PRECISE;
+        g_wheel_zoom_decay = CAM_DECAY_ZOOM_PRECISE;
+        break;
+    default:
         g_wheel_zoom_log_space = 1;
         g_wheel_zoom_step = GLR_WHEEL_ZOOM_STEP_DETENT;
         g_wheel_zoom_decay = CAM_DECAY_ZOOM_DETENT;
+        break;
     }
 }
 

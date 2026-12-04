@@ -322,13 +322,16 @@
  * momentum tail, so it keeps the older additive dist += vel form tuned
  * for that stream (the COCOA profile).
  *
- * Both profiles are named unconditionally because Emscripten builds one
+ * Every profile is named unconditionally because Emscripten builds one
  * wasm binary for every host OS and cannot pick between them at compile
  * time the way native macOS/Linux builds do: glr_camera.c defaults to
- * DETENT there but switches to COCOA at runtime via
- * glr_camera_set_wheel_zoom_profile(), called once from
- * packaging/web/gl4es_bootstrap.c using the same navigator.platform sniff
- * that already drives that file's wheel-event damping (glrWheelDampen). */
+ * DETENT there and packaging/web/gl4es_bootstrap.c switches it at runtime
+ * via glr_camera_set_wheel_zoom_profile(). Apple hosts get COCOA once, at
+ * startup. Everywhere else the bridge picks per wheel event: a real notch
+ * stays DETENT, while a touchpad's precise pixel stream (a Windows
+ * Precision Touchpad, a libinput touchpad) is accumulated into ticks and
+ * zoomed under PRECISE - the same log-space curve at a tenth of the
+ * travel per tick. */
 #define GLR_WHEEL_ZOOM_STEP_COCOA 0.02f
 #define CAM_DECAY_ZOOM_COCOA 0.82f
 
@@ -340,6 +343,18 @@
  * its own. */
 #define GLR_WHEEL_ZOOM_STEP_DETENT 0.022f
 #define CAM_DECAY_ZOOM_DETENT 0.90f
+
+/* Log-space like DETENT, for ticks the web bridge accumulates from a
+ * touchpad's precise deltas (GLR_WHEEL_PRECISE_SCALE: ~10 px per tick).
+ * 0.004 / (1 - 0.82) = 0.022 e-folds per tick - a tenth of a DETENT notch,
+ * so ~100 px of touchpad travel (one Chromium wheel notch's worth of
+ * pixels) zooms as far as one notch. At the default distance of 5 that is
+ * also what the additive COCOA profile travels per tick (0.11 units), so a
+ * Windows touchpad matches a Mac one. The lower decay matches COCOA's:
+ * the event stream, plus the OS's own momentum tail, already supplies the
+ * glide that a lone detent has to synthesize. */
+#define GLR_WHEEL_ZOOM_STEP_PRECISE 0.004f
+#define CAM_DECAY_ZOOM_PRECISE 0.82f
 
 #if defined(__APPLE__) && !defined(__EMSCRIPTEN__)
 #define GLR_WHEEL_ZOOM_LOG_SPACE 0

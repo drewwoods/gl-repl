@@ -194,8 +194,9 @@ void glr_camera_mouse_event(int button, int state, int x, int y, int mods);
 
 /* Add zoom velocity from the scroll wheel. Accumulates into momentum;
  * applied in glr_camera_tick(). Units depend on the active wheel-zoom
- * profile (config.h's DETENT vs COCOA; see glr_camera_wheel_zoom_step()):
- * under DETENT the tick applies dist *= expf(vel), so one unit is one
+ * profile (config.h's DETENT / PRECISE vs COCOA; see
+ * glr_camera_wheel_zoom_step()): under DETENT and PRECISE the tick
+ * applies dist *= expf(vel), so one unit is one
  * e-fold of distance and the same delta covers the same fraction of the
  * range at any zoom level; under COCOA the tick stays additive
  * (dist += vel), tuned for a dense trackpad event stream. */
@@ -209,15 +210,25 @@ void glr_camera_add_zoom_velocity(float delta);
 float glr_camera_wheel_zoom_step(void);
 
 #ifdef __EMSCRIPTEN__
+/* Wheel-zoom profiles (see the profile block in config.h). The values
+ * are part of the JS contract: packaging/web/gl4es_bootstrap.c passes
+ * them as literals. */
+enum {
+    GLR_WHEEL_ZOOM_PROFILE_DETENT  = 0, /* log-space, one tick per notch */
+    GLR_WHEEL_ZOOM_PROFILE_COCOA   = 1, /* additive, Apple trackpad stream */
+    GLR_WHEEL_ZOOM_PROFILE_PRECISE = 2  /* log-space, accumulated touchpad */
+};
+
 /* Emscripten builds one wasm binary for every host OS, so the wheel-zoom
  * curve can't be fixed at compile time the way native macOS/Linux builds
- * are. Selects the COCOA profile (additive dist += vel, 0.02/0.82) when
- * cocoa_like is nonzero, else the DETENT profile (log-space
- * dist *= expf(vel), 0.022/0.90) - see the profile block in config.h.
- * Called once from packaging/web/gl4es_bootstrap.c using the same
- * navigator.platform sniff that already drives its wheel-event damping;
- * defaults to DETENT until that call lands. */
-void glr_camera_set_wheel_zoom_profile(int cocoa_like);
+ * are. gl4es_bootstrap.c selects COCOA once on Apple hosts; elsewhere it
+ * switches between DETENT and PRECISE per wheel event, before the
+ * callback that event produces, according to whether the event was a
+ * real notch or accumulated touchpad deltas. DETENT and PRECISE share
+ * log-space velocity units, so a switch mid-glide keeps the momentum
+ * meaningful. Defaults to DETENT until the first call lands; an unknown
+ * value selects DETENT. */
+void glr_camera_set_wheel_zoom_profile(int profile);
 #endif
 
 /* Update camera during drag - computes delta from internal pointer

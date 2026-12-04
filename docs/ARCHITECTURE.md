@@ -2280,6 +2280,14 @@ motion on the first frame - lower decay is snappier but more "stepped",
 higher is smoother but coasts longer. Rapid notches stack onto the
 velocity, so fast scrolls still travel quickly.
 
+On web one wasm binary serves every host, so the profile is runtime state
+(`glr_camera_set_wheel_zoom_profile()`), driven by the canvas wheel bridge in
+[`packaging/web/gl4es_bootstrap.c`](../packaging/web/gl4es_bootstrap.c):
+COCOA on Apple hosts; elsewhere DETENT for a real notch and PRECISE for ticks
+accumulated from a touchpad's pixel deltas (a tenth of a notch each). The
+bridge damps touchpads on every host - without it a Windows Precision
+Touchpad's event stream fired one full notch per DOM event.
+
 #### Filtering The REPL Program (rendering a modified view)
 
 Several render passes need to draw the user's geometry but **not exactly as

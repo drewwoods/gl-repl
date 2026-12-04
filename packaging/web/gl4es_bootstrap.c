@@ -21,8 +21,8 @@ __attribute__((weak)) void glr_ctrl_mousewheel(int wheel, int direction, int x, 
     (void)x;
     (void)y;
 }
-__attribute__((weak)) void glr_camera_set_wheel_zoom_profile(int cocoa_like) {
-    (void)cocoa_like;
+__attribute__((weak)) void glr_camera_set_wheel_zoom_profile(int profile) {
+    (void)profile;
 }
 #endif
 
@@ -109,6 +109,7 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
      * glutMouseWheelFunc extension. */
     EM_ASM({
         var wheelCallback = $0;
+        var zoomProfileCallback = $1;
 
         /* Wheel damping, mirroring the native freeglut Cocoa backend
          * (third_party/freeglut/src/cocoa/fg_window_cocoa.m, scrollWheel:).
@@ -126,7 +127,14 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
          * macOS as deltaMode 0 / deltaY ~100, the same pixel scale as the
          * trackpad's ~4, where Cocoa would report a non-precise +-1. So the
          * precise/discrete split has to be inferred per event -- gating on
-         * navigator.platform alone would scale a genuine notch to 10 ticks. */
+         * navigator.platform alone would scale a genuine notch to 10 ticks.
+         *
+         * The same holds off Apple: a Windows Precision Touchpad (Chromium's
+         * DirectManipulation path) or a libinput touchpad sends the same
+         * dense stream of small pixel deltas plus a momentum tail, and one
+         * tick per DOM event made a single swipe fly through dozens of lines
+         * or zoom notches. So the accumulator runs on every host; what stays
+         * Apple-only is the camera's additive COCOA curve (below). */
         var GLR_WHEEL_NOTCH = 1.0;      /* accumulated units per callback */
         var GLR_WHEEL_PRECISE_SCALE = 0.1;  /* == Cocoa's precise-delta scale */
         var GLR_WHEEL_LINES_PER_NOTCH = 3.0;
@@ -134,15 +142,12 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
         var GLR_WHEEL_MAX_TICKS = 8;    /* per event; Cocoa's while() is unbounded */
         var glrWheelAccum = 0.0;
 
-        /* Apple platforms are the ones whose native backend damps at all:
-         * X11/Win32 freeglut receive discrete notches (button 4/5 presses)
-         * with no accumulator, so matching native there means one tick per
-         * notch -- exactly what the undamped path already did. Keep the
-         * fallback conservative: unknown platform => previous behavior.
+        /* Apple hosts keep the camera's additive COCOA zoom curve, matching the
+         * native Cocoa backend the bridge was tuned against. iPadOS reports
+         * "MacIntel", which is fine (touch scroll wants the same curve).
          * userAgentData.platform is the non-deprecated spelling; navigator
-         * .platform still works everywhere and iPadOS reports "MacIntel",
-         * which is fine (touch scroll wants the same momentum damping). */
-        var glrWheelDampen = (function() {
+         * .platform still works everywhere. */
+        var glrWheelCocoaHost = (function() {
             var p = "";
             try {
                 if (navigator.userAgentData && navigator.userAgentData.platform)
@@ -154,17 +159,30 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
                    p.indexOf("ipad") >= 0;
         })();
 
-        /* glrWheelDampen already tells us whether this host matches native
-         * macOS/Cocoa's dense wheel-event stream vs a discrete-detent
-         * source (X11, Windows) - reuse that same sniff to pick the
-         * camera's wheel-zoom curve (glr_camera_set_wheel_zoom_profile(),
-         * app/glr_camera.h) instead of re-deriving platform separately. */
-        getWasmTableEntry($1)(glrWheelDampen ? 1 : 0);
+        /* glr_camera_set_wheel_zoom_profile() values (GLR_WHEEL_ZOOM_PROFILE_*,
+         * app/glr_camera.h). Everywhere but Apple the curve follows the
+         * event's source: a real notch zooms a DETENT step, a tick
+         * accumulated from touchpad pixels a PRECISE one (a tenth of the
+         * travel - ~100 px of touchpad is one notch). Both are log-space, so
+         * switching mid-glide keeps the momentum meaningful. Set before each
+         * callback, and only when it changes. */
+        var GLR_ZOOM_PROFILE_DETENT = 0;
+        var GLR_ZOOM_PROFILE_COCOA = 1;
+        var GLR_ZOOM_PROFILE_PRECISE = 2;
+        var glrZoomProfile = -1;
+
+        function glrSelectZoomProfile(precise) {
+            var want = glrWheelCocoaHost ? GLR_ZOOM_PROFILE_COCOA :
+                       (precise ? GLR_ZOOM_PROFILE_PRECISE : GLR_ZOOM_PROFILE_DETENT);
+            if (want === glrZoomProfile || !zoomProfileCallback) return;
+            glrZoomProfile = want;
+            getWasmTableEntry(zoomProfileCallback)(want);
+        }
+        glrSelectZoomProfile(false);
 
         /* Signed tick count for one event, or null if it carries no whole
          * notch and must go through the accumulator. */
-        function glrWheelDiscreteTicks(event) {
-            var mode = event.deltaMode;
+        function glrWheelDiscreteTicks(event, mode) {
             var wd;
             /* Line / page mode is only ever produced by a discrete wheel
              * (Firefox reports +-3 lines per notch on a real wheel; its
@@ -485,6 +503,10 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
             /* direction 1 = wheel up = zoom in (route_wheel negates it, and
              * glr_camera scales dist by exp(vel), so a negative delta pulls
              * the camera closer). Fingers spreading apart zoom in. */
+            /* Pinch was tuned against the per-platform curve (COCOA on
+             * Apple, DETENT elsewhere); keep it there even if the last wheel
+             * event left PRECISE selected. */
+            glrSelectZoomProfile(false);
             emitted = 0;
             while (d / glrPinchRefDist >= GLR_PINCH_STEP &&
                    emitted < GLR_PINCH_MAX_TICKS) {
@@ -573,27 +595,28 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
              * canvas; the CSS twin of this lives in packaging/web/shell.html. */
             canvas.style.touchAction = 'none';
             canvas.addEventListener('wheel', function(event) {
+                /* deltaMode before deltaY: Firefox reports a mouse notch in
+                 * line mode only to a listener that reads deltaMode first,
+                 * and converts it to pixels otherwise - which would send a
+                 * real notch down the precise path at ~10 ticks. */
+                var mode = event.deltaMode;
                 var p, ticks, dir, emitted;
                 focusCanvas();
                 event.preventDefault();
                 if (event.deltaY === 0) return;
                 p = canvasCoords(canvas, event);
 
-                /* direction 1 = scroll up; the router inverts it again in
-                 * glr_ctrl_mousewheel (route_wheel(x, y, -direction)). */
-                if (!glrWheelDampen) {
-                    callWheel(event.deltaY < 0 ? 1 : -1, p[0], p[1]);
-                    return;
-                }
-
-                ticks = glrWheelDiscreteTicks(event);
+                ticks = glrWheelDiscreteTicks(event, mode);
                 if (ticks === null)
                     glrWheelAccum += event.deltaY * GLR_WHEEL_PRECISE_SCALE;
                 else
                     glrWheelAccum += ticks * GLR_WHEEL_NOTCH;
+                glrSelectZoomProfile(ticks === null);
 
                 /* Sub-threshold remainder stays buffered instead of firing a
-                 * full tick -- the whole point of the native accumulator. */
+                 * full tick -- the whole point of the native accumulator.
+                 * direction 1 = scroll up; the router inverts it again in
+                 * glr_ctrl_mousewheel (route_wheel(x, y, -direction)). */
                 emitted = 0;
                 while (Math.abs(glrWheelAccum) >= GLR_WHEEL_NOTCH &&
                        emitted < GLR_WHEEL_MAX_TICKS) {

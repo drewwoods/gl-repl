@@ -124,6 +124,49 @@ static void test_camera_zoom_is_additive(void) {
 }
 #endif
 
+#ifdef __EMSCRIPTEN__
+/* The web bridge (packaging/web/gl4es_bootstrap.c) switches profiles at
+ * runtime: COCOA once on Apple hosts, else DETENT per mouse notch and
+ * PRECISE per accumulated touchpad tick. PRECISE must stay log-space (the
+ * bridge flips between it and DETENT mid-glide) and travel a tenth of a
+ * DETENT notch per tick, so ~100 px of touchpad zooms as far as a notch. */
+static void test_camera_web_wheel_zoom_profiles(void) {
+    float detent_travel, precise_travel;
+
+    glr_camera_set_wheel_zoom_profile(GLR_WHEEL_ZOOM_PROFILE_PRECISE);
+    ASSERT_FLOAT_NEAR("PRECISE selects its own step",
+                      glr_camera_wheel_zoom_step(),
+                      GLR_WHEEL_ZOOM_STEP_PRECISE, 1e-7f);
+    glr_camera_reset_default();
+    glr_camera_set(0.0f, 0.0f, 20.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    glr_camera_add_zoom_velocity(0.1f);
+    glr_camera_tick();
+    ASSERT_FLOAT_NEAR("PRECISE zoom is log-space",
+                      glr_camera().dist / 20.0f, expf(0.1f), 0.0001f);
+
+    detent_travel = GLR_WHEEL_ZOOM_STEP_DETENT / (1.0f - CAM_DECAY_ZOOM_DETENT);
+    precise_travel = GLR_WHEEL_ZOOM_STEP_PRECISE / (1.0f - CAM_DECAY_ZOOM_PRECISE);
+    ASSERT_TRUE("A PRECISE tick travels ~a tenth of a DETENT notch",
+                fabsf(precise_travel / detent_travel - 0.1f) < 0.01f);
+
+    glr_camera_set_wheel_zoom_profile(GLR_WHEEL_ZOOM_PROFILE_COCOA);
+    glr_camera_reset_default();
+    glr_camera_set(0.0f, 0.0f, 20.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    glr_camera_add_zoom_velocity(0.1f);
+    glr_camera_tick();
+    ASSERT_FLOAT_NEAR("COCOA zoom is additive",
+                      glr_camera().dist, 20.1f, 0.0001f);
+
+    glr_camera_set_wheel_zoom_profile(-1);
+    ASSERT_FLOAT_NEAR("An unknown profile falls back to DETENT",
+                      glr_camera_wheel_zoom_step(),
+                      GLR_WHEEL_ZOOM_STEP_DETENT, 1e-7f);
+
+    glr_camera_set_wheel_zoom_profile(GLR_WHEEL_ZOOM_PROFILE_DETENT);
+    glr_camera_reset_default();
+}
+#endif
+
 static void test_camera_easing_and_decay(void) {
     glr_camera_reset_default();
 
@@ -279,6 +322,9 @@ int main(void) {
     test_camera_zoom_is_proportional();
 #else
     test_camera_zoom_is_additive();
+#endif
+#ifdef __EMSCRIPTEN__
+    test_camera_web_wheel_zoom_profiles();
 #endif
     test_camera_easing_and_decay();
     test_camera_reconstruction_scope();
