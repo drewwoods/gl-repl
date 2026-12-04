@@ -52,6 +52,12 @@
 #include <string.h>
 #include <assert.h>
 
+static const UiMenuBarView *test_menu_bar_view(void) {
+    static UiMenuBarView view;
+    glr_ctrl_build_menu_bar_view(&view);
+    return &view;
+}
+
 static TestHarness g_harness = TEST_HARNESS_INIT;
 
 static GLCmd *test_ui_document_cmds(void) {
@@ -1070,11 +1076,11 @@ static void test_menu_bar(void) {
     ASSERT_GL_CALLS("menu bar render -> draws text", GL_STUB_glRasterPos2f, 2);
 
     /* Test hits */
-    ASSERT_TRUE("menu hit", ui_menu_bar_hit_test(20, 10).kind == UI_HIT_MENU_BUTTON);
+    ASSERT_TRUE("menu hit", ui_menu_bar_hit_test(test_menu_bar_view(), 20, 10).kind == UI_HIT_MENU_BUTTON);
     /* Pins are on the right side of the code panel.
      * With CP LEFT and frac 0.5, cp_w = 400.
      */
-    ASSERT_TRUE("pin hit", ui_menu_bar_hit_test(380, 10).kind == UI_HIT_PIN_BUTTON);
+    ASSERT_TRUE("pin hit", ui_menu_bar_hit_test(test_menu_bar_view(), 380, 10).kind == UI_HIT_PIN_BUTTON);
 
     /* Test dropdown. Web build exempt: menu_visible() hides menu 0 (File)
      * under __EMSCRIPTEN__, so it never opens and renders no rows. */
@@ -1087,7 +1093,7 @@ static void test_menu_bar(void) {
     ASSERT_GL_CALLS("dropdown render -> draws quads", GL_STUB_glBegin, 1);
 
     /* Dropdown item hit */
-    ASSERT_TRUE("dropdown item hit", ui_menu_bar_hit_test(20, 100).kind == UI_HIT_MENU_ITEM);
+    ASSERT_TRUE("dropdown item hit", ui_menu_bar_hit_test(test_menu_bar_view(), 20, 100).kind == UI_HIT_MENU_ITEM);
 #endif
 
     /* Test config menu */
@@ -1269,7 +1275,7 @@ static void test_ui_menu_bar_hit_test(void) {
     ui_state_code_panel_mut()->panel_frac = 0.5f;
 
     /* Outside menu bar entirely (well below it). */
-    UiHit h_none = ui_menu_bar_hit_test(20, 400);
+    UiHit h_none = ui_menu_bar_hit_test(test_menu_bar_view(), 20, 400);
     ASSERT_TRUE("menu bar miss -> NONE", h_none.kind == UI_HIT_NONE);
 
     /* Top-level menu button (File at left edge, my within bar). The
@@ -1277,14 +1283,14 @@ static void test_ui_menu_bar_hit_test(void) {
      * cmd_idx = menu_id; the controller does not read ui_menu_bar
      * state to distinguish a top-level click from a dropdown row. */
     ui_menu_bar_close();
-    UiHit h_menu = ui_menu_bar_hit_test(20, 10);
+    UiHit h_menu = ui_menu_bar_hit_test(test_menu_bar_view(), 20, 10);
     ASSERT_TRUE("menu top-level hit kind",
                 h_menu.kind == UI_HIT_MENU_BUTTON);
     ASSERT_TRUE("menu top-level cmd_idx is menu_id",
                 h_menu.cmd_idx >= 0 && h_menu.cmd_idx < 3);
 
     /* Pin button (right side, mx near right edge). */
-    UiHit h_pin = ui_menu_bar_hit_test(380, 10);
+    UiHit h_pin = ui_menu_bar_hit_test(test_menu_bar_view(), 380, 10);
     ASSERT_TRUE("pin hit kind", h_pin.kind == UI_HIT_PIN_BUTTON);
     ASSERT_TRUE("pin item_idx populated", h_pin.item_idx >= 0);
 
@@ -1293,7 +1299,7 @@ static void test_ui_menu_bar_hit_test(void) {
      * row. */
 #if !defined(__EMSCRIPTEN__)  /* menu 0 (File) is hidden on the web build */
     ui_menu_bar_set_open_menu(0, 0.0f); /* File menu */
-    UiHit h_row = ui_menu_bar_hit_test(20, 100);
+    UiHit h_row = ui_menu_bar_hit_test(test_menu_bar_view(), 20, 100);
     ASSERT_TRUE("dropdown row hit kind",
                 h_row.kind == UI_HIT_MENU_ITEM);
     ASSERT_TRUE("dropdown row cmd_idx is menu_id",

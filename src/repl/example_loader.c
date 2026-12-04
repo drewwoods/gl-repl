@@ -7,6 +7,8 @@
 #include "repl/command_store.h"
 #include "repl/examples.h"
 #include "repl/scenes.h"
+#include "repl/scene_load.h"
+#include "repl/scene_snapshot.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -107,7 +109,7 @@ static int example_cfg_slug_allowed(const char *slug) {
         : 0;
 }
 
-static int consume_example_cfg_header(const char *const *lines) {
+static int count_example_cfg_header(const char *const *lines) {
     int count = 0;
 
     while (lines && lines[count]) {
@@ -115,8 +117,6 @@ static int consume_example_cfg_header(const char *const *lines) {
 
         if (!example_cfg_extract_slug(lines[count], slug, sizeof(slug)))
             break;
-        if (example_cfg_slug_allowed(slug))
-            repl_state_parse_workspace_header_line(lines[count]);
         count++;
     }
 
@@ -146,29 +146,25 @@ static int apply_example_body_line(const char *line,
     return 1;
 }
 
-static void reset_example_load_state(int example_idx) {
+static void reset_example_document(void) {
     ReplCommandStore store = repl_command_store_live();
 
-    /* Ask the host to restore tutorial-mutated cfg before the example
-     * overwrites presentation cfg. The standalone demo leaves this bridge
-     * unset because it never starts tutorials. */
-    repl_dispatch_tutorial_teardown();
     repl_command_store_load(&store, NULL, 0);
     source_document_clear();
     repl_state_flat_program_set_count(0);
-    /* Editor-input cleanup (insert mode off, input buffer wipe, cursor
-     * home, pending newline clear) routes through the controller-
-     * installed sink so the REPL pipeline doesn't reach into
-     * EditorState. */
-    repl_dispatch_input_reset();
-    /* Editor-side transient reset (camera drag / menu / picker /
-     * code-panel-drag) remains the controller's responsibility; the
-     * example-cycle and example-load handlers perform that reset. */
     repl_eval_init_predef_vars();
-    /* Examples use bare funcN; clear any user-aliased names from the
-     * outgoing scene so funcN free-slot allocation starts fresh. */
     repl_func_alias_clear_all();
+}
+
+static void prepare_example_presentation(int example_idx) {
+    repl_dispatch_tutorial_teardown();
+    if (example_idx >= 0)
+        repl_scenes_capture_pre_example_cfg_if_entering();
     reset_example_presentation_defaults(example_idx);
+}
+
+static void prepare_c_example_presentation(void *userdata) {
+    prepare_example_presentation(*(const int *)userdata);
 }
 
 static int load_example_lines(const char *const *lines,
@@ -183,15 +179,7 @@ static int load_example_lines(const char *const *lines,
     int body_lines = 0;
     int line_idx;
 
-    reset_example_load_state(example_idx);
-
-    if (lines) {
-        cfg_count = consume_example_cfg_header(lines);
-    }
-    /* Drain the @cfg accumulator: the leading example metadata is
-     * parsed into the bag by parse_workspace_header_line; the bridge
-     * applies it to live state. */
-    repl_export_apply_pending_cfg();
+    cfg_count = count_example_cfg_header(lines);
 
     /* Offer from index 0 - the @cfg header and the metadata blanks
      * included. The reader counts braces from what it is offered to know
@@ -243,28 +231,27 @@ static int load_example_lines(const char *const *lines,
                      "Example load failed: body exceeds EXAMPLE_BODY_LINES_MAX=%d",
                      EXAMPLE_BODY_LINES_MAX);
             example_load_error(msg);
-            reset_example_load_state(example_idx);
-            repl_dispatch_input_reset();
-            repl_mark_source_dirty();
             return 0;
         }
         if (!apply_example_body_line(lines[line_idx], line_idx,
                                      &loader_edit_line)) {
-            reset_example_load_state(example_idx);
-            repl_dispatch_input_reset();
-            repl_mark_source_dirty();
             return 0;
         }
     }
 
     if (!repl_doc_order_finish(&order, line_idx + 1))
         order_failed = 1;
-    if (order_failed) {
-        reset_example_load_state(example_idx);
-        repl_dispatch_input_reset();
-        repl_mark_source_dirty();
+    if (order_failed || repl_state_document_count() == 0)
         return 0;
+
+    prepare_example_presentation(example_idx);
+    for (int i = 0; i < cfg_count; i++) {
+        char slug[32];
+        if (example_cfg_extract_slug(lines[i], slug, sizeof(slug)) &&
+            example_cfg_slug_allowed(slug))
+            repl_state_parse_workspace_header_line(lines[i]);
     }
+    repl_export_apply_pending_cfg();
 
     /* Nothing was applied while reading: the merged - now complete - pose
      * reaches the bridge exactly once, so a partial header is
@@ -283,10 +270,6 @@ static int load_example_lines(const char *const *lines,
     repl_source_scope_depth_cache_invalidate();
     repl_reformat_program();
 
-    /* Post-load editor cleanup mirrors the pre-load sink dispatch so a
-     * stale input line or cursor doesn't survive the loaded body. */
-    repl_dispatch_input_reset();
-    repl_mark_source_dirty();
     /* Return the canonical post-load cursor: document end. The
      * caller applies this via editor_state_edit_line_set(). */
     return repl_state_document_count();
@@ -295,12 +278,36 @@ static int load_example_lines(const char *const *lines,
 static int load_example_c_source(const char *const *lines,
                                  int example_idx,
                                  const char *name) {
-    reset_example_load_state(example_idx);
+    ReplSceneLoadOpts options;
+    repl_scene_load_opts_init(&options, REPL_EXAMPLE_SOURCE_C);
+    options.policy = REPL_SCENE_LOAD_POLICY_ATOMIC;
+    options.before_commit = prepare_c_example_presentation;
+    options.before_commit_userdata = &example_idx;
 
-    int ok = repl_export_load_from_lines(lines, name ? name : "example.c", NULL);
-    repl_dispatch_input_reset();
-    repl_mark_source_dirty();
+    int ok = repl_scene_load_from_lines(lines, name, &options, NULL);
     return ok ? repl_state_document_count() : 0;
+}
+
+static int replace_with_example(const char *const *lines, const char *name,
+                                int example_idx, ReplExampleSourceFormat format) {
+    SceneSnapshot *previous = malloc(sizeof(*previous));
+    if (!previous) {
+        example_load_error("Example load failed: out of memory");
+        return 0;
+    }
+    scene_snapshot_capture_live(previous);
+    reset_example_document();
+
+    int edit_line = format == REPL_EXAMPLE_SOURCE_C
+        ? load_example_c_source(lines, example_idx, name)
+        : load_example_lines(lines, example_idx);
+    if (edit_line > 0)
+        repl_dispatch_input_reset();
+    else
+        scene_snapshot_apply_live(previous, SCENE_SNAPSHOT_CAMERA_SNAP);
+    repl_mark_source_dirty();
+    free(previous);
+    return edit_line;
 }
 
 static int load_example(int idx) {
@@ -317,25 +324,10 @@ static int load_example(int idx) {
      * with an example. Browsing examples does not create a user-scene slot;
      * editing an example promotes it later through repl_promote_transient_if_needed. */
     repl_scenes_save_active_scene_if_any();
-    /* Snapshot the user's pre-example presentation cfg so the next
-     * transition out of example state can roll back any in-example
-     * cfg toggles before applying the destination's saved cfg. */
-    repl_scenes_capture_pre_example_cfg_if_entering();
-
-    int new_edit_line;
-    if (repl_example_source_format(idx) == REPL_EXAMPLE_SOURCE_C)
-        new_edit_line = load_example_c_source(lines, idx, name);
-    else
-        new_edit_line = load_example_lines(lines, idx);
-    if (new_edit_line <= 0) {
-        /* The loader has already cleared the live document. Do not leave the
-         * old user-scene slot marked active: a cycle may try another example,
-         * whose pre-load save would otherwise overwrite that slot with the
-         * failed, empty document. The original slot remains intact because
-         * the save at the top of this function ran before the wipe. */
-        repl_scenes_detach_active_user_scene();
+    int new_edit_line = replace_with_example(
+        lines, name, idx, repl_example_source_format(idx));
+    if (new_edit_line <= 0)
         return 0;
-    }
     repl_state_scenes_set_active_example_idx(idx);
     /* The live example index is the place now; drop any position parked by an
      * earlier promotion so it cannot outlive the document it described. */
@@ -366,5 +358,5 @@ int repl_load_example_lines(const char *const *lines) {
     /* A caller holding only scene text (test, bench, repl_live_demo) has no
      * example-index context, so pass -1 - the controller's reset
      * still applies global defaults, just no tag-default overrides. */
-    return load_example_lines(lines, -1);
+    return replace_with_example(lines, NULL, -1, REPL_EXAMPLE_SOURCE_GLR);
 }

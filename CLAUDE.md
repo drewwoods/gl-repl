@@ -59,16 +59,15 @@ unreachable, or when explicitly asked - it is the slower machine, and its
 much newer gcc is the reason to reach for it (newer diagnostics, forward
 portability), not a general substitute.
 
-`test-stubs` needs no GL dev libs (headless-safe, picks up ASan+UBSan);
-`make test` only if GL/GLUT dev packages are installed; `make debug-msan`
-for MemorySanitizer.
+`test-stubs` and `make test` use the headless GL stubs. Add `NO_SAN=0` for
+ASan + UBSan, as in native CI. Use `make debug-msan` for MemorySanitizer.
 
 ## Build
 
 ```bash
 make gl-repl          # Main binary (vendored static freeglut, macOS Cocoa)
 make glut             # Fallback: system GLUT (Apple framework)
-make test             # Build + run all tests (debug: ASan + UBSan)
+make test             # Build + run all headless tests and guards
 make test-stubs       # Tests against bundled no-op GL stubs (no GL libs needed)
 make test-web         # The same suite as wasm under node (needs emcc + node)
 make test-scenes      # Opt-in tests/scenes corpora (stress + general); in test-full
@@ -151,10 +150,11 @@ gitignored, survives `make clean`).
   exists. Its value over `make test` is the `__EMSCRIPTEN__` side of
   every `#ifdef` plus wasm's 32-bit pointers; like `bench-web` it links no GL,
   so **the gl4es→WebGL2 draw path stays invisible**.
-- **Sanitizers**: test targets default `BUILD=debug` = ASan + UBSan
+- **Sanitizers**: debug builds support ASan + UBSan
   (`-fno-sanitize-recover`). `make debug-msan`/`test-msan` = MSan + origin
   tracking (Clang; test run sets `GLR_AUDIO_NO_DEVICE=1`). `NO_SAN=1`
-  disables debug sanitizers. `gl-repl`/`bench`/demos stay `BUILD=release`;
+  disables debug sanitizers and is the default for `make test` and
+  `make test-stubs`. Pass `NO_SAN=0` to enable them. `gl-repl`/`bench`/demos stay `BUILD=release`;
   an explicit `BUILD=...` variable always wins (`make test BUILD=coverage`, `make test BUILD=quick`, `make test BUILD=release`).
 
 ### C99 standard
@@ -222,7 +222,7 @@ always-on `[init +N.NNNs] <phase>` stderr trace runs in `main()`.
 ## Test
 
 ```bash
-make test                  # All tests
+make test                  # All headless tests and guards
 make test-eval             # Expression evaluator
 make test-format           # Indentation/formatting
 make test-repl-core-parse test-repl-core-format test-repl-core-commit test-repl-core-io
@@ -381,7 +381,7 @@ follows is the trip-wire list.
 
 ### Frame & rendering
 
-[`glr_ctrl_display_frame()`](src/app/glr_ctrl.h#L317) drives each frame: rebuild autonormals + flat
+[`glr_ctrl_display_frame()`](src/app/glr_ctrl.h#L319) drives each frame: rebuild autonormals + flat
 program if dirty → build [`Render3dRenderConfig`](src/render3d/render_types.h#L139) → clear chrome + load camera
 + scissor (all **controller** policy - render3d owns no camera type, sets no
 scissor, clears no color/depth) → [`render3d_draw_scene()`](src/render3d/render.h#L139) (projection → user

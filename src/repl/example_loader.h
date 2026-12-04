@@ -28,8 +28,8 @@
  * flatten) without the controller-side cleanup (presentation reset,
  * editor input wipe).
  *
- * Returns the post-load cursor target (= document line count after
- * the example body emits). Callers that care about cursor placement
+ * On success, returns the post-load cursor target (the document line count).
+ * Returns 0 on failure and preserves the document. Callers that care about cursor placement
  * apply the value via editor_state_edit_line_set() at the editor boundary;
  * tests that only need the body loaded can ignore the return. */
 int repl_load_example(int idx);

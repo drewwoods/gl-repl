@@ -35,6 +35,12 @@
 #include <string.h>
 #include <unistd.h>
 
+static const UiMenuBarView *test_menu_bar_view(void) {
+    static UiMenuBarView view;
+    glr_ctrl_build_menu_bar_view(&view);
+    return &view;
+}
+
 static TestHarness g_harness = TEST_HARNESS_INIT;
 
 #define ASSERT_TRUE(label, cond) \
@@ -78,7 +84,7 @@ static void test_reveal_workspace_enabled_state(void) {
     reset_menu_bar_fixture(1000, 600);
     repl_set_workspace_dir(NULL);
     ASSERT_INT_EQ("Reveal Workspace disabled while unbound",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_REVEAL_WORKSPACE), 0);
 
     dir = mkdtemp(temp_dir);
@@ -91,10 +97,18 @@ static void test_reveal_workspace_enabled_state(void) {
                 workspace_io_manifest_write(dir, &manifest, NULL, 0));
     repl_set_workspace_dir(dir);
     ASSERT_INT_EQ("Reveal Workspace enabled for managed binding",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_REVEAL_WORKSPACE), 1);
 
+    UiMenuBarView bound;
+    glr_ctrl_build_menu_bar_view(&bound);
     repl_set_workspace_dir(NULL);
+    ASSERT_INT_EQ("Captured menu keeps its Reveal Workspace availability",
+        ui_menu_bar_menu_item_enabled_for_test(&bound,
+            GLR_MENU_FILE, GLR_FILE_ITEM_REVEAL_WORKSPACE), 1);
+    ASSERT_INT_EQ("New menu view reflects that the workspace was unbound",
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
+            GLR_MENU_FILE, GLR_FILE_ITEM_REVEAL_WORKSPACE), 0);
     {
         char path[512];
         snprintf(path, sizeof(path), "%s/%s", dir,
@@ -112,27 +126,27 @@ static void test_scene_file_action_enabled_state(void) {
     reset_menu_bar_fixture(1000, 600);
     repl_set_workspace_dir(NULL);
     ASSERT_INT_EQ("Rename Scene disabled without a user scene",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_RENAME_SCENE), 0);
     ASSERT_INT_EQ("Delete Workspace Scene disabled while unbound",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_DELETE_SCENE), 0);
 
     repl_load_example(0);
     ASSERT_INT_EQ("Rename Scene disabled for an example",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_RENAME_SCENE), 0);
     ASSERT_INT_EQ("Delete Workspace Scene disabled for an example",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_DELETE_SCENE), 0);
 
     ASSERT_TRUE("user scene created for File action state test",
                 repl_scenes_create_empty_user_scene() >= 0);
     ASSERT_INT_EQ("Rename Scene enabled for an unbound user scene",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_RENAME_SCENE), 1);
     ASSERT_INT_EQ("Delete Workspace Scene stays disabled while unbound",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_DELETE_SCENE), 0);
 
     dir = mkdtemp(temp_dir);
@@ -145,18 +159,18 @@ static void test_scene_file_action_enabled_state(void) {
                 workspace_io_manifest_write(dir, &manifest, NULL, 0));
     repl_set_workspace_dir(dir);
     ASSERT_INT_EQ("Rename Scene enabled for a workspace scene",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_RENAME_SCENE), 1);
     ASSERT_INT_EQ("Delete Workspace Scene enabled for a workspace scene",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_DELETE_SCENE), 1);
 
     tutorial_state_mut()->active = 1;
     ASSERT_INT_EQ("Rename Scene disabled during a tutorial",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_RENAME_SCENE), 0);
     ASSERT_INT_EQ("Delete Workspace Scene disabled during a tutorial",
-        ui_menu_bar_menu_item_enabled_for_test(
+        ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
             GLR_MENU_FILE, GLR_FILE_ITEM_DELETE_SCENE), 0);
     tutorial_state_mut()->active = 0;
 
@@ -217,13 +231,15 @@ static int find_dropdown_item_point(int menu_id, int target_item,
     int win_h = ui_state_viewport().window_h;
 
     ui_menu_bar_set_open_menu(menu_id, 0.0f);
+    UiMenuBarView view;
+    glr_ctrl_build_menu_bar_view(&view);
     /* Probe on a HIT_PROBE_STEP grid rather than every pixel: a dropdown row
      * is LINE_H tall and every item is many characters wide, so a step well
      * under LINE_H cannot step over one. Per-pixel scanning ran 600k
      * hit-tests per call and was ~90% of this binary's runtime. */
     for (int my = 0; my < win_h; my += HIT_PROBE_STEP) {
         for (int mx = 0; mx < win_w; mx += HIT_PROBE_STEP) {
-            UiHit hit = ui_menu_bar_hit_test(mx, my);
+            UiHit hit = ui_menu_bar_hit_test(&view, mx, my);
             if (hit.kind == UI_HIT_MENU_ITEM && hit.item_idx == target_item) {
                 if (out_mx)
                     *out_mx = mx;
@@ -250,7 +266,7 @@ static void test_workspace_header_row(void) {
     repl_set_workspace_dir(NULL);
     glr_workspaces_refresh();
     ASSERT_STR_EQ("workspace header names the unbound state",
-                  ui_menu_bar_menu_item_label_for_test(
+                  ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                       GLR_MENU_FILE, GLR_FILE_ITEM_WORKSPACE_HDR),
                   "### WORKSPACE: (none)");
 
@@ -264,7 +280,7 @@ static void test_workspace_header_row(void) {
                 workspace_io_manifest_write(dir, &manifest, NULL, 0));
     repl_set_workspace_dir(dir);
     ASSERT_STR_EQ("workspace header names the bound workspace",
-                  ui_menu_bar_menu_item_label_for_test(
+                  ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                       GLR_MENU_FILE, GLR_FILE_ITEM_WORKSPACE_HDR),
                   "### WORKSPACE: Header Test");
 
@@ -277,7 +293,7 @@ static void test_workspace_header_row(void) {
                 workspace_io_manifest_write(dir, &manifest, NULL, 0));
     glr_workspaces_refresh();
     ASSERT_STR_EQ("workspace header truncates a long name",
-                  ui_menu_bar_menu_item_label_for_test(
+                  ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                       GLR_MENU_FILE, GLR_FILE_ITEM_WORKSPACE_HDR),
                   "### WORKSPACE: Abcdefghijklmnopqrstuvwx");
 
@@ -301,15 +317,15 @@ static void test_workspace_header_row(void) {
 static void test_user_guide_menu_item(void) {
     reset_menu_bar_fixture(1000, 600);
     ASSERT_STR_EQ("User Guide item label",
-                  ui_menu_bar_menu_item_label_for_test(
+                  ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                       GLR_MENU_FILE, GLR_FILE_ITEM_USER_GUIDE),
                   "User Guide (GitHub)");
     ASSERT_STR_EQ("User Guide docs separator label",
-                  ui_menu_bar_menu_item_label_for_test(
+                  ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                       GLR_MENU_FILE, GLR_FILE_ITEM_DOCS_SEP),
                   "---");
     ASSERT_INT_EQ("User Guide item is always enabled",
-                  ui_menu_bar_menu_item_enabled_for_test(
+                  ui_menu_bar_menu_item_enabled_for_test(test_menu_bar_view(),
                       GLR_MENU_FILE, GLR_FILE_ITEM_USER_GUIDE), 1);
     ASSERT_INT_EQ("User Guide docs separator is non-clickable",
                   find_dropdown_item_point(GLR_MENU_FILE,
@@ -359,10 +375,10 @@ static void test_top_level_hits(void) {
     pin_mx = replay_pin_mx();
     my = menu_bar_center_my();
 
-    UiHit h_menu = ui_menu_bar_hit_test(menu_mx, my);
+    UiHit h_menu = ui_menu_bar_hit_test(test_menu_bar_view(), menu_mx, my);
     ASSERT_INT_EQ("hit File menu button", h_menu.kind == UI_HIT_MENU_BUTTON ? h_menu.cmd_idx : -1, GLR_MENU_FILE);
 
-    UiHit h_pin = ui_menu_bar_hit_test(pin_mx, my);
+    UiHit h_pin = ui_menu_bar_hit_test(test_menu_bar_view(), pin_mx, my);
     ASSERT_INT_EQ("hit Replay pin", h_pin.kind == UI_HIT_PIN_BUTTON ? h_pin.item_idx : -1, UI_MENU_BAR_PIN_REPLAY);
 
     /* Test hit-testing the new View Mode pin (PIN_VIEW_MODE) */
@@ -373,14 +389,14 @@ static void test_top_level_hits(void) {
     swatch_x = right_edge - replay_w - view_mode_w;
     swatch_mx = swatch_x + view_mode_w / 2;
 
-    UiHit h_swatch = ui_menu_bar_hit_test(swatch_mx, my);
+    UiHit h_swatch = ui_menu_bar_hit_test(test_menu_bar_view(), swatch_mx, my);
     ASSERT_INT_EQ("hit View Mode pin kind", h_swatch.kind, UI_HIT_PIN_BUTTON);
     ASSERT_INT_EQ("hit View Mode pin item_idx", h_swatch.item_idx, UI_MENU_BAR_PIN_VIEW_MODE);
 
-    UiHit h_menu_miss = ui_menu_bar_hit_test(menu_mx, my + 120);
+    UiHit h_menu_miss = ui_menu_bar_hit_test(test_menu_bar_view(), menu_mx, my + 120);
     ASSERT_INT_EQ("menu miss below bar", h_menu_miss.kind == UI_HIT_MENU_BUTTON ? h_menu_miss.cmd_idx : -1, -1);
 
-    UiHit h_pin_miss = ui_menu_bar_hit_test(menu_mx, my);
+    UiHit h_pin_miss = ui_menu_bar_hit_test(test_menu_bar_view(), menu_mx, my);
     ASSERT_INT_EQ("pin miss in menu region", h_pin_miss.kind == UI_HIT_PIN_BUTTON ? h_pin_miss.item_idx : -1, -1);
 }
 
@@ -399,14 +415,14 @@ static void test_stepper_pins(void) {
 
     ASSERT_TRUE("pin:prev resolves in a wide panel",
                 glr_pointer_script_resolve_target("pin:prev", &mx, &my));
-    h = ui_menu_bar_hit_test(mx, my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
     ASSERT_INT_EQ("pin:prev lands on the Prev pin",
                   h.kind == UI_HIT_PIN_BUTTON ? h.item_idx : -1,
                   UI_MENU_BAR_PIN_PREV);
 
     ASSERT_TRUE("pin:next resolves in a wide panel",
                 glr_pointer_script_resolve_target("pin:next", &mx, &my));
-    h = ui_menu_bar_hit_test(mx, my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
     ASSERT_INT_EQ("pin:next lands on the Next pin",
                   h.kind == UI_HIT_PIN_BUTTON ? h.item_idx : -1,
                   UI_MENU_BAR_PIN_NEXT);
@@ -432,7 +448,7 @@ static void test_stepper_pins(void) {
         int cp_x, cp_y, cp_w, cp_h;
         ui_layout_code_panel_rect(&cp_x, &cp_y, &cp_w, &cp_h);
         for (int x = cp_x; x < cp_x + cp_w; x++) {
-            UiHit probe = ui_menu_bar_hit_test(x, my);
+            UiHit probe = ui_menu_bar_hit_test(test_menu_bar_view(), x, my);
             if (probe.kind == UI_HIT_PIN_BUTTON &&
                 (probe.item_idx == UI_MENU_BAR_PIN_PREV ||
                  probe.item_idx == UI_MENU_BAR_PIN_NEXT))
@@ -441,7 +457,7 @@ static void test_stepper_pins(void) {
     }
     ASSERT_INT_EQ("collapsed steppers are unhittable", narrow_prev_hits, 0);
 
-    h = ui_menu_bar_hit_test(file_menu_mx(), my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), file_menu_mx(), my);
     ASSERT_INT_EQ("File menu still reachable in a narrow panel",
                   h.kind == UI_HIT_MENU_BUTTON ? h.cmd_idx : -1,
                   GLR_MENU_FILE);
@@ -464,7 +480,7 @@ static void test_replay_transport_hits(void) {
     for (x = right_edge - TEST_REPLAY_BLOCK_W; x < right_edge; x++) {
         int want = (x >= right_edge - TEST_REPLAY_STOP_CELL_W)
                        ? UI_MENU_BAR_PIN_REPLAY_STOP : UI_MENU_BAR_PIN_REPLAY;
-        h = ui_menu_bar_hit_test(x, my);
+        h = ui_menu_bar_hit_test(test_menu_bar_view(), x, my);
         if (h.kind != UI_HIT_PIN_BUTTON || h.item_idx != want)
             stray++;
         else if (want == UI_MENU_BAR_PIN_REPLAY)
@@ -477,7 +493,7 @@ static void test_replay_transport_hits(void) {
                   replay_px, TEST_REPLAY_BLOCK_W - TEST_REPLAY_STOP_CELL_W);
     ASSERT_INT_EQ("Stop cell width", stop_px, TEST_REPLAY_STOP_CELL_W);
 
-    h = ui_menu_bar_hit_test(right_edge - TEST_REPLAY_BLOCK_W - 1, my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), right_edge - TEST_REPLAY_BLOCK_W - 1, my);
     ASSERT_INT_EQ("2D/3D swatch sits flush left of the block",
                   h.kind == UI_HIT_PIN_BUTTON ? h.item_idx : -1,
                   UI_MENU_BAR_PIN_VIEW_MODE);
@@ -496,7 +512,7 @@ static void test_dropdown_and_config_press(void) {
     ASSERT_TRUE("found New Scene item point",
                 find_dropdown_item_point(GLR_MENU_FILE, GLR_FILE_ITEM_NEW_SCENE,
                                          &item_mx, &item_my));
-    UiHit h_new_scene = ui_menu_bar_hit_test(item_mx, item_my);
+    UiHit h_new_scene = ui_menu_bar_hit_test(test_menu_bar_view(), item_mx, item_my);
     ASSERT_INT_EQ("hit New Scene item",
                   h_new_scene.kind == UI_HIT_MENU_ITEM ? h_new_scene.item_idx : -1,
                   GLR_FILE_ITEM_NEW_SCENE);
@@ -504,13 +520,13 @@ static void test_dropdown_and_config_press(void) {
     ASSERT_TRUE("found Quit item point",
                 find_dropdown_item_point(GLR_MENU_FILE, GLR_FILE_ITEM_QUIT,
                                          &item_mx, &item_my));
-    UiHit h_quit = ui_menu_bar_hit_test(item_mx, item_my);
+    UiHit h_quit = ui_menu_bar_hit_test(test_menu_bar_view(), item_mx, item_my);
     ASSERT_INT_EQ("hit Quit item",
                   h_quit.kind == UI_HIT_MENU_ITEM ? h_quit.item_idx : -1,
                   GLR_FILE_ITEM_QUIT);
 
     ui_menu_bar_close();
-    UiHit h_closed = ui_menu_bar_hit_test(item_mx, item_my);
+    UiHit h_closed = ui_menu_bar_hit_test(test_menu_bar_view(), item_mx, item_my);
     ASSERT_INT_EQ("hit when closed", h_closed.kind == UI_HIT_MENU_ITEM ? h_closed.item_idx : -1, -1);
 
     /* MENU_TUTORIALS top-level row 0 is the first tag row (tutorial
@@ -520,7 +536,7 @@ static void test_dropdown_and_config_press(void) {
     ASSERT_TRUE("found first tutorial tag row point",
                 find_dropdown_item_point(GLR_MENU_TUTORIALS, 0,
                                          &tutorial_mx, &tutorial_my));
-    UiHit h_tut = ui_menu_bar_hit_test(tutorial_mx, tutorial_my);
+    UiHit h_tut = ui_menu_bar_hit_test(test_menu_bar_view(), tutorial_mx, tutorial_my);
     ASSERT_INT_EQ("hit first tutorial tag row",
                   h_tut.kind == UI_HIT_MENU_ITEM ? h_tut.item_idx : -1,
                   0);
@@ -530,7 +546,7 @@ static void test_dropdown_and_config_press(void) {
     ASSERT_TRUE("found first Scene tag row point",
                 find_dropdown_item_point(GLR_MENU_SCENE, 1,
                                          &scene_tag_mx, &scene_tag_my));
-    UiHit h_scene = ui_menu_bar_hit_test(scene_tag_mx, scene_tag_my);
+    UiHit h_scene = ui_menu_bar_hit_test(test_menu_bar_view(), scene_tag_mx, scene_tag_my);
     ASSERT_INT_EQ("hit first Scene tag row",
                   h_scene.kind == UI_HIT_MENU_ITEM ? h_scene.item_idx : -1,
                   1);
@@ -551,17 +567,17 @@ static void test_unified_hit_test(void) {
     pin_mx = replay_pin_mx();
     my = menu_bar_center_my();
 
-    h = ui_menu_bar_hit_test(menu_mx, my + 120);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), menu_mx, my + 120);
     ASSERT_INT_EQ("hit_test: miss kind", h.kind, UI_HIT_NONE);
 
-    h = ui_menu_bar_hit_test(menu_mx, my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), menu_mx, my);
     ASSERT_INT_EQ("hit_test: menu button kind", h.kind, UI_HIT_MENU_BUTTON);
     ASSERT_INT_EQ("hit_test: menu button id", h.cmd_idx, GLR_MENU_FILE);
 
     ASSERT_TRUE("found dropdown point for hit_test",
                 find_dropdown_item_point(GLR_MENU_FILE, GLR_FILE_ITEM_NEW_SCENE,
                                          &item_mx, &item_my));
-    h = ui_menu_bar_hit_test(item_mx, item_my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), item_mx, item_my);
     ASSERT_INT_EQ("hit_test: dropdown item kind", h.kind, UI_HIT_MENU_ITEM);
     ASSERT_INT_EQ("hit_test: dropdown item menu_id", h.cmd_idx, GLR_MENU_FILE);
     ASSERT_INT_EQ("hit_test: dropdown item idx", h.item_idx, GLR_FILE_ITEM_NEW_SCENE);
@@ -569,13 +585,13 @@ static void test_unified_hit_test(void) {
     ASSERT_TRUE("found Scene tag point for hit_test",
                 find_dropdown_item_point(GLR_MENU_SCENE, 1,
                                          &item_mx, &item_my));
-    h = ui_menu_bar_hit_test(item_mx, item_my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), item_mx, item_my);
     ASSERT_INT_EQ("hit_test: Scene tag kind", h.kind, UI_HIT_MENU_ITEM);
     ASSERT_INT_EQ("hit_test: Scene tag menu_id", h.cmd_idx, GLR_MENU_SCENE);
     ASSERT_INT_EQ("hit_test: Scene tag row", h.item_idx, 1);
 
     ui_menu_bar_close();
-    h = ui_menu_bar_hit_test(pin_mx, my);
+    h = ui_menu_bar_hit_test(test_menu_bar_view(), pin_mx, my);
     ASSERT_INT_EQ("hit_test: pin kind", h.kind, UI_HIT_PIN_BUTTON);
     ASSERT_INT_EQ("hit_test: pin id", h.item_idx, UI_MENU_BAR_PIN_REPLAY);
 }
@@ -655,7 +671,7 @@ static void test_audio_menu_flyout_hits(void) {
     ASSERT_TRUE("found first Audio group row",
                 find_dropdown_item_point(GLR_MENU_AUDIO, 0,
                                          &group_mx, &group_my));
-    hit = ui_menu_bar_hit_test(group_mx, group_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), group_mx, group_my);
     ASSERT_INT_EQ("audio group row hit kind", hit.kind, UI_HIT_MENU_ITEM);
     ASSERT_INT_EQ("audio group row hit menu", hit.cmd_idx, GLR_MENU_AUDIO);
     ASSERT_INT_EQ("audio group row hit idx", hit.item_idx, 0);
@@ -663,13 +679,13 @@ static void test_audio_menu_flyout_hits(void) {
                   glr_action_menu_item_activate(GLR_MENU_AUDIO, 0), 0);
 
     ASSERT_TRUE("audio hover opens group flyout",
-                ui_menu_bar_update_pointer_hover(group_mx, group_my, 0.0f));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), group_mx, group_my, 0.0f));
     ASSERT_TRUE("audio flyout rect",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_AUDIO, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_AUDIO, 0,
                                                   &sx, &sy, &sw, &sh));
     ASSERT_TRUE("audio submenu row point",
                 submenu_row_point(sx, sy, sw, sh, 1, &row_mx, &row_my));
-    hit = ui_menu_bar_hit_test(row_mx, row_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), row_mx, row_my);
     ASSERT_INT_EQ("audio submenu row kind", hit.kind, UI_HIT_SUBMENU_ITEM);
     ASSERT_INT_EQ("audio submenu carries menu_id", hit.cmd_idx, GLR_MENU_AUDIO);
     ASSERT_INT_EQ("audio submenu carries track index", hit.item_idx, 1);
@@ -679,7 +695,7 @@ static void test_audio_menu_flyout_hits(void) {
                 find_dropdown_item_point(GLR_MENU_AUDIO,
                                          2 + GLR_AUDIO_OFF_PLAY,
                                          &play_mx, &play_my));
-    hit = ui_menu_bar_hit_test(play_mx, play_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), play_mx, play_my);
     ASSERT_INT_EQ("audio Play row hit", hit.item_idx,
                   2 + GLR_AUDIO_OFF_PLAY);
     shortcut = ui_menu_bar_menu_item_shortcut_for_test(GLR_MENU_AUDIO,
@@ -693,7 +709,7 @@ static void test_audio_menu_flyout_hits(void) {
                 find_dropdown_item_point(GLR_MENU_AUDIO,
                                          2 + GLR_AUDIO_OFF_BACK10,
                                          &back_mx, &back_my));
-    hit = ui_menu_bar_hit_test(back_mx, back_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), back_mx, back_my);
     ASSERT_INT_EQ("audio Back row hit", hit.item_idx,
                   2 + GLR_AUDIO_OFF_BACK10);
 
@@ -703,7 +719,7 @@ static void test_audio_menu_flyout_hits(void) {
                 find_dropdown_item_point(GLR_MENU_AUDIO,
                                          2 + GLR_AUDIO_OFF_FWD10,
                                          &fwd_mx, &fwd_my));
-    hit = ui_menu_bar_hit_test(fwd_mx, fwd_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), fwd_mx, fwd_my);
     ASSERT_INT_EQ("audio Forward row hit", hit.item_idx,
                   2 + GLR_AUDIO_OFF_FWD10);
 
@@ -720,7 +736,7 @@ static void test_audio_menu_flyout_hits(void) {
                 find_dropdown_item_point(GLR_MENU_AUDIO,
                                          2 + GLR_AUDIO_OFF_LOOP,
                                          &loop_mx, &loop_my));
-    hit = ui_menu_bar_hit_test(loop_mx, loop_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), loop_mx, loop_my);
     ASSERT_INT_EQ("audio Loop row hit", hit.item_idx,
                   2 + GLR_AUDIO_OFF_LOOP);
 }
@@ -731,6 +747,7 @@ static void make_test_ui_snapshot(UiRenderSnapshot *snap) {
     snap->viewport = ui_state_viewport();
     snap->anim_time = 1.0f;
     snap->user_scene_active_idx = repl_active_user_scene();
+    glr_ctrl_build_menu_bar_view(&snap->menu_bar);
 }
 
 /* The Scene menu's "Next" / "Previous" cycle rows carry the F12 /
@@ -757,21 +774,21 @@ static void test_scene_menu_cycle_rows(void) {
 
     ASSERT_TRUE("found Scene Next row",
                 find_dropdown_item_point(GLR_MENU_SCENE, next_row, &mx, &my));
-    hit = ui_menu_bar_hit_test(mx, my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
     ASSERT_INT_EQ("scene Next row hit kind", hit.kind, UI_HIT_MENU_ITEM);
     ASSERT_INT_EQ("scene Next row hit menu", hit.cmd_idx, GLR_MENU_SCENE);
     ASSERT_INT_EQ("scene Next row hit idx", hit.item_idx, next_row);
 
     ASSERT_TRUE("found Scene Previous row",
                 find_dropdown_item_point(GLR_MENU_SCENE, prev_row, &mx, &my));
-    hit = ui_menu_bar_hit_test(mx, my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
     ASSERT_INT_EQ("scene Previous row hit idx", hit.item_idx, prev_row);
 
     ASSERT_TRUE("scene Next row has no flyout",
-                !ui_menu_bar_submenu_rect_for_test(GLR_MENU_SCENE, next_row,
+                !ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_SCENE, next_row,
                                                    &sx, &sy, &sw, &sh));
     ASSERT_TRUE("scene Previous row has no flyout",
-                !ui_menu_bar_submenu_rect_for_test(GLR_MENU_SCENE, prev_row,
+                !ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_SCENE, prev_row,
                                                    &sx, &sy, &sw, &sh));
 
     /* The "---" dividers bracketing Next/Previous are inert chrome: they
@@ -819,9 +836,9 @@ static void test_scene_submenu_with_stubs(void) {
     base_raster_calls = gl_stub_counts[GL_STUB_glRasterPos2f];
 
     ASSERT_TRUE("Scene tag hover update opens submenu",
-                ui_menu_bar_update_pointer_hover(tag_mx, tag_my, snap.anim_time));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), tag_mx, tag_my, snap.anim_time));
     ASSERT_TRUE("Scene submenu rect available after hover update",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_SCENE,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_SCENE,
                                                   ui_menu_bar_scene_parent_row_for_tag(tag_idx),
                                                   &sx, &sy,
                                                   &sw, &sh));
@@ -838,7 +855,7 @@ static void test_scene_submenu_with_stubs(void) {
         int mx, my;
         if (!submenu_row_point(sx, sy, sw, sh, o, &mx, &my))
             break;
-        UiHit probe = ui_menu_bar_hit_test(mx, my);
+        UiHit probe = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         if (probe.kind == UI_HIT_SUBMENU_ITEM) {
             first_item_ord = o;
             sub_mx = mx;
@@ -848,7 +865,7 @@ static void test_scene_submenu_with_stubs(void) {
     }
     ASSERT_TRUE("found first submenu ITEM row", first_item_ord >= 0);
 
-    hit = ui_menu_bar_hit_test(sub_mx, sub_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), sub_mx, sub_my);
     ASSERT_INT_EQ("hover update makes submenu hittable",
                   hit.kind, UI_HIT_SUBMENU_ITEM);
     ASSERT_INT_EQ("hit_test: submenu carries menu_id",
@@ -880,7 +897,7 @@ static void test_scene_submenu_with_stubs(void) {
     ASSERT_TRUE("found narrow Scene tag point",
                 find_dropdown_item_point(GLR_MENU_SCENE, 1, &tag_mx, &tag_my));
     ASSERT_TRUE("narrow submenu rect available",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_SCENE,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_SCENE,
                                                   ui_menu_bar_scene_parent_row_for_tag(tag_idx),
                                                   &sx, &sy,
                                                   &sw, &sh));
@@ -915,17 +932,17 @@ static void test_config_submenu_with_stubs(void) {
     base_raster = gl_stub_counts[GL_STUB_glRasterPos2f];
 
     ASSERT_TRUE("Config section hover opens flyout",
-                ui_menu_bar_update_pointer_hover(parent_mx, parent_my,
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my,
                                                  snap.anim_time));
     ASSERT_TRUE("Config flyout rect available after hover",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx, &sy, &sw, &sh));
     ASSERT_TRUE("section 0 range resolves",
                 glr_config_section_range(0, &start, &count) && count > 0);
 
     ASSERT_TRUE("Config flyout row 0 point computed",
                 submenu_row_point(sx, sy, sw, sh, 0, &row_mx, &row_my));
-    hit = ui_menu_bar_hit_test(row_mx, row_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), row_mx, row_my);
     ASSERT_INT_EQ("Config flyout row is a submenu hit",
                   hit.kind, UI_HIT_SUBMENU_ITEM);
     ASSERT_INT_EQ("Config flyout hit carries menu_id",
@@ -954,9 +971,9 @@ static void test_config_submenu_with_stubs(void) {
         ASSERT_TRUE("found All parent point",
                     find_dropdown_item_point(GLR_MENU_CONFIG, all_row,
                                              &amx, &amy));
-        ui_menu_bar_update_pointer_hover(amx, amy, snap.anim_time);
+        ui_menu_bar_update_pointer_hover(test_menu_bar_view(), amx, amy, snap.anim_time);
         ASSERT_TRUE("All flyout rect available",
-                    ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG,
+                    ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG,
                                                       all_row,
                                                       &asx, &asy,
                                                       &asw, &ash));
@@ -965,7 +982,7 @@ static void test_config_submenu_with_stubs(void) {
         ASSERT_TRUE("All flyout header point computed",
                     submenu_row_point(asx, asy, asw, ash, 0,
                                       &hdr_mx, &hdr_my));
-        ah = ui_menu_bar_hit_test(hdr_mx, hdr_my);
+        ah = ui_menu_bar_hit_test(test_menu_bar_view(), hdr_mx, hdr_my);
         /* A header inside the flyout must be *consumed inertly*, not
          * merely "not a submenu hit": returning UI_HIT_NONE would let
          * the click fall through to the tabs/code/scene drawn beneath
@@ -989,7 +1006,7 @@ static void test_tutorial_submenu_with_stubs(void) {
 
     reset_menu_bar_fixture(1000, 600);
     make_test_ui_snapshot(&snap);
-    snap.tutorial.visible_tag_count = repl_tutorial_visible_tag_count();
+    snap.menu_bar.tutorial_tag_count = repl_tutorial_visible_tag_count();
 
     tag_idx = repl_tutorial_visible_tag_at(0);
     ASSERT_TRUE("first visible tutorial tag exists", tag_idx >= 0);
@@ -1003,9 +1020,9 @@ static void test_tutorial_submenu_with_stubs(void) {
     base_raster_calls = gl_stub_counts[GL_STUB_glRasterPos2f];
 
     ASSERT_TRUE("Tutorial tag hover update opens submenu",
-                ui_menu_bar_update_pointer_hover(tag_mx, tag_my, snap.anim_time));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), tag_mx, tag_my, snap.anim_time));
     ASSERT_TRUE("Tutorial submenu rect available after hover update",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_TUTORIALS,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_TUTORIALS,
                                                    ui_menu_bar_tutorial_parent_row_for_tag(tag_idx),
                                                    &sx, &sy, &sw, &sh));
 
@@ -1018,7 +1035,7 @@ static void test_tutorial_submenu_with_stubs(void) {
         int mx, my;
         if (!submenu_row_point(sx, sy, sw, sh, o, &mx, &my))
             break;
-        UiHit probe = ui_menu_bar_hit_test(mx, my);
+        UiHit probe = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         if (probe.kind == UI_HIT_SUBMENU_ITEM) {
             first_item_ord = o;
             sub_mx = mx;
@@ -1028,7 +1045,7 @@ static void test_tutorial_submenu_with_stubs(void) {
     }
     ASSERT_TRUE("found first Tutorial submenu ITEM row", first_item_ord >= 0);
 
-    hit = ui_menu_bar_hit_test(sub_mx, sub_my);
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), sub_mx, sub_my);
     ASSERT_INT_EQ("hover update makes Tutorial submenu hittable",
                   hit.kind, UI_HIT_SUBMENU_ITEM);
     ASSERT_INT_EQ("hit_test: Tutorial submenu carries menu_id",
@@ -1060,7 +1077,7 @@ static void test_tutorial_submenu_with_stubs(void) {
 
 /* Audit #3 (Bug, fd70b4e) regression: ui_menu_bar_render_example_dropdown
  * must be free of side-effects on g_menu_item_hover / g_submenu_*. The
- * pre-fix code called ui_menu_bar_update_pointer_hover() from inside the
+ * pre-fix code called ui_menu_bar_update_pointer_hover(test_menu_bar_view(), ) from inside the
  * render path, double-mutating hover state with whatever the snapshot's
  * pointer.{mouse_x,mouse_y} happened to be. Probe by seeding hover at A,
  * rendering with snap.pointer at a different point B, then re-seeding at
@@ -1088,10 +1105,10 @@ static void test_render_does_not_mutate_hover(void) {
     /* Seed: hover at A. First call changes state (returns 1); second is
      * stable (returns 0). */
     ASSERT_TRUE("seed hover at A returns changed",
-                ui_menu_bar_update_pointer_hover(item_a_mx, item_a_my,
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), item_a_mx, item_a_my,
                                                   snap.anim_time));
     ASSERT_TRUE("re-seed at A returns unchanged",
-                !ui_menu_bar_update_pointer_hover(item_a_mx, item_a_my,
+                !ui_menu_bar_update_pointer_hover(test_menu_bar_view(), item_a_mx, item_a_my,
                                                    snap.anim_time));
 
     /* Render with snap.pointer pointing at B. A pure render leaves
@@ -1102,7 +1119,7 @@ static void test_render_does_not_mutate_hover(void) {
 
     /* Re-seed at A. If render kept hover at A, this returns 0 (no
      * change). If render mutated to B, going B->A returns 1. */
-    reseed_changed = ui_menu_bar_update_pointer_hover(item_a_mx, item_a_my,
+    reseed_changed = ui_menu_bar_update_pointer_hover(test_menu_bar_view(), item_a_mx, item_a_my,
                                                        snap.anim_time);
     ASSERT_TRUE("render did not mutate hover (re-seed unchanged)",
                 !reseed_changed);
@@ -1432,7 +1449,7 @@ static void test_dropdown_geometry_pinned(void) {
                 find_dropdown_item_point(GLR_MENU_FILE, GLR_FILE_ITEM_NEW_SCENE,
                                          &parent_mx, &parent_my));
 
-    UiHit h = ui_menu_bar_hit_test(parent_mx, parent_my);
+    UiHit h = ui_menu_bar_hit_test(test_menu_bar_view(), parent_mx, parent_my);
     ASSERT_INT_EQ("File dropdown item hit kind", h.kind, UI_HIT_MENU_ITEM);
 
     ui_menu_bar_set_open_menu(GLR_MENU_CONFIG, 0.0f);
@@ -1440,10 +1457,10 @@ static void test_dropdown_geometry_pinned(void) {
                 find_dropdown_item_point(GLR_MENU_CONFIG, 0,
                                          &parent_mx, &parent_my));
     ASSERT_TRUE("Config section hover opens flyout",
-                ui_menu_bar_update_pointer_hover(parent_mx, parent_my, 0.0f));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my, 0.0f));
 
     ASSERT_TRUE("Config flyout rect after hover",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx, &sy, &sw, &sh));
     ASSERT_TRUE("flyout width positive", sw > 0);
     ASSERT_TRUE("flyout height positive", sh > 0);
@@ -1475,9 +1492,9 @@ static void test_dropdown_geometry_cache_invariants(void) {
                 find_dropdown_item_point(GLR_MENU_CONFIG, 0,
                                          &parent_mx, &parent_my));
     ASSERT_TRUE("Config section hover opens flyout (1000x600)",
-                ui_menu_bar_update_pointer_hover(parent_mx, parent_my, 0.0f));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my, 0.0f));
     ASSERT_TRUE("flyout rect (1000x600)",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx_a1, &sy_a1, &sw_a1, &sh_a1));
 
     /* Tight pin: flyout height equals section's item count x LINE_H plus
@@ -1489,7 +1506,7 @@ static void test_dropdown_geometry_cache_invariants(void) {
 
     /* Second call: cache hit should return identical rect. */
     ASSERT_TRUE("flyout rect (1000x600) second call",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx_a2, &sy_a2, &sw_a2, &sh_a2));
     ASSERT_INT_EQ("flyout x stable across calls", sx_a2, sx_a1);
     ASSERT_INT_EQ("flyout y stable across calls", sy_a2, sy_a1);
@@ -1508,9 +1525,9 @@ static void test_dropdown_geometry_cache_invariants(void) {
                 find_dropdown_item_point(GLR_MENU_CONFIG, 0,
                                          &parent_mx, &parent_my));
     ASSERT_TRUE("Config section hover opens flyout (600x400)",
-                ui_menu_bar_update_pointer_hover(parent_mx, parent_my, 0.0f));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my, 0.0f));
     ASSERT_TRUE("flyout rect (600x400)",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx_a3, &sy_a3, &sw_a3, &sh_a3));
     ASSERT_TRUE("flyout y differs after window resize",
                 sy_a3 != sy_a1);
@@ -1529,7 +1546,7 @@ static void test_dropdown_inert_chrome_hit(void) {
                 find_dropdown_item_point(GLR_MENU_SCENE, 1,
                                          &tag_mx, &tag_my));
 
-    UiHit h = ui_menu_bar_hit_test(tag_mx, tag_my);
+    UiHit h = ui_menu_bar_hit_test(test_menu_bar_view(), tag_mx, tag_my);
     ASSERT_INT_EQ("Scene tag row is MENU_ITEM",
                   h.kind, UI_HIT_MENU_ITEM);
     ASSERT_INT_EQ("Scene tag row has correct item_idx",
@@ -1563,12 +1580,12 @@ static void test_config_submenu_right_press(void) {
     ASSERT_TRUE("found Config section-0 parent point",
                 find_dropdown_item_point(GLR_MENU_CONFIG, 0,
                                          &parent_mx, &parent_my));
-    ui_menu_bar_update_pointer_hover(parent_mx, parent_my, 0.0f);
+    ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my, 0.0f);
 
     ASSERT_TRUE("section 0 range resolves",
                 glr_config_section_range(0, &start, &count) && count > 0);
     ASSERT_TRUE("Config flyout rect available",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx, &sy, &sw, &sh));
 
     const GlrConfigItem *item = glr_config_item_at(start); /* ordinal 0 */
@@ -1582,7 +1599,7 @@ static void test_config_submenu_right_press(void) {
 
     ASSERT_TRUE("flyout row 0 point computed",
                 submenu_row_point(sx, sy, sw, sh, 0, &row_mx, &row_my));
-    UiHit hit = ui_menu_bar_hit_test(row_mx, row_my);
+    UiHit hit = ui_menu_bar_hit_test(test_menu_bar_view(), row_mx, row_my);
     ASSERT_INT_EQ("right-press on flyout item kind",
                   hit.kind, UI_HIT_SUBMENU_ITEM);
     ASSERT_INT_EQ("right-press on flyout item menu id",
@@ -1599,12 +1616,12 @@ static void test_config_submenu_right_press(void) {
     /* The section parent row itself (not the flyout) resolves to a
      * dropdown MENU_ITEM, not a SUBMENU_ITEM, so the production filter
      * never cycles from it. */
-    UiHit parent_hit = ui_menu_bar_hit_test(parent_mx, parent_my);
+    UiHit parent_hit = ui_menu_bar_hit_test(test_menu_bar_view(), parent_mx, parent_my);
     ASSERT_TRUE("right-press on section parent row resolves no flyout item",
                 parent_hit.kind != UI_HIT_SUBMENU_ITEM);
 
     ui_menu_bar_close();
-    UiHit closed_hit = ui_menu_bar_hit_test(row_mx, row_my);
+    UiHit closed_hit = ui_menu_bar_hit_test(test_menu_bar_view(), row_mx, row_my);
     ASSERT_TRUE("right-press when Config closed resolves no flyout item",
                 closed_hit.kind != UI_HIT_SUBMENU_ITEM);
 }
@@ -1628,9 +1645,9 @@ static void test_submenu_cache_invalidates_when_panel_hidden(void) {
                 find_dropdown_item_point(GLR_MENU_CONFIG, 0,
                                          &parent_mx, &parent_my));
     ASSERT_TRUE("Config section hover opens flyout",
-                ui_menu_bar_update_pointer_hover(parent_mx, parent_my, 0.0f));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my, 0.0f));
     ASSERT_TRUE("submenu_rect succeeds while panel visible",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx, &sy, &sw, &sh));
 
     /* Hide the code panel without closing the menu. ui_menu_bar_panel_visible()
@@ -1641,7 +1658,7 @@ static void test_submenu_cache_invalidates_when_panel_hidden(void) {
     glr_ctrl_sync_ui_chrome();
 
     ASSERT_INT_EQ("submenu_rect fails when panel becomes invisible",
-                  ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                  ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                     &sx, &sy, &sw, &sh),
                   0);
 }
@@ -1664,9 +1681,9 @@ static void test_config_all_flyout_scroll(void) {
                 find_dropdown_item_point(GLR_MENU_CONFIG, all_row,
                                          &parent_mx, &parent_my));
     ASSERT_TRUE("hover opens All flyout",
-                ui_menu_bar_update_pointer_hover(parent_mx, parent_my, 0.0f));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my, 0.0f));
     ASSERT_TRUE("All flyout rect",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, all_row,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, all_row,
                                                   &sx, &sy, &sw, &sh));
 
     /* Clamped: fits the 600px viewport AND is genuinely shorter than the
@@ -1687,20 +1704,20 @@ static void test_config_all_flyout_scroll(void) {
     {
         int out_mx = (sx >= 5) ? sx - 5 : sx + sw + 5;
         ASSERT_INT_EQ("wheel outside flyout not consumed",
-                      ui_menu_bar_handle_wheel_scroll(out_mx, my, 1), 0);
+                      ui_menu_bar_handle_wheel_scroll(test_menu_bar_view(), out_mx, my, 1), 0);
     }
 
     /* Scroll past the bottom: consumed, clamps at max. The bottom-most
      * visible row now maps to the last absolute row (CFG_ITEM_COUNT-1). */
     ASSERT_INT_EQ("wheel over flyout consumed",
-                  ui_menu_bar_handle_wheel_scroll(mx, my, 1000), 1);
+                  ui_menu_bar_handle_wheel_scroll(test_menu_bar_view(), mx, my, 1000), 1);
     {
         int bmx = -1, bmy = -1;
         UiHit h;
         ASSERT_TRUE("point on last visible row",
                     submenu_row_point(sx, sy, sw, sh, visible_rows - 1,
                                       &bmx, &bmy));
-        h = ui_menu_bar_hit_test(bmx, bmy);
+        h = ui_menu_bar_hit_test(test_menu_bar_view(), bmx, bmy);
         ASSERT_INT_EQ("bottom row is a submenu item", h.kind,
                       UI_HIT_SUBMENU_ITEM);
         ASSERT_INT_EQ("bottom row is the last config item",
@@ -1709,9 +1726,9 @@ static void test_config_all_flyout_scroll(void) {
 
     /* Scroll past the top: clamps at 0. Visible row 1 maps to absolute
      * ordinal 1 again (the second All row). */
-    ui_menu_bar_handle_wheel_scroll(mx, my, -1000);
+    ui_menu_bar_handle_wheel_scroll(test_menu_bar_view(), mx, my, -1000);
     {
-        UiHit h = ui_menu_bar_hit_test(mx, my);
+        UiHit h = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         ASSERT_INT_EQ("top: visible row 1 is a submenu item", h.kind,
                       UI_HIT_SUBMENU_ITEM);
         ASSERT_INT_EQ("top: visible row 1 maps to absolute ordinal 1",
@@ -1721,9 +1738,9 @@ static void test_config_all_flyout_scroll(void) {
     /* A bounded scroll shifts the mapping by exactly the delta: from the
      * top, +3 makes the same point show absolute ordinal 4 (both are item
      * rows in the leading RENDERING section). */
-    ui_menu_bar_handle_wheel_scroll(mx, my, 3);
+    ui_menu_bar_handle_wheel_scroll(test_menu_bar_view(), mx, my, 3);
     {
-        UiHit h = ui_menu_bar_hit_test(mx, my);
+        UiHit h = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         ASSERT_INT_EQ("after +3 the row is still an item", h.kind,
                       UI_HIT_SUBMENU_ITEM);
         ASSERT_INT_EQ("after +3 the mapping shifts by 3", h.line_idx, 4);
@@ -1745,9 +1762,9 @@ static void test_config_short_flyout_consumes_but_no_scroll(void) {
                 find_dropdown_item_point(GLR_MENU_CONFIG, 0,
                                          &parent_mx, &parent_my));
     ASSERT_TRUE("hover opens section-0 flyout",
-                ui_menu_bar_update_pointer_hover(parent_mx, parent_my, 0.0f));
+                ui_menu_bar_update_pointer_hover(test_menu_bar_view(), parent_mx, parent_my, 0.0f));
     ASSERT_TRUE("section-0 flyout rect",
-                ui_menu_bar_submenu_rect_for_test(GLR_MENU_CONFIG, 0,
+                ui_menu_bar_submenu_rect_for_test(test_menu_bar_view(), GLR_MENU_CONFIG, 0,
                                                   &sx, &sy, &sw, &sh));
 
     ASSERT_TRUE("section 0 range",
@@ -1757,13 +1774,13 @@ static void test_config_short_flyout_consumes_but_no_scroll(void) {
 
     ASSERT_TRUE("point on section-0 row 0",
                 submenu_row_point(sx, sy, sw, sh, 0, &mx, &my));
-    before = ui_menu_bar_hit_test(mx, my);
+    before = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
     ASSERT_INT_EQ("short flyout row 0 is an item", before.kind,
                   UI_HIT_SUBMENU_ITEM);
 
     ASSERT_INT_EQ("wheel over short flyout is still consumed",
-                  ui_menu_bar_handle_wheel_scroll(mx, my, 5), 1);
-    after = ui_menu_bar_hit_test(mx, my);
+                  ui_menu_bar_handle_wheel_scroll(test_menu_bar_view(), mx, my, 5), 1);
+    after = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
     ASSERT_INT_EQ("short flyout did not scroll (kind)",
                   after.kind, before.kind);
     ASSERT_INT_EQ("short flyout did not scroll (ordinal)",
@@ -1789,14 +1806,14 @@ static void test_symbolic_targets_resolve_to_hits(void) {
         /* Menu button + pin resolve with no menu open. */
         ASSERT_TRUE("menu:scene resolves",
                     glr_pointer_script_resolve_target("menu:scene", &mx, &my));
-        hit = ui_menu_bar_hit_test(mx, my);
+        hit = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         ASSERT_INT_EQ("menu:scene lands on the Scene button",
                       hit.kind == UI_HIT_MENU_BUTTON ? hit.cmd_idx : -1,
                       GLR_MENU_SCENE);
 
         ASSERT_TRUE("pin:replay resolves",
                     glr_pointer_script_resolve_target("pin:replay", &mx, &my));
-        hit = ui_menu_bar_hit_test(mx, my);
+        hit = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         ASSERT_INT_EQ("pin:replay lands on the Replay pin",
                       hit.kind == UI_HIT_PIN_BUTTON ? hit.item_idx : -1,
                       UI_MENU_BAR_PIN_REPLAY);
@@ -1804,7 +1821,7 @@ static void test_symbolic_targets_resolve_to_hits(void) {
         ASSERT_TRUE("pin:replay_stop resolves",
                     glr_pointer_script_resolve_target("pin:replay_stop",
                                                       &mx, &my));
-        hit = ui_menu_bar_hit_test(mx, my);
+        hit = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         ASSERT_INT_EQ("pin:replay_stop lands on the Stop cell",
                       hit.kind == UI_HIT_PIN_BUTTON ? hit.item_idx : -1,
                       UI_MENU_BAR_PIN_REPLAY_STOP);
@@ -1817,7 +1834,7 @@ static void test_symbolic_targets_resolve_to_hits(void) {
         ASSERT_TRUE("item:new_scene resolves in the open File menu",
                     glr_pointer_script_resolve_target("item:new_scene",
                                                       &mx, &my));
-        hit = ui_menu_bar_hit_test(mx, my);
+        hit = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         ASSERT_INT_EQ("item:new_scene lands on the New Scene row",
                       hit.kind == UI_HIT_MENU_ITEM ? hit.item_idx : -1,
                       GLR_FILE_ITEM_NEW_SCENE);
@@ -1828,14 +1845,14 @@ static void test_symbolic_targets_resolve_to_hits(void) {
         ASSERT_TRUE("item:overlays resolves in the open Config menu",
                     glr_pointer_script_resolve_target("item:overlays",
                                                       &mx, &my));
-        ui_menu_bar_update_pointer_hover(mx, my, 0.0f);
+        ui_menu_bar_update_pointer_hover(test_menu_bar_view(), mx, my, 0.0f);
         ASSERT_TRUE("subenter:overlays resolves",
                     glr_pointer_script_resolve_target("subenter:overlays",
                                                       &mx, &my));
         ASSERT_TRUE("sub:overlays:vertex_points resolves",
                     glr_pointer_script_resolve_target(
                         "sub:overlays:vertex_points", &mx, &my));
-        hit = ui_menu_bar_hit_test(mx, my);
+        hit = ui_menu_bar_hit_test(test_menu_bar_view(), mx, my);
         ASSERT_TRUE("sub:overlays:vertex_points is a flyout-row hit",
                     hit.kind == UI_HIT_SUBMENU_ITEM &&
                     hit.cmd_idx == GLR_MENU_CONFIG);

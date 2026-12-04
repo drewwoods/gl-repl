@@ -371,24 +371,21 @@ static int catalog_flyout_row_at(const CatalogFlyoutOps *ops,
     return 0;
 }
 
-static int menu_item_count(int menu_id, const UiRenderSnapshot *snap) {
+static int menu_item_count(const UiMenuBarView *view, int menu_id) {
     switch (menu_id) {
     case MENU_FILE:   return FILE_ITEM_COUNT;
     case MENU_SCENE:  {
-        int tag_count = snap ? snap->example_visible_tag_count : repl_example_visible_tag_count();
-        int user_count = snap ? snap->user_scene_count : repl_user_scene_count();
-        return tag_count + SCENE_FIXED_COUNT + user_count;
+        return view->example_tag_count + SCENE_FIXED_COUNT + view->user_scene_count;
     }
     case MENU_TUTORIALS: {
-        int tag_count = snap ? snap->tutorial.visible_tag_count : repl_tutorial_visible_tag_count();
-        int active = snap ? snap->tutorial.active : tutorial_active();
         /* Tag rows + (when a tutorial is active) "---" / Restart / Exit.
          * Tutorial selection itself happens through the per-tag flyouts
          * (route_submenu_item_hit dispatches MENU_TUTORIALS submenu
          * items to tutorial_start directly), so the top-level rows
          * here are tag rows (inert hover-only) plus the trailing
          * Restart/Exit actions - mirroring Scene's tag-row pattern. */
-        return tag_count + (active ? GLR_TUTORIAL_FIXED_COUNT_ACTIVE : GLR_TUTORIAL_FIXED_COUNT_INACTIVE);
+        return view->tutorial_tag_count + (view->tutorial_active
+            ? GLR_TUTORIAL_FIXED_COUNT_ACTIVE : GLR_TUTORIAL_FIXED_COUNT_INACTIVE);
     }
     case MENU_TOURS:
         return glr_tours_count();
@@ -412,8 +409,7 @@ static int config_all_parent_row(void) {
     return glr_config_section_count();
 }
 
-static const char *audio_loop_mode_label(void) {
-    int mode = glr_audio_get_loop_mode();
+static const char *audio_loop_mode_label(int mode) {
     if (mode == GLR_AUDIO_LOOP_OFF)
         return "Off";
     if (mode == GLR_AUDIO_LOOP_SONG)
@@ -427,7 +423,7 @@ static const char *audio_loop_mode_label(void) {
  * their catalog row layout (tag rows, `### ` headers, `---` separators,
  * trailing action rows), mirroring the index math in
  * glr_action_menu_item_activate. NULL = past the end. */
-static const char *menu_item_label(int menu_id, int i) {
+static const char *menu_item_label(const UiMenuBarView *view, int menu_id, int i) {
     if (menu_id == MENU_FILE) {
         if (i == GLR_FILE_ITEM_NEW_SCENE)     return "New Scene";
         if (i == GLR_FILE_ITEM_SAVE_SCENE)    return "Save Scene";
@@ -447,7 +443,7 @@ static const char *menu_item_label(int menu_id, int i) {
              * "### " prefix as a header, which both the hit-test and the
              * pointer-target lookup skip. */
             static char ws_header[WORKSPACE_HDR_LABEL_MAX];
-            const char *name = glr_workspaces_active_name();
+            const char *name = view->workspace_name;
             snprintf(ws_header, sizeof(ws_header), "### WORKSPACE: %.*s",
                      WORKSPACE_HDR_NAME_MAX, name[0] ? name : "(none)");
             return ws_header;
@@ -463,7 +459,7 @@ static const char *menu_item_label(int menu_id, int i) {
         return NULL;
     }
     if (menu_id == MENU_SCENE) {
-        int tag_count = repl_example_visible_tag_count();
+        int tag_count = view->example_tag_count;
         if (i == 0)                                            return "### EXAMPLES";
         if (i >= 1 && i <= tag_count) {
             int tag_idx = repl_example_visible_tag_at(i - 1);
@@ -475,23 +471,19 @@ static const char *menu_item_label(int menu_id, int i) {
         if (i == tag_count + SCENE_OFF_SEP_BOT)              return "---";
         if (i == tag_count + SCENE_OFF_HDR)                   return "### MY SCENES";
         int scene_n = i - (tag_count + SCENE_OFF_SCENES);
-        if (scene_n >= 0 && scene_n < repl_user_scene_count()) {
-            int slot = glr_scene_menu_slot_for_dense_index(scene_n);
-            return (slot >= 0) ? repl_user_scene_name(slot) : NULL;
-        }
-        return NULL;
+        return scene_n >= 0 && scene_n < view->user_scene_count
+            ? view->user_scenes[scene_n].name : NULL;
     }
     if (menu_id == MENU_TUTORIALS) {
-        int tag_count = repl_tutorial_visible_tag_count();
+        int tag_count = view->tutorial_tag_count;
         if (i >= 0 && i < tag_count) {
             int tag_idx = repl_tutorial_visible_tag_at(i);
             return repl_tutorial_tag_label(tag_idx);
         }
-        int active = tutorial_active();
         if (i == tag_count + GLR_TUTORIAL_OFF_SEP_TOP) return "---";
         if (i == tag_count + GLR_TUTORIAL_OFF_NEXT)    return "Next";
         if (i == tag_count + GLR_TUTORIAL_OFF_PREV)    return "Previous";
-        if (active) {
+        if (view->tutorial_active) {
             if (i == tag_count + GLR_TUTORIAL_OFF_SEP_MID) return "---";
             if (i == tag_count + GLR_TUTORIAL_OFF_RESTART) return "Restart Tutorial";
             if (i == tag_count + GLR_TUTORIAL_OFF_EXIT)    return "Exit Tutorial";
@@ -521,14 +513,14 @@ static const char *menu_item_label(int menu_id, int i) {
              * (on -> "Pause", off -> "Play"). Deriving it from the live
              * glr_audio_is_paused() playback state could disagree with
              * the config intent (e.g. web autoplay-gesture deferral). */
-            return glr_config_get(GLR_CONFIG_AUDIO_MODE) ? "Pause" : "Play";
+            return view->audio_playing ? "Pause" : "Play";
         if (i == group_count + GLR_AUDIO_OFF_BACK10) return "Jump Back 10s";
         if (i == group_count + GLR_AUDIO_OFF_FWD10)  return "Jump Forward 10s";
         if (i == group_count + GLR_AUDIO_OFF_NEXT)   return "Next Track";
         if (i == group_count + GLR_AUDIO_OFF_PREV)   return "Previous Track";
         if (i == group_count + GLR_AUDIO_OFF_LOOP) {
             snprintf(loop_label, sizeof(loop_label), "Loop: %s",
-                     audio_loop_mode_label());
+                     audio_loop_mode_label(view->audio_loop_mode));
             return loop_label;
         }
         return NULL;
@@ -536,16 +528,14 @@ static const char *menu_item_label(int menu_id, int i) {
     return NULL;
 }
 
-static int menu_item_enabled(int menu_id, int item_idx) {
+static int menu_item_enabled(const UiMenuBarView *view, int menu_id, int item_idx) {
     if (menu_id == MENU_FILE) {
-        int editable_scene = !tutorial_active() &&
-                             repl_active_user_scene() >= 0;
         if (item_idx == GLR_FILE_ITEM_RENAME_SCENE)
-            return editable_scene;
+            return view->scene_editable;
         if (item_idx == GLR_FILE_ITEM_DELETE_SCENE)
-            return editable_scene && repl_workspace_is_managed();
+            return view->scene_editable && view->workspace_managed;
         if (item_idx == GLR_FILE_ITEM_REVEAL_WORKSPACE)
-            return repl_workspace_is_managed();
+            return view->workspace_managed;
     }
     return 1;
 }
@@ -767,29 +757,56 @@ static int ui_menu_bar_pin_hit(int gx, int gy) {
 }
 
 static struct {
-    int valid, menu, win_w, win_h;
+    int valid, menu, win_w, win_h, count;
+    float panel_fraction;
     int x, y, w, h;
+    UiMenuBarView view;
 } g_dropdown_cache;
 
-/* Geometry of the open menu's dropdown (GL coords, below the bar):
- * width sized to the widest label + optional shortcut / submenu-arrow
- * columns, height to the row count. Render, hover, and hit-test all
- * call this every event, so the result is cached per
- * (menu, window size); opening/closing a menu resets the cache, which
- * also covers label changes (they only happen alongside a menu
- * transition). Returns 0 when no menu is open. */
-static int menu_dropdown_rect(int *dx, int *dy, int *dw, int *dh) {
-    int win_w, win_h;
-    if (g_open_menu < 0 || !menu_visible(g_open_menu)) return 0;
-    if (!ui_menu_bar_panel_visible()) return 0;
+static int menu_dropdown_labels_match(const UiMenuBarView *view, int menu) {
+    const UiMenuBarView *previous = &g_dropdown_cache.view;
+    switch (menu) {
+    case MENU_FILE:
+        return strcmp(view->workspace_name, previous->workspace_name) == 0;
+    case MENU_AUDIO:
+        return view->audio_playing == previous->audio_playing &&
+               view->audio_loop_mode == previous->audio_loop_mode;
+    case MENU_SCENE:
+        if (view->example_tag_count != previous->example_tag_count ||
+            view->user_scene_count != previous->user_scene_count)
+            return 0;
+        for (int i = 0; i < view->user_scene_count; i++)
+            if (strcmp(view->user_scenes[i].name, previous->user_scenes[i].name) != 0)
+                return 0;
+        return 1;
+    case MENU_TUTORIALS:
+        return view->tutorial_tag_count == previous->tutorial_tag_count &&
+               view->tutorial_active == previous->tutorial_active;
+    default:
+        return 1;
+    }
+}
 
-    win_w = ui_state_viewport().window_w;
-    win_h = ui_state_viewport().window_h;
+/* Width fits labels and optional shortcut and submenu columns, while
+ * height fits the rows. Use the same display data as paint and hit tests. */
+static int menu_dropdown_rect(const UiMenuBarView *view, int *dx, int *dy, int *dw, int *dh) {
+    int menu_x[NUM_MENUS], menu_w[NUM_MENUS];
+    int pin_x[NUM_PIN_BTNS], pin_w[NUM_PIN_BTNS];
+    int by, bh;
+    int max_label = 0, max_shortcut = 0, has_submenu = 0;
+    if (g_open_menu < 0 || !menu_visible(g_open_menu) ||
+        !ui_menu_bar_panel_visible())
+        return 0;
 
-    if (g_dropdown_cache.valid &&
-        g_dropdown_cache.menu == g_open_menu &&
-        g_dropdown_cache.win_w == win_w &&
-        g_dropdown_cache.win_h == win_h) {
+    UiViewportState viewport = ui_state_viewport();
+    float panel_fraction = ui_state_code_panel().panel_frac;
+    int count = menu_item_count(view, g_open_menu);
+    if (g_dropdown_cache.valid && g_dropdown_cache.menu == g_open_menu &&
+        g_dropdown_cache.win_w == viewport.window_w &&
+        g_dropdown_cache.win_h == viewport.window_h &&
+        g_dropdown_cache.panel_fraction == panel_fraction &&
+        g_dropdown_cache.count == count &&
+        menu_dropdown_labels_match(view, g_open_menu)) {
         if (dx) *dx = g_dropdown_cache.x;
         if (dy) *dy = g_dropdown_cache.y;
         if (dw) *dw = g_dropdown_cache.w;
@@ -797,45 +814,39 @@ static int menu_dropdown_rect(int *dx, int *dy, int *dw, int *dh) {
         return 1;
     }
 
-    {
-        int menu_x[NUM_MENUS], menu_w[NUM_MENUS];
-        int pin_x[NUM_PIN_BTNS], pin_w[NUM_PIN_BTNS];
-        int by, bh;
-        int n, max_lbl, max_sc, has_submenu, max_w, width, rows, height;
-        menubar_rects(menu_x, menu_w, pin_x, pin_w, &by, &bh);
-        n = menu_item_count(g_open_menu, NULL);
-
-        max_lbl = 0; max_sc = 0; has_submenu = 0;
-        for (int i = 0; i < n; i++) {
-            const char *lbl = menu_item_label(g_open_menu, i);
-            const char *sc  = menu_item_shortcut(g_open_menu, i);
-            int lw = (int)(lbl ? strlen(lbl) : 0) * FONT_SMALL_W;
-            if (lw > max_lbl) max_lbl = lw;
-            if (sc) {
-                int cw = (int)strlen(sc) * FONT_SMALL_W;
-                if (cw > max_sc) max_sc = cw;
-            }
-            if (menu_row_has_submenu(g_open_menu, i))
-                has_submenu = 1;
-        }
-        max_w = max_lbl;
-        if (max_sc > 0)    max_w += max_sc + DROPDOWN_SC_GAP;
-        if (has_submenu) max_w += SUBMENU_ARROW_COL;
-        if (max_w < 80) max_w = 80;
-        width  = max_w + DROPDOWN_PAD_X;
-        rows   = (n > 0) ? n : 1;
-        height = rows * LINE_H + 2 * DROPDOWN_PAD_Y;
-
-        g_dropdown_cache.valid = 1;
-        g_dropdown_cache.menu  = g_open_menu;
-        g_dropdown_cache.win_w = win_w;
-        g_dropdown_cache.win_h = win_h;
-        g_dropdown_cache.x = menu_x[g_open_menu];
-        g_dropdown_cache.y = by - height;
-        g_dropdown_cache.w = width;
-        g_dropdown_cache.h = height;
+    menubar_rects(menu_x, menu_w, pin_x, pin_w, &by, &bh);
+    for (int i = 0; i < count; i++) {
+        const char *label = menu_item_label(view, g_open_menu, i);
+        const char *shortcut = menu_item_shortcut(g_open_menu, i);
+        int label_width = label ? (int)strlen(label) * FONT_SMALL_W : 0;
+        int shortcut_width = shortcut ? (int)strlen(shortcut) * FONT_SMALL_W : 0;
+        if (label_width > max_label)
+            max_label = label_width;
+        if (shortcut_width > max_shortcut)
+            max_shortcut = shortcut_width;
+        if (menu_row_has_submenu(g_open_menu, i))
+            has_submenu = 1;
     }
 
+    int width = max_label;
+    if (max_shortcut > 0)
+        width += max_shortcut + DROPDOWN_SC_GAP;
+    if (has_submenu)
+        width += SUBMENU_ARROW_COL;
+    if (width < 80)
+        width = 80;
+    int height = (count > 0 ? count : 1) * LINE_H + 2 * DROPDOWN_PAD_Y;
+    g_dropdown_cache.valid = 1;
+    g_dropdown_cache.menu = g_open_menu;
+    g_dropdown_cache.win_w = viewport.window_w;
+    g_dropdown_cache.win_h = viewport.window_h;
+    g_dropdown_cache.count = count;
+    g_dropdown_cache.panel_fraction = panel_fraction;
+    g_dropdown_cache.x = menu_x[g_open_menu];
+    g_dropdown_cache.y = by - height;
+    g_dropdown_cache.w = width + DROPDOWN_PAD_X;
+    g_dropdown_cache.h = height;
+    g_dropdown_cache.view = *view;
     if (dx) *dx = g_dropdown_cache.x;
     if (dy) *dy = g_dropdown_cache.y;
     if (dw) *dw = g_dropdown_cache.w;
@@ -1166,6 +1177,7 @@ static int menu_row_has_submenu(int menu_id, int row) {
 
 static struct {
     int valid, menu_id, parent_row, win_w, win_h;
+    int parent_x, parent_top, parent_width;
     int x, y, w, h;
 } g_submenu_cache;
 
@@ -1174,10 +1186,10 @@ static struct {
  * from the widest row label, height clamped to the viewport (overflow
  * rows scroll via g_submenu_scroll), x beside the dropdown but flipped
  * to its left edge when it would run off-screen, y top-aligned with
- * the parent row then clamped into the window. Cached per
- * (menu_id, parent_row, window size) like menu_dropdown_rect.
+ * the parent row then clamped into the window. The cache includes the
+ * measured parent geometry so dynamic labels can resize it.
  * Returns 0 when the row has no flyout or the menu isn't open. */
-static int submenu_rect(int menu_id, int parent_row,
+static int submenu_rect(const UiMenuBarView *view, int menu_id, int parent_row,
                         int *sx, int *sy, int *sw, int *sh) {
     int win_w = ui_state_viewport().window_w;
     int win_h = ui_state_viewport().window_h;
@@ -1193,7 +1205,14 @@ static int submenu_rect(int menu_id, int parent_row,
     if (!menu_row_has_submenu(menu_id, parent_row))
         return 0;
 
+    int pdx, pdy, pdw, pdh;
+    if (!menu_dropdown_rect(view, &pdx, &pdy, &pdw, &pdh))
+        return 0;
+
     if (g_submenu_cache.valid &&
+        g_submenu_cache.parent_x == pdx &&
+        g_submenu_cache.parent_top == pdy + pdh &&
+        g_submenu_cache.parent_width == pdw &&
         g_submenu_cache.menu_id == menu_id &&
         g_submenu_cache.parent_row == parent_row &&
         g_submenu_cache.win_w == win_w &&
@@ -1206,11 +1225,7 @@ static int submenu_rect(int menu_id, int parent_row,
     }
 
     {
-        int pdx, pdy, pdw, pdh;
         int count, max_lbl, width, height, x, y;
-
-        if (!menu_dropdown_rect(&pdx, &pdy, &pdw, &pdh))
-            return 0;
 
         count = submenu_row_count(menu_id, parent_row);
         max_lbl = 0;
@@ -1253,6 +1268,9 @@ static int submenu_rect(int menu_id, int parent_row,
             y = 0;
 
         g_submenu_cache.valid      = 1;
+        g_submenu_cache.parent_x   = pdx;
+        g_submenu_cache.parent_top = pdy + pdh;
+        g_submenu_cache.parent_width = pdw;
         g_submenu_cache.menu_id    = menu_id;
         g_submenu_cache.parent_row = parent_row;
         g_submenu_cache.win_w      = win_w;
@@ -1270,22 +1288,22 @@ static int submenu_rect(int menu_id, int parent_row,
     return 1;
 }
 
-int ui_menu_bar_submenu_rect_for_test(int menu_id, int parent_row,
+int ui_menu_bar_submenu_rect_for_test(const UiMenuBarView *view, int menu_id, int parent_row,
                                       int *sx, int *sy,
                                       int *sw, int *sh) {
-    return submenu_rect(menu_id, parent_row, sx, sy, sw, sh);
+    return submenu_rect(view, menu_id, parent_row, sx, sy, sw, sh);
 }
 
 const char *ui_menu_bar_menu_item_shortcut_for_test(int menu_id, int item_idx) {
     return menu_item_shortcut(menu_id, item_idx);
 }
 
-int ui_menu_bar_menu_item_enabled_for_test(int menu_id, int item_idx) {
-    return menu_item_enabled(menu_id, item_idx);
+int ui_menu_bar_menu_item_enabled_for_test(const UiMenuBarView *view, int menu_id, int item_idx) {
+    return menu_item_enabled(view, menu_id, item_idx);
 }
 
-const char *ui_menu_bar_menu_item_label_for_test(int menu_id, int item_idx) {
-    return menu_item_label(menu_id, item_idx);
+const char *ui_menu_bar_menu_item_label_for_test(const UiMenuBarView *view, int menu_id, int item_idx) {
+    return menu_item_label(view, menu_id, item_idx);
 }
 
 /* Classify a raw dropdown label as header / separator / item - the
@@ -1319,19 +1337,19 @@ static void menu_draw_chrome_row(GlrConfigRowKind kind, int x, int w,
     }
 }
 
-static int ui_menu_bar_dropdown_item_hit(int gx, int gy) {
+static int ui_menu_bar_dropdown_item_hit(const UiMenuBarView *view, int gx, int gy) {
     if (g_open_menu < 0) return -1;
-    int n = menu_item_count(g_open_menu, NULL);
+    int n = menu_item_count(view, g_open_menu);
     if (n == 0) return -1;
     int dx, dy, dw, dh;
-    if (!menu_dropdown_rect(&dx, &dy, &dw, &dh)) return -1;
+    if (!menu_dropdown_rect(view, &dx, &dy, &dw, &dh)) return -1;
     int ry = ui_state_viewport().window_h - gy;
     if (gx < dx || gx >= dx + dw || ry < dy || ry >= dy + dh) return -1;
     int row = dropdown_row_for_gl_y(dy, dh, ry);
     if (row < 0 || row >= n) return -1;
-    const char *lbl = menu_item_label(g_open_menu, row);
+    const char *lbl = menu_item_label(view, g_open_menu, row);
     if (!lbl || menu_chrome_kind(lbl) != GLR_CFG_ROW_ITEM ||
-        !menu_item_enabled(g_open_menu, row))
+        !menu_item_enabled(view, g_open_menu, row))
         return -1;
     return row;
 }
@@ -1355,14 +1373,14 @@ static void submenu_fill_hit(UiHit *h, int menu_id, int parent_row,
     h->local_y = (float)(ry - sy);
 }
 
-static UiHit submenu_hit_test(int mx, int my) {
+static UiHit submenu_hit_test(const UiMenuBarView *view, int mx, int my) {
     UiHit h = ui_hit_none();
     int sx, sy, sw, sh;
     int ordinal;
 
     if (g_submenu_menu_id < 0 || g_submenu_parent_row < 0)
         return h;
-    if (!submenu_rect(g_submenu_menu_id, g_submenu_parent_row,
+    if (!submenu_rect(view, g_submenu_menu_id, g_submenu_parent_row,
                       &sx, &sy, &sw, &sh))
         return h;
     if (!point_in_rect_gl(mx, my, sx, sy, sw, sh))
@@ -1458,15 +1476,15 @@ int ui_menu_bar_target_pin(const char *name, int *mx, int *my) {
 /* Row index of the open dropdown whose label matches `name`, or -1.
  * Chrome rows ("---", "### " headers) are skipped so a needle like
  * "examples" can't land on the inert "### EXAMPLES" header. */
-static int target_open_row_by_label(const char *name) {
+static int target_open_row_by_label(const UiMenuBarView *view, const char *name) {
     if (g_open_menu < 0)
         return -1;
-    int n = menu_item_count(g_open_menu, NULL);
+    int n = menu_item_count(view, g_open_menu);
     for (int i = 0; i < n; i++) {
-        const char *lbl = menu_item_label(g_open_menu, i);
+        const char *lbl = menu_item_label(view, g_open_menu, i);
         if (!lbl || menu_chrome_kind(lbl) != GLR_CFG_ROW_ITEM)
             continue;
-        if (!menu_item_enabled(g_open_menu, i))
+        if (!menu_item_enabled(view, g_open_menu, i))
             continue;
         if (target_label_matches(lbl, name))
             return i;
@@ -1480,22 +1498,22 @@ static int dropdown_row_center_gl_y(int top, int h, int row) {
     return top + h - DROPDOWN_PAD_Y - row * LINE_H - LINE_H / 2;
 }
 
-int ui_menu_bar_target_open_row(const char *name, int *mx, int *my) {
+int ui_menu_bar_target_open_row(const UiMenuBarView *view, const char *name, int *mx, int *my) {
     int dx, dy, dw, dh;
-    int row = target_open_row_by_label(name);
-    if (row < 0 || !menu_dropdown_rect(&dx, &dy, &dw, &dh))
+    int row = target_open_row_by_label(view, name);
+    if (row < 0 || !menu_dropdown_rect(view, &dx, &dy, &dw, &dh))
         return 0;
     if (mx) *mx = dx + dw / 2;
     if (my) *my = target_mouse_y(dropdown_row_center_gl_y(dy, dh, row));
     return 1;
 }
 
-int ui_menu_bar_target_flyout_entry(const char *parent, int *mx, int *my) {
+int ui_menu_bar_target_flyout_entry(const UiMenuBarView *view, const char *parent, int *mx, int *my) {
     int dx, dy, dw, dh, sx, sy, sw, sh;
-    int parent_row = target_open_row_by_label(parent);
+    int parent_row = target_open_row_by_label(view, parent);
     if (parent_row < 0 ||
-        !menu_dropdown_rect(&dx, &dy, &dw, &dh) ||
-        !submenu_rect(g_open_menu, parent_row, &sx, &sy, &sw, &sh))
+        !menu_dropdown_rect(view, &dx, &dy, &dw, &dh) ||
+        !submenu_rect(view, g_open_menu, parent_row, &sx, &sy, &sw, &sh))
         return 0;
     /* Enter just inside the flyout edge that faces the dropdown (the
      * flyout flips to the dropdown's left when it would run off-screen),
@@ -1512,12 +1530,12 @@ int ui_menu_bar_target_flyout_entry(const char *parent, int *mx, int *my) {
     return 1;
 }
 
-int ui_menu_bar_target_flyout_row(const char *parent, const char *name,
+int ui_menu_bar_target_flyout_row(const UiMenuBarView *view, const char *parent, const char *name,
                                   int *mx, int *my) {
     int sx, sy, sw, sh;
-    int parent_row = target_open_row_by_label(parent);
+    int parent_row = target_open_row_by_label(view, parent);
     if (parent_row < 0 ||
-        !submenu_rect(g_open_menu, parent_row, &sx, &sy, &sw, &sh))
+        !submenu_rect(view, g_open_menu, parent_row, &sx, &sy, &sw, &sh))
         return 0;
     {
         int count = submenu_row_count(g_open_menu, parent_row);
@@ -1551,7 +1569,7 @@ static UiHit inert_chrome_hit(int mx, int gl_y) {
     return h;
 }
 
-UiHit ui_menu_bar_hit_test(int mx, int my) {
+UiHit ui_menu_bar_hit_test(const UiMenuBarView *view, int mx, int my) {
     UiHit h = ui_hit_none();
     int win_h = ui_state_viewport().window_h;
     if (win_h <= 0) return h;
@@ -1559,17 +1577,17 @@ UiHit ui_menu_bar_hit_test(int mx, int my) {
 
     if (g_open_menu >= 0) {
         if (g_submenu_menu_id == g_open_menu) {
-            UiHit submenu_hit = submenu_hit_test(mx, my);
+            UiHit submenu_hit = submenu_hit_test(view, mx, my);
             if (submenu_hit.kind != UI_HIT_NONE)
                 return submenu_hit;
             int ssx, ssy, ssw, ssh;
-            if (submenu_rect(g_submenu_menu_id, g_submenu_parent_row,
+            if (submenu_rect(view, g_submenu_menu_id, g_submenu_parent_row,
                              &ssx, &ssy, &ssw, &ssh) &&
                 point_in_rect_gl(mx, my, ssx, ssy, ssw, ssh))
                 return inert_chrome_hit(mx, gl_y);
         }
 
-        int row = ui_menu_bar_dropdown_item_hit(mx, my);
+        int row = ui_menu_bar_dropdown_item_hit(view, mx, my);
         if (row >= 0) {
             h.kind = UI_HIT_MENU_ITEM;
             h.cmd_idx = g_open_menu;
@@ -1579,7 +1597,7 @@ UiHit ui_menu_bar_hit_test(int mx, int my) {
             return h;
         }
         int dx, dy, dw, dh;
-        if (menu_dropdown_rect(&dx, &dy, &dw, &dh) &&
+        if (menu_dropdown_rect(view, &dx, &dy, &dw, &dh) &&
             mx >= dx && mx < dx + dw && gl_y >= dy && gl_y < dy + dh)
             return inert_chrome_hit(mx, gl_y);
     }
@@ -1633,14 +1651,15 @@ static void submenu_reset(void) {
 }
 
 void ui_menu_bar_close(void) {
+    g_dropdown_cache.valid = 0;
     g_open_menu = -1;
     g_menu_item_hover = -1;
-    g_dropdown_cache.valid = 0;
     g_submenu_cache.valid  = 0;
     submenu_reset();
 }
 
 void ui_menu_bar_set_open_menu(int menu_id, float now) {
+    g_dropdown_cache.valid = 0;
     if (menu_id < 0 || menu_id >= NUM_MENUS || !menu_visible(menu_id)) {
         ui_menu_bar_close();
         return;
@@ -1648,7 +1667,6 @@ void ui_menu_bar_set_open_menu(int menu_id, float now) {
     g_open_menu = menu_id;
     g_menu_open_time = now;
     g_menu_item_hover = -1;
-    g_dropdown_cache.valid = 0;
     submenu_reset();
 }
 
@@ -1661,6 +1679,7 @@ UiMenuBarOpenState ui_menu_bar_open_state_capture(void) {
 }
 
 void ui_menu_bar_open_state_restore(UiMenuBarOpenState state) {
+    g_dropdown_cache.valid = 0;
     /* Nothing was open, or the menu is no longer showable - leave closed. */
     if (state.menu_id < 0 || state.menu_id >= NUM_MENUS ||
         !menu_visible(state.menu_id)) {
@@ -1670,7 +1689,6 @@ void ui_menu_bar_open_state_restore(UiMenuBarOpenState state) {
     g_open_menu       = state.menu_id;
     g_menu_open_time  = state.open_time;   /* preserve fade clock (no re-flash) */
     g_menu_item_hover = state.item_hover;  /* preserve hover highlight */
-    g_dropdown_cache.valid = 0;            /* geometry may have shifted */
     submenu_reset();
 }
 
@@ -1688,6 +1706,7 @@ void ui_menu_bar_runtime_capture(UiMenuBarRuntimeSnapshot *out) {
 }
 
 void ui_menu_bar_runtime_restore(const UiMenuBarRuntimeSnapshot *snap) {
+    g_dropdown_cache.valid = 0;
     if (!snap)
         return;
     g_open_menu          = snap->open_menu;
@@ -1698,7 +1717,6 @@ void ui_menu_bar_runtime_restore(const UiMenuBarRuntimeSnapshot *snap) {
     g_submenu_scroll     = snap->submenu_scroll;
     g_menu_open_time     = snap->menu_open_time;
     g_search_open_time   = snap->search_open_time;
-    g_dropdown_cache.valid = 0;   /* derived geometry rebuilds next frame */
 }
 
 void ui_menu_bar_open_config(float now) {
@@ -1729,12 +1747,12 @@ void ui_menu_bar_open_workspace_list(float now) {
     g_submenu_scroll     = 0;
 }
 
-int ui_menu_bar_handle_wheel_scroll(int mx, int my, int delta) {
+int ui_menu_bar_handle_wheel_scroll(const UiMenuBarView *view, int mx, int my, int delta) {
     int sx, sy, sw, sh, count, max_scroll;
     if (g_open_menu < 0 ||
         g_submenu_menu_id < 0 || g_submenu_parent_row < 0)
         return 0;
-    if (!submenu_rect(g_submenu_menu_id, g_submenu_parent_row,
+    if (!submenu_rect(view, g_submenu_menu_id, g_submenu_parent_row,
                       &sx, &sy, &sw, &sh))
         return 0;
     if (!point_in_rect_gl(mx, my, sx, sy, sw, sh))
@@ -1855,16 +1873,17 @@ static int submenu_row_is_active(int menu_id, int parent_row, int ordinal,
         int track_idx = submenu_row_abs_index(menu_id, parent_row,
                                               ordinal);
         return track_idx >= 0 &&
-               track_idx == glr_audio_current_index();
+               snap && track_idx == snap->menu_bar.audio_track_index;
     }
     return 0;
 }
 
 static int submenu_hover_ordinal(const UiRenderSnapshot *snap) {
+    const UiMenuBarView *view = &snap->menu_bar;
     int sx, sy, sw, sh;
     int ordinal;
 
-    if (!submenu_rect(g_submenu_menu_id, g_submenu_parent_row,
+    if (!submenu_rect(view, g_submenu_menu_id, g_submenu_parent_row,
                       &sx, &sy, &sw, &sh))
         return -1;
     if (!point_in_rect_gl(snap->pointer.mouse_x, snap->pointer.mouse_y,
@@ -1885,7 +1904,7 @@ static int submenu_hover_ordinal(const UiRenderSnapshot *snap) {
 /* Open the submenu owned by the hovered parent row; keep an already-open
  * one alive while the pointer is inside its flyout rect; otherwise close
  * it. Menu-agnostic - driven entirely by menu_row_has_submenu(). */
-static void update_submenu_hover_at(int mx, int my, float now) {
+static void update_submenu_hover_at(const UiMenuBarView *view, int mx, int my, float now) {
     int sx, sy, sw, sh;
 
     if (g_open_menu < 0) {
@@ -1906,7 +1925,7 @@ static void update_submenu_hover_at(int mx, int my, float now) {
     }
 
     if (g_submenu_menu_id == g_open_menu && g_submenu_parent_row >= 0 &&
-        submenu_rect(g_submenu_menu_id, g_submenu_parent_row,
+        submenu_rect(view, g_submenu_menu_id, g_submenu_parent_row,
                      &sx, &sy, &sw, &sh) &&
         point_in_rect_gl(mx, my, sx, sy, sw, sh))
         return;
@@ -1914,24 +1933,24 @@ static void update_submenu_hover_at(int mx, int my, float now) {
     submenu_reset();
 }
 
-int ui_menu_bar_point_in_open_submenu(int mx, int my) {
+int ui_menu_bar_point_in_open_submenu(const UiMenuBarView *view, int mx, int my) {
     int sx, sy, sw, sh;
 
     if (g_submenu_menu_id < 0 || g_submenu_parent_row < 0)
         return 0;
-    if (!submenu_rect(g_submenu_menu_id, g_submenu_parent_row,
+    if (!submenu_rect(view, g_submenu_menu_id, g_submenu_parent_row,
                       &sx, &sy, &sw, &sh))
         return 0;
     return point_in_rect_gl(mx, my, sx, sy, sw, sh);
 }
 
-int ui_menu_bar_update_pointer_hover(int mx, int my, float now) {
+int ui_menu_bar_update_pointer_hover(const UiMenuBarView *view, int mx, int my, float now) {
     int old_hover  = g_menu_item_hover;
     int old_menu   = g_submenu_menu_id;
     int old_parent = g_submenu_parent_row;
 
-    g_menu_item_hover = ui_menu_bar_dropdown_item_hit(mx, my);
-    update_submenu_hover_at(mx, my, now);
+    g_menu_item_hover = ui_menu_bar_dropdown_item_hit(view, mx, my);
+    update_submenu_hover_at(view, mx, my, now);
 
     return old_hover != g_menu_item_hover ||
            old_menu != g_submenu_menu_id ||
@@ -1987,19 +2006,19 @@ static void audio_format_time(float seconds, char *out, int out_size) {
     snprintf(out, (size_t)out_size, "%d:%02d", mins, secs);
 }
 
-static void paint_audio_row_columns(int track_idx, int ey, int right,
+static void paint_audio_row_columns(const UiMenuBarView *view, int track_idx, int ey, int right,
                                     int on_hilite, float alpha) {
     char elapsed[16];
     char duration[16];
     char label[40];
     int label_px;
 
-    if (track_idx < 0 || track_idx != glr_audio_current_index())
+    if (track_idx < 0 || track_idx != view->audio_track_index)
         return;
 
-    audio_format_time(glr_audio_current_cursor_seconds(),
+    audio_format_time(view->audio_elapsed,
                       elapsed, (int)sizeof(elapsed));
-    audio_format_time(glr_audio_track_duration_seconds(track_idx),
+    audio_format_time(view->audio_duration,
                       duration, (int)sizeof(duration));
     snprintf(label, sizeof(label), "%s / %s", elapsed, duration);
     label_px = (int)strlen(label) * FONT_SMALL_W;
@@ -2012,6 +2031,7 @@ static void paint_audio_row_columns(int track_idx, int ey, int right,
 }
 
 static void render_active_submenu(const UiRenderSnapshot *snap) {
+    const UiMenuBarView *view = &snap->menu_bar;
     int sx, sy, sw, sh;
     int menu_id    = g_submenu_menu_id;
     int parent_row = g_submenu_parent_row;
@@ -2022,7 +2042,7 @@ static void render_active_submenu(const UiRenderSnapshot *snap) {
 
     if (menu_id != g_open_menu || parent_row < 0)
         return;
-    if (!submenu_rect(menu_id, parent_row, &sx, &sy, &sw, &sh))
+    if (!submenu_rect(view, menu_id, parent_row, &sx, &sy, &sw, &sh))
         return;
 
     count = submenu_row_count(menu_id, parent_row);
@@ -2099,7 +2119,7 @@ static void render_active_submenu(const UiRenderSnapshot *snap) {
                                      ey, cfg_state_right,
                                      cfg_sc_right, alpha);
         if (menu_id == MENU_AUDIO)
-            paint_audio_row_columns(submenu_row_abs_index(menu_id, parent_row,
+            paint_audio_row_columns(view, submenu_row_abs_index(menu_id, parent_row,
                                                           ordinal),
                                     ey, audio_time_right,
                                     ordinal == hover_ordinal, alpha);
@@ -2946,13 +2966,14 @@ void ui_menu_bar_render(const UiRenderSnapshot *snap) {
 }
 
 void ui_menu_bar_render_example_dropdown(const UiRenderSnapshot *snap) {
+    const UiMenuBarView *view = &snap->menu_bar;
     if (g_open_menu < 0) return;
     int menu_id = g_open_menu;
-    int n  = menu_item_count(menu_id, snap);
-    int tag_count = (menu_id == MENU_SCENE) ? (snap ? snap->example_visible_tag_count : repl_example_visible_tag_count()) : -1;
+    int n  = menu_item_count(view, menu_id);
+    int tag_count = view->example_tag_count;
 
     int dx, dy, dw, dh;
-    if (!menu_dropdown_rect(&dx, &dy, &dw, &dh)) return;
+    if (!menu_dropdown_rect(view, &dx, &dy, &dw, &dh)) return;
 
 
 
@@ -2985,7 +3006,7 @@ void ui_menu_bar_render_example_dropdown(const UiRenderSnapshot *snap) {
 
     int ey = dy + dh - LINE_H + 1;
     for (int i = 0; i < n; i++) {
-        const char *lbl = menu_item_label(menu_id, i);
+        const char *lbl = menu_item_label(view, menu_id, i);
         if (!lbl) continue;
 
         GlrConfigRowKind ck = menu_chrome_kind(lbl);
@@ -3004,13 +3025,13 @@ void ui_menu_bar_render_example_dropdown(const UiRenderSnapshot *snap) {
                               i == g_submenu_parent_row);
         if (menu_id == MENU_SCENE && tag_count >= 0) {
             int scene_n = i - (tag_count + SCENE_OFF_SCENES);
-            if (scene_n >= 0 && scene_n < repl_user_scene_count())
-                scene_hit = glr_scene_menu_slot_for_dense_index(scene_n);
+            if (scene_n >= 0 && scene_n < view->user_scene_count)
+                scene_hit = view->user_scenes[scene_n].slot;
         }
         int is_active_scene   = (scene_hit >= 0 &&
                                  scene_hit == snap->user_scene_active_idx);
 
-        int enabled = menu_item_enabled(menu_id, i);
+        int enabled = menu_item_enabled(view, menu_id, i);
         if (enabled && (i == g_menu_item_hover || is_open_parent)) {
             ui_clr_a(UI_TOK_DROPDOWN_ITEM_HOVER_BG, alpha);
             glRectf((float)(dx + 1), (float)(ey - 2),

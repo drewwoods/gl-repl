@@ -13,7 +13,7 @@ The finished behavior is:
   and relative scene-save contract;
 - Ctrl+S and File -> Save Scene use one action path;
 - users can create, save-as, open, reveal, and switch named workspaces;
-- managed workspaces have stable scene ordering and filenames;
+- managed workspaces have stable scene ordering and versioned scene files;
 - rename/delete/save cannot resurrect stale scene files;
 - workspace switches and loads are transactional and never discard a second
   in-memory scene merely because only the active document was recovered;
@@ -74,10 +74,11 @@ Workspace open is all-or-nothing:
    create a fresh named scene for a genuinely empty managed workspace), clear
    undo, and clear the camera default.
 
-Workspace save stages each output as a sibling temporary file. The manifest is
-written and renamed last, so the old manifest continues to describe a complete
-old workspace until every new scene file is ready. Only files named by the
-previous manifest may be pruned after the new manifest commits.
+Workspace save stages each output next to the manifest. An unchanged scene
+keeps its filename. A changed scene gets a fresh filename, so the old
+manifest continues to describe a complete workspace up to the manifest
+rename. Only files named by the previous manifest may be pruned after commit.
+A cleanup failure leaves the published workspace valid.
 
 Switching away from a bound managed workspace first saves all in-memory scenes.
 If that save fails, the switch is cancelled. An unbound collection is not
@@ -234,11 +235,8 @@ Confirmation names the persisted file. Commit order is:
 An unbound scene uses **Remove Tab**, not a misleading destructive
 Delete-on-disk action.
 
-Rename updates the display name immediately in memory. On the next successful
-managed save, its stable filename remains unchanged; a later explicit
-"rename file with scene" feature can perform the staged manifest transaction.
-This deliberately favors identity and safety over making the filename mirror
-every display-name edit.
+Rename updates the display name immediately in memory. The next managed save
+publishes a fresh scene file containing that name and updates the manifest.
 
 ### 6. File menu and Reveal
 

@@ -188,11 +188,15 @@ static int save_workspace_including_visible_scene(
     int written;
     if (promotable && repl_promote_transient_if_needed() < 0)
         return -1;
-    written = repl_save_workspace(dir, layout);
+    int copying = !adopt_bindings &&
+                  !glr_paths_same_dir(dir, repl_workspace_dir());
+    written = copying ? repl_save_workspace_copy(dir, layout)
+                      : repl_save_workspace(dir, layout);
     if (written >= 0) {
         if (adopt_bindings)
             repl_scenes_adopt_workspace_bindings();
-        glr_extedit_note_saved();
+        if (!copying)
+            glr_extedit_note_saved();
     }
     return written;
 }
@@ -1056,10 +1060,13 @@ const char *glr_scene_example_name(int idx) {
  * Neither helper self-no-ops on "already active" - the Scene menu
  * always reloads, so callers that want a no-op (the tab router) check
  * before calling. */
-void glr_scene_load_example(int example_idx) {
-    glr_ctrl_reset_transients();
+int glr_scene_load_example(int example_idx) {
+    int edit_line = repl_load_example(example_idx);
+    if (edit_line <= 0)
+        return 0;
     editor_undo_note_wholesale_replacement();
-    editor_state_edit_line_set(repl_load_example(example_idx));
+    editor_state_edit_line_set(edit_line);
+    return 1;
 }
 
 void glr_scene_load_user_slot(int slot) {

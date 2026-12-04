@@ -969,7 +969,7 @@ UiHit ui_panels_hit_test_above_gl_state(const UiRenderSnapshot *snap,
     /* Only the open dropdown/flyout is repainted after the state panel; the
      * menu-bar buttons themselves were drawn earlier as code-panel chrome. */
     if (ui_menu_bar_menu_dropdown_is_open()) {
-        UiHit menu_hit = ui_menu_bar_hit_test(mx, my);
+        UiHit menu_hit = ui_menu_bar_hit_test(&snap->menu_bar, mx, my);
         if (menu_hit.kind == UI_HIT_MENU_ITEM ||
             menu_hit.kind == UI_HIT_SUBMENU_ITEM ||
             menu_hit.kind == UI_HIT_CODE_PANEL_CHROME)
@@ -1027,7 +1027,7 @@ UiHit ui_panels_hit_test(const UiRenderSnapshot *snap,
     }
 
     {
-        UiHit menu_hit = ui_menu_bar_hit_test(mx, my);
+        UiHit menu_hit = ui_menu_bar_hit_test(&snap->menu_bar, mx, my);
         if (menu_hit.kind != UI_HIT_NONE)
             return menu_hit;
     }

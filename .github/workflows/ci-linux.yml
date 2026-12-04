@@ -34,7 +34,7 @@ jobs:
         run: make check-c99
 
       - name: Stub test suite (ASan + UBSan, no GL libs)
-        run: make test-stubs
+        run: make test-stubs NO_SAN=0
 
       - name: Build gl-repl against system GL/GLUT
         run: make gl-repl

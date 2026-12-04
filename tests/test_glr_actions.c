@@ -52,6 +52,12 @@
 #include <math.h>
 #include <unistd.h>
 
+static const UiMenuBarView *test_menu_bar_view(void) {
+    static UiMenuBarView view;
+    glr_ctrl_build_menu_bar_view(&view);
+    return &view;
+}
+
 static TestHarness g_harness = TEST_HARNESS_INIT;
 
 #define ASSERT_TRUE(label, cond) \
@@ -1613,16 +1619,16 @@ static void test_audio_menu_groups_match_menu_rows(void) {
     for (int g = 0; g < 4; g++) {
         char lbl[64];
         snprintf(lbl, sizeof lbl, "menu parent row %d is group %s", g, k_groups[g]);
-        ASSERT_STR(lbl, ui_menu_bar_menu_item_label_for_test(GLR_MENU_AUDIO, g),
+        ASSERT_STR(lbl, ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(), GLR_MENU_AUDIO, g),
                    k_groups[g]);
         snprintf(lbl, sizeof lbl, "parent row %d click is inert", g);
         ASSERT_INT(lbl, glr_action_menu_item_activate(GLR_MENU_AUDIO, g), 0);
     }
     ASSERT_STR("menu separator follows the last group",
-               ui_menu_bar_menu_item_label_for_test(
+               ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                    GLR_MENU_AUDIO, group_count + GLR_AUDIO_OFF_SEP), "---");
     ASSERT_STR("menu draws Next Track where the action expects it",
-               ui_menu_bar_menu_item_label_for_test(
+               ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                    GLR_MENU_AUDIO, group_count + GLR_AUDIO_OFF_NEXT),
                "Next Track");
 
@@ -1638,7 +1644,7 @@ static void test_audio_menu_groups_match_menu_rows(void) {
     /* The Play/Pause row's label and its click read the same config. */
     glr_config_set(GLR_CONFIG_AUDIO_MODE, 1);
     ASSERT_STR("play row labelled Pause while playing",
-               ui_menu_bar_menu_item_label_for_test(
+               ui_menu_bar_menu_item_label_for_test(test_menu_bar_view(),
                    GLR_MENU_AUDIO, group_count + GLR_AUDIO_OFF_PLAY), "Pause");
     glr_action_menu_item_activate(GLR_MENU_AUDIO, group_count + GLR_AUDIO_OFF_PLAY);
     ASSERT_INT("play row click pauses", glr_config_get(GLR_CONFIG_AUDIO_MODE), 0);

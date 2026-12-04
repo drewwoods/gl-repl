@@ -205,7 +205,7 @@ never sees.
 | Variable | Where | Effect |
 |---|---|---|
 | `CC` | Makefile, `scripts/check/check-c99.sh`, export tests. | Compiler command. The test runner passes it to export-compile checks as `REPL_EXPORT_CC`. |
-| `CFLAGS` | Makefile. | Extra user C flags appended to the selected build mode - **the hook for the compile-time defines**, e.g. `make gl-repl CFLAGS=-DUI_THEME_DEFAULT=1` or `CFLAGS=-DGLR_AUDIO_NO_THREAD=1`. |
+| `CFLAGS` | Makefile. | Extra user C flags appended to the selected build mode - **the hook for the compile-time defines**. Overrides get their own build directory. For example, `make gl-repl CFLAGS=-DUI_THEME_DEFAULT=1` or `CFLAGS=-DGLR_AUDIO_NO_THREAD=1`. |
 | `CPPFLAGS` | Makefile compile rules. | Also honored, for toolchains that inject preprocessor flags through the environment (`emmake` forwards it into the web build). Prefer `CFLAGS` when passing defines by hand; this is a C project and the `CPP` reads as C++. |
 | `BUILD` | Makefile. | Build mode: `release`, `debug`, `coverage`, or `quick` (`-O0 -g0`, no sanitizers). Tests default to debug; app/bench/demo targets default to release. |
 | `V`, `VERBOSE` | Makefile. | `1` restores verbose compiler/linker commands and diagnostics; the default prints one timed line per compiled C file and per linked binary, plus a longest-build-step summary (compile and link steps both count - the per-binary link step is often the dominant cost across the ~80 test binaries). |

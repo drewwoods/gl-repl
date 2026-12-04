@@ -564,6 +564,12 @@ static void test_app_save_falls_back_to_user_workspace(void) {
     int h2 = glr_action_menu_item_activate(GLR_MENU_FILE,
                                            GLR_FILE_ITEM_SAVE_WORKSPACE);
     ASSERT_TRUE("Save Workspace handled under unwritable cwd", h2 == 1);
+    WorkspaceManifest manifest;
+    int read = workspace_io_manifest_read(workspace, &manifest, NULL, 0);
+    ASSERT_TRUE("Save Workspace wrote its manifest", read);
+    if (read && manifest.scene_count > 0)
+        workspace_io_path_join(workspace, manifest.scene_files[0],
+                               scene_path, sizeof(scene_path));
     ASSERT_INT_EQ("Save Workspace wrote user workspace scene",
                   access(scene_path, F_OK), 0);
     unlink(scene_path);

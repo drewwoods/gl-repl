@@ -41,6 +41,12 @@
 #ifdef GL_STUBS
 #include <GL/gl_stub_counts.h>
 #include "gl_includes.h"  /* GL_INVALID_OPERATION, stub error seam */
+
+static const UiMenuBarView *test_menu_bar_view(void) {
+    static UiMenuBarView view;
+    glr_ctrl_build_menu_bar_view(&view);
+    return &view;
+}
 #endif
 
 void glr_color_picker_install_host(void);
@@ -3570,7 +3576,7 @@ static void test_editor_input_dismisses_gl_state_report(void) {
     }
     ASSERT_TRUE("find code-panel wheel point outside state", off_x >= 0);
     if (off_x >= 0) {
-        route_wheel(off_x, off_y, 1);
+        route_wheel(off_x, off_y, 1, -1);
         ASSERT_INT("editor code-panel wheel dismisses state",
                    ui_state_gl_state_inspector().visible, 0);
     }
@@ -3877,7 +3883,7 @@ static void test_gl_state_popup_defers_to_front_overlay(void) {
     if (max_scroll > 0) {
         initial_scroll = max_scroll > 1 ? max_scroll - 1 : 0;
         ui_state_gl_state_inspector_set_scroll(initial_scroll);
-        route_wheel(overlap_x, overlap_y, 1);
+        route_wheel(overlap_x, overlap_y, 1, -1);
         ASSERT_INT("front overlay wheel does not scroll state popup",
                    ui_state_gl_state_inspector().scroll_rows,
                    initial_scroll);
@@ -7180,7 +7186,7 @@ static void test_press_opens_flyout_without_prior_motion(void) {
         for (int x = 0; x < win_w; x += 8) {
             ui_menu_bar_close();
             ui_menu_bar_set_open_menu(GLR_MENU_CONFIG, 0.0f);
-            ui_menu_bar_update_pointer_hover(x, y, 0.0f);
+            ui_menu_bar_update_pointer_hover(test_menu_bar_view(), x, y, 0.0f);
             ui_menu_bar_runtime_capture(&menu_snap);
             if (menu_snap.submenu_parent_row >= 0) {
                 mx = x;
@@ -7242,10 +7248,10 @@ static void test_press_defers_when_flyout_covers_the_tap(void) {
         for (int x = 0; x < win_w; x += 4) {
             ui_menu_bar_close();
             ui_menu_bar_set_open_menu(GLR_MENU_SCENE, 0.0f);
-            ui_menu_bar_update_pointer_hover(x, y, 0.0f);
+            ui_menu_bar_update_pointer_hover(test_menu_bar_view(), x, y, 0.0f);
             ui_menu_bar_runtime_capture(&menu_snap);
             if (menu_snap.submenu_parent_row >= 0 &&
-                ui_menu_bar_point_in_open_submenu(x, y)) {
+                ui_menu_bar_point_in_open_submenu(test_menu_bar_view(), x, y)) {
                 mx = x;
                 my = y;
                 break;
@@ -7269,7 +7275,7 @@ static void test_press_defers_when_flyout_covers_the_tap(void) {
     ASSERT_TRUE("opening tap opened the flyout",
                 menu_snap.submenu_parent_row >= 0);
     ASSERT_TRUE("the flyout covers the tap point",
-                ui_menu_bar_point_in_open_submenu(mx, my));
+                ui_menu_bar_point_in_open_submenu(test_menu_bar_view(), mx, my));
 
     /* Second tap at the same point now picks the row under it. */
     glr_ctrl_display_frame();
@@ -8056,6 +8062,20 @@ static void test_scene_cycle_skips_failed_examples(void) {
         ASSERT_INT("cycle fixture has three examples", repl_example_count(), 3);
         ASSERT_TRUE("cycle fixture starts at first example",
                     repl_load_example(0) > 0);
+
+        int original_rows = repl_state_document_count();
+        int original_cursor = editor_state_edit_line();
+        unsigned int original_undo = editor_undo_generation();
+        ASSERT_INT("direct selection rejects the broken example",
+                   glr_scene_load_example(1), 0);
+        ASSERT_INT("direct failure preserves example identity",
+                   repl_state_scenes().active_example_idx, 0);
+        ASSERT_INT("direct failure preserves document rows",
+                   repl_state_document_count(), original_rows);
+        ASSERT_INT("direct failure preserves the cursor",
+                   editor_state_edit_line(), original_cursor);
+        ASSERT_TRUE("direct failure keeps the undo generation",
+                    editor_undo_generation() == original_undo);
 
         glr_ctrl_scene_cycle_next();
         ASSERT_INT("F12 skips broken middle example",
@@ -9003,7 +9023,32 @@ static void test_console_visibility_follows_document_replacements(void) {
     }
 }
 
+#ifdef __EMSCRIPTEN__
+static void test_web_wheel_profile_routes_with_zoom(void) {
+    int x, y, w, h;
+    glr_ctrl_reset_all();
+    glr_ctrl_reshape(1200, 800);
+    glr_camera_set_wheel_zoom_profile(GLR_WHEEL_ZOOM_PROFILE_DETENT);
+
+    ui_layout_code_panel_rect(&x, &y, &w, &h);
+    glr_ctrl_web_mousewheel(GLR_WHEEL_ZOOM_PROFILE_PRECISE, -1,
+                            x + w / 2, 800 - (y + h / 2));
+    ASSERT_TRUE("editor wheel cannot change active zoom behavior",
+                glr_camera_wheel_zoom_step() == GLR_WHEEL_ZOOM_STEP_DETENT);
+
+    ui_layout_scene_rect(&x, &y, &w, &h);
+    glr_ctrl_web_mousewheel(GLR_WHEEL_ZOOM_PROFILE_PRECISE, -1,
+                            x + w / 2, 800 - (y + h / 2));
+    ASSERT_TRUE("scene wheel applies its zoom profile",
+                glr_camera_wheel_zoom_step() == GLR_WHEEL_ZOOM_STEP_PRECISE);
+    glr_camera_set_wheel_zoom_profile(GLR_WHEEL_ZOOM_PROFILE_DETENT);
+}
+#endif
+
 int main(void) {
+#ifdef __EMSCRIPTEN__
+    test_web_wheel_profile_routes_with_zoom();
+#endif
     printf("--- imrepl_ctrl tests ---\n");
 
     test_display_frame_builds_config_and_restores_live_state();

@@ -40,6 +40,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <GL/freeglut.h>
 #include <unistd.h>
 
@@ -517,10 +518,49 @@ static void test_managed_workspace_contract(void) {
         fclose(unrelated_file);
     }
 
+    char old_scene_path[512];
+    char manifest_path[512];
+    char blocker_path[512];
+    snprintf(old_scene_path, sizeof(old_scene_path), "%s/%s", managed_dir,
+             stable_file);
+    snprintf(manifest_path, sizeof(manifest_path), "%s/%s", managed_dir,
+             WORKSPACE_IO_MANIFEST_FILE);
+    snprintf(blocker_path, sizeof(blocker_path), "%s/%s.tmp", managed_dir,
+             WORKSPACE_IO_MANIFEST_FILE);
+
     ASSERT_TRUE("scene display rename succeeds",
                 repl_user_scene_rename(slot, "Renamed Scene"));
+    ASSERT_INT("block manifest publication", mkdir(blocker_path, 0700), 0);
+    ASSERT_INT("late workspace save fails", repl_save_workspace(managed_dir, NULL), -1);
+    ASSERT_STR("failed save preserves the slot filename",
+               repl_user_scene_file_name(slot), stable_file);
+    WorkspaceManifest previous;
+    ASSERT_TRUE("failed save leaves previous manifest readable",
+                workspace_io_manifest_read(managed_dir, &previous, NULL, 0));
+    ASSERT_STR("failed save preserves the committed reference",
+               previous.scene_files[0], stable_file);
+    FILE *committed = fopen(old_scene_path, "r");
+    ASSERT_TRUE("committed scene still exists", committed != NULL);
+    if (committed) {
+        char line[256];
+        int retained_name = 0;
+        while (fgets(line, sizeof(line), committed)) {
+            if (strstr(line, "@scene-name") && strstr(line, "New Scene"))
+                retained_name = 1;
+        }
+        fclose(committed);
+        ASSERT_TRUE("failed save retains the old scene contents", retained_name);
+    }
+    ASSERT_INT("unblock manifest publication", rmdir(blocker_path), 0);
+
     ASSERT_INT("renamed workspace saves", repl_save_workspace(managed_dir, NULL), 1);
-    ASSERT_STR("display rename keeps persisted filename",
+    ASSERT_TRUE("changed scene publishes under a different name",
+                strcmp(repl_user_scene_file_name(slot), stable_file) != 0);
+    ASSERT_INT("superseded scene is pruned", access(old_scene_path, F_OK), -1);
+    snprintf(stable_file, sizeof(stable_file), "%s",
+             repl_user_scene_file_name(slot));
+    ASSERT_INT("unchanged workspace saves", repl_save_workspace(managed_dir, NULL), 1);
+    ASSERT_STR("unchanged export retains its filename",
                repl_user_scene_file_name(slot), stable_file);
     ASSERT_INT("unrelated C file is not pruned", access(unrelated, F_OK), 0);
     {
@@ -548,13 +588,34 @@ static void test_managed_workspace_contract(void) {
         memset(&broken, 0, sizeof(broken));
         broken.version = 1;
         snprintf(broken.name, sizeof(broken.name), "Broken Workspace");
-        broken.scene_count = 1;
+        broken.scene_count = 2;
         snprintf(broken.scene_files[0], sizeof(broken.scene_files[0]),
-                 "missing.c");
+                 "valid.c");
+        snprintf(broken.scene_files[1], sizeof(broken.scene_files[1]),
+                 "bad.c");
+        char valid_path[512], bad_path[512];
+        snprintf(valid_path, sizeof(valid_path), "%s/valid.c", broken_dir);
+        snprintf(bad_path, sizeof(bad_path), "%s/bad.c", broken_dir);
+        FILE *scene = fopen(valid_path, "w");
+        ASSERT_TRUE("first scene creates a parseable file", scene != NULL);
+        if (scene) {
+            fputs("glBegin(GL_POINTS);\nglEnd();\n", scene);
+            fclose(scene);
+        }
+        scene = fopen(bad_path, "w");
+        ASSERT_TRUE("second scene creates a partially parseable file", scene != NULL);
+        if (scene) {
+            fputs("glBegin(GL_POINTS);\nglVertex3f(0,);\nglEnd();\n", scene);
+            fclose(scene);
+        }
         ASSERT_TRUE("broken manifest written",
                     workspace_io_manifest_write(broken_dir, &broken, NULL, 0));
         ReplWorkspaceLoadResult failed = repl_load_workspace_ex(broken_dir);
-        ASSERT_INT("missing managed scene fails transaction", failed.ok, 0);
+        ASSERT_INT("malformed managed scene fails transaction", failed.ok, 0);
+        ASSERT_INT("rollback leaves no newly loaded scenes", failed.scenes_loaded, 0);
+        ASSERT_INT("one managed file rejected", failed.files_failed, 1);
+        unlink(valid_path);
+        unlink(bad_path);
         ASSERT_INT("failed transaction preserves prior catalog",
                    repl_user_scene_count(), 1);
         ASSERT_STR("failed transaction preserves prior scene",
@@ -568,11 +629,8 @@ static void test_managed_workspace_contract(void) {
 
     {
         char scene_path[512];
-        char manifest_path[512];
         snprintf(scene_path, sizeof(scene_path), "%s/%s", managed_dir,
                  stable_file);
-        snprintf(manifest_path, sizeof(manifest_path), "%s/%s", managed_dir,
-                 WORKSPACE_IO_MANIFEST_FILE);
         unlink(scene_path);
         unlink(unrelated);
         unlink(manifest_path);

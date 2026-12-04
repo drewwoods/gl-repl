@@ -922,7 +922,17 @@ REPL_LIVE_DEMO_DEP_SRCS = $(REPL_DEMO_DEP_SRCS) \
 # comes with its own headers (FREEGLUT_INCLUDE_DIR), and those objects must not
 # be reused by - or reuse - a vendored-header build. It applies on every arm,
 # since the header swap is platform-independent.
-OBJDIR = build/$(BUILD)$(if $(MACOS_ARCH_FLAGS),-universal,)$(if $(filter debug,$(BUILD)),$(DEBUG_SAN_SUFFIX),)$(if $(filter 1,$(USE_GL_STUBS)),-gl-stubs,)$(if $(filter 1,$(FREEGLUT_OSMESA)),-osmesa,)$(if $(filter 0,$(FREEGLUT_VENDOR)),-glut,)$(if $(filter 1,$(WEB)),-web,)$(if $(filter 1,$(USE_GL_STUBS))$(filter 1,$(FREEGLUT_OSMESA))$(filter 1,$(WEB))$(filter Darwin,$(UNAME_S)),,$(if $(filter 1,$(FREEGLUT_VENDOR_LINUX)),-fgvendor,))$(if $(FREEGLUT_LIB_PATH),-fgext,)
+# Explicit toolchain overrides get a separate object and binary directory.
+# This also handles switching back to a previous configuration within the
+# same clock second on Apple's GNU make 3.81. Keep stock paths fixed.
+build_arg_quote = '$(subst ','"'"',$(1))'
+BUILD_VARIANT_CC = $(if $(filter command line environment override,$(origin CC)),$(CC))
+BUILD_VARIANT_DEBUG_INFO = $(if $(filter command line environment override,$(origin DEBUG_INFO_CFLAGS)),override:$(DEBUG_INFO_CFLAGS))
+BUILD_VARIANT_FREEGLUT = $(if $(FREEGLUT_LIB_PATH),$(FREEGLUT_LIB_PATH) $(FREEGLUT_INCLUDE_DIR))
+ifneq ($(strip $(BUILD_VARIANT_CC) $(CFLAGS) $(CPPFLAGS) $(EXTRA_LDFLAGS) $(BUILD_VARIANT_DEBUG_INFO) $(BUILD_VARIANT_FREEGLUT)),)
+BUILD_VARIANT_SUFFIX := -cfg-$(shell printf '%s\n' $(foreach arg,BUILD_VARIANT_CC CFLAGS CPPFLAGS EXTRA_LDFLAGS BUILD_VARIANT_DEBUG_INFO BUILD_VARIANT_FREEGLUT,$(call build_arg_quote,$($(arg)))) | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:16])')
+endif
+OBJDIR = build/$(BUILD)$(if $(MACOS_ARCH_FLAGS),-universal,)$(if $(filter debug,$(BUILD)),$(DEBUG_SAN_SUFFIX),)$(if $(filter 1,$(USE_GL_STUBS)),-gl-stubs,)$(if $(filter 1,$(FREEGLUT_OSMESA)),-osmesa,)$(if $(filter 0,$(FREEGLUT_VENDOR)),-glut,)$(if $(filter 1,$(WEB)),-web,)$(if $(filter 1,$(USE_GL_STUBS))$(filter 1,$(FREEGLUT_OSMESA))$(filter 1,$(WEB))$(filter Darwin,$(UNAME_S)),,$(if $(filter 1,$(FREEGLUT_VENDOR_LINUX)),-fgvendor,))$(if $(FREEGLUT_LIB_PATH),-fgext,)$(BUILD_VARIANT_SUFFIX)
 BINDIR = $(OBJDIR)
 # Each Make process gets its own report directory. Recursive test/build
 # invocations therefore print and summarize only their own source files.
@@ -932,7 +942,7 @@ COMPILE_REPORT_VERBOSE = $(if $(filter 1 yes true,$(V) $(VERBOSE)),1,0)
 # Fixed web-build bindir, independent of the ambient WEB flag -- lets
 # `make web-serve` find the output without the caller having to repeat
 # WEB=1 (mirrors how `make web` itself re-invokes with WEB=1 internally).
-WEB_BINDIR = build/$(BUILD)-web
+WEB_BINDIR = build/$(BUILD)-web$(BUILD_VARIANT_SUFFIX)
 # Shared music source: prefer assets/favorite when it holds any tracks, else
 # the flat assets/ dir. Used by the web build below and the release packaging
 # (see the release targets). Override with MUSIC_SRC_DIR=<dir> on any target.

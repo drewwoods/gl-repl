@@ -140,26 +140,26 @@ int  ui_menu_bar_tutorial_parent_row_for_tag(int tag_idx);
 /* Test helper: generic flyout-submenu rect for (menu_id, parent_row)
  * while that menu is open. Ignores hover/open state. GL-space coords.
  * Used by Config-flyout tests. */
-int  ui_menu_bar_submenu_rect_for_test(int menu_id, int parent_row,
+int  ui_menu_bar_submenu_rect_for_test(const UiMenuBarView *view, int menu_id, int parent_row,
                                        int *sx, int *sy,
                                        int *sw, int *sh);
 const char *ui_menu_bar_menu_item_shortcut_for_test(int menu_id,
                                                    int item_idx);
-int  ui_menu_bar_menu_item_enabled_for_test(int menu_id, int item_idx);
+int  ui_menu_bar_menu_item_enabled_for_test(const UiMenuBarView *view, int menu_id, int item_idx);
 /* Raw dropdown row label, "### "/"---" chrome markers included. Returns
  * static storage for the rows that compose their label (the File menu's
  * workspace header, Audio's loop row). */
-const char *ui_menu_bar_menu_item_label_for_test(int menu_id, int item_idx);
+const char *ui_menu_bar_menu_item_label_for_test(const UiMenuBarView *view, int menu_id, int item_idx);
 
 /* Refresh open-dropdown hover state from the current pointer. Returns 1 when
  * the hovered parent row or Scene example submenu changed. */
-int  ui_menu_bar_update_pointer_hover(int mx, int my, float now);
+int  ui_menu_bar_update_pointer_hover(const UiMenuBarView *view, int mx, int my, float now);
 
 /* Is (mx, my) inside the currently open flyout? A flyout with no room beside
  * its parent flips back over the dropdown, so the point that opened it can
  * land on one of its rows - the caller needs to know that before routing a
  * press. Window coords, as everywhere else in this header. */
-int  ui_menu_bar_point_in_open_submenu(int mx, int my);
+int  ui_menu_bar_point_in_open_submenu(const UiMenuBarView *view, int mx, int my);
 
 /* Pure hit-test: classify (mx, my) as a UiHit for menu-bar-related regions.
  * Reports the menu-bar slice of the hit-test in priority order: submenu row >
@@ -173,7 +173,7 @@ int  ui_menu_bar_point_in_open_submenu(int mx, int my);
  *   UI_HIT_NONE        - pointer is outside every menu-bar region.
  *
  * Reads layout / state only; never mutates. */
-UiHit ui_menu_bar_hit_test(int mx, int my);
+UiHit ui_menu_bar_hit_test(const UiMenuBarView *view, int mx, int my);
 
 /* Scroll the open flyout when the pointer (mx, my) is over it and it is
  * taller than the viewport (e.g. the Config "All" list). `delta` is a
@@ -182,7 +182,7 @@ UiHit ui_menu_bar_hit_test(int mx, int my);
  * open flyout - in which case the wheel event is consumed even when the
  * flyout is too short to scroll, so it never leaks to the code panel or
  * camera behind the menu. Returns 0 otherwise. */
-int  ui_menu_bar_handle_wheel_scroll(int mx, int my, int delta);
+int  ui_menu_bar_handle_wheel_scroll(const UiMenuBarView *view, int mx, int my, int delta);
 
 /* --- Symbolic-target geometry queries (pointer-script resolution) ---
  *
@@ -205,18 +205,18 @@ int  ui_menu_bar_target_menu(const char *name, int *mx, int *my);
 int  ui_menu_bar_target_pin(const char *name, int *mx, int *my);
 
 /* Row of the currently open dropdown by label ("new_scene", "3d", ...). */
-int  ui_menu_bar_target_open_row(const char *name, int *mx, int *my);
+int  ui_menu_bar_target_open_row(const UiMenuBarView *view, const char *name, int *mx, int *my);
 
 /* Horizontal entry point into `parent`'s flyout: just inside the flyout
  * edge adjacent to the dropdown, at the parent row's y - the safe path
  * into a hover-opened flyout (a diagonal glide would cross sibling parent
  * rows and swap the flyout). Requires the parent's menu to be open. */
-int  ui_menu_bar_target_flyout_entry(const char *parent, int *mx, int *my);
+int  ui_menu_bar_target_flyout_entry(const UiMenuBarView *view, const char *parent, int *mx, int *my);
 
 /* Row of `parent`'s flyout by label. Requires the parent's menu to be
  * open (the flyout itself need not be - geometry is derivable); fails if
  * the row is scrolled out of the flyout's visible window. */
-int  ui_menu_bar_target_flyout_row(const char *parent, const char *name,
+int  ui_menu_bar_target_flyout_row(const UiMenuBarView *view, const char *parent, const char *name,
                                    int *mx, int *my);
 
 /* --- State queries --- */

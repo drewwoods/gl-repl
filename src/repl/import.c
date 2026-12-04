@@ -2975,6 +2975,8 @@ void repl_scene_load_opts_init(ReplSceneLoadOpts *opts,
     opts->allow_empty  = 0;
     opts->quiet        = 0;
     opts->row_map      = NULL;
+    opts->before_commit = NULL;
+    opts->before_commit_userdata = NULL;
 }
 
 static void import_begin_load(ImportState *state,
@@ -3310,6 +3312,9 @@ static int import_finish_load(ImportState *state,
         ok = import_fail_load(state, msg);
         goto done;
     }
+
+    if (state->loaded > 0 && state->opts.before_commit)
+        state->opts.before_commit(state->opts.before_commit_userdata);
 
     /* Values are restored directly when @declare is parsed from the stash. */
 

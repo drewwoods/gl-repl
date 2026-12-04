@@ -9,20 +9,17 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#include "app/glr_camera.h"
 #endif
 
 #ifdef __EMSCRIPTEN__
-/* gl-repl provides these. Keep weak no-ops so the bootstrap remains
- * reusable for smaller one-file samples that do not link the REPL
- * controller / camera. */
-__attribute__((weak)) void glr_ctrl_mousewheel(int wheel, int direction, int x, int y) {
-    (void)wheel;
+/* Smaller samples reuse this bootstrap without the REPL input router. */
+__attribute__((weak)) void glr_ctrl_web_mousewheel(
+    int zoom_profile, int direction, int x, int y) {
+    (void)zoom_profile;
     (void)direction;
     (void)x;
     (void)y;
-}
-__attribute__((weak)) void glr_camera_set_wheel_zoom_profile(int profile) {
-    (void)profile;
 }
 #endif
 
@@ -109,7 +106,9 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
      * glutMouseWheelFunc extension. */
     EM_ASM({
         var wheelCallback = $0;
-        var zoomProfileCallback = $1;
+        var GLR_ZOOM_PROFILE_DETENT = $1;
+        var GLR_ZOOM_PROFILE_COCOA = $2;
+        var GLR_ZOOM_PROFILE_PRECISE = $3;
 
         /* Wheel damping, mirroring the native freeglut Cocoa backend
          * (third_party/freeglut/src/cocoa/fg_window_cocoa.m, scrollWheel:).
@@ -159,26 +158,10 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
                    p.indexOf("ipad") >= 0;
         })();
 
-        /* glr_camera_set_wheel_zoom_profile() values (GLR_WHEEL_ZOOM_PROFILE_*,
-         * app/glr_camera.h). Everywhere but Apple the curve follows the
-         * event's source: a real notch zooms a DETENT step, a tick
-         * accumulated from touchpad pixels a PRECISE one (a tenth of the
-         * travel - ~100 px of touchpad is one notch). Both are log-space, so
-         * switching mid-glide keeps the momentum meaningful. Set before each
-         * callback, and only when it changes. */
-        var GLR_ZOOM_PROFILE_DETENT = 0;
-        var GLR_ZOOM_PROFILE_COCOA = 1;
-        var GLR_ZOOM_PROFILE_PRECISE = 2;
-        var glrZoomProfile = -1;
-
-        function glrSelectZoomProfile(precise) {
-            var want = glrWheelCocoaHost ? GLR_ZOOM_PROFILE_COCOA :
-                       (precise ? GLR_ZOOM_PROFILE_PRECISE : GLR_ZOOM_PROFILE_DETENT);
-            if (want === glrZoomProfile || !zoomProfileCallback) return;
-            glrZoomProfile = want;
-            getWasmTableEntry(zoomProfileCallback)(want);
+        function glrZoomProfileForTick(precise) {
+            if (glrWheelCocoaHost) return GLR_ZOOM_PROFILE_COCOA;
+            return precise ? GLR_ZOOM_PROFILE_PRECISE : GLR_ZOOM_PROFILE_DETENT;
         }
-        glrSelectZoomProfile(false);
 
         /* Signed tick count for one event, or null if it carries no whole
          * notch and must go through the accumulator. */
@@ -362,9 +345,9 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
             return n >= 1 && n <= 24;
         }
 
-        function callWheel(direction, x, y) {
+        function callWheel(profile, direction, x, y) {
             if (!wheelCallback) return;
-            getWasmTableEntry(wheelCallback)(0, direction, x, y);
+            getWasmTableEntry(wheelCallback)(profile, direction, x, y);
         }
 
         /* --- Pinch-to-zoom -------------------------------------------------
@@ -506,18 +489,18 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
             /* Pinch was tuned against the per-platform curve (COCOA on
              * Apple, DETENT elsewhere); keep it there even if the last wheel
              * event left PRECISE selected. */
-            glrSelectZoomProfile(false);
+            var zoomProfile = glrZoomProfileForTick(false);
             emitted = 0;
             while (d / glrPinchRefDist >= GLR_PINCH_STEP &&
                    emitted < GLR_PINCH_MAX_TICKS) {
                 glrPinchRefDist *= GLR_PINCH_STEP;
-                callWheel(1, p[0], p[1]);
+                callWheel(zoomProfile, 1, p[0], p[1]);
                 emitted++;
             }
             while (glrPinchRefDist / d >= GLR_PINCH_STEP &&
                    emitted < GLR_PINCH_MAX_TICKS) {
                 glrPinchRefDist /= GLR_PINCH_STEP;
-                callWheel(-1, p[0], p[1]);
+                callWheel(zoomProfile, -1, p[0], p[1]);
                 emitted++;
             }
             if (emitted >= GLR_PINCH_MAX_TICKS) glrPinchRefDist = d;
@@ -611,7 +594,7 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
                     glrWheelAccum += event.deltaY * GLR_WHEEL_PRECISE_SCALE;
                 else
                     glrWheelAccum += ticks * GLR_WHEEL_NOTCH;
-                glrSelectZoomProfile(ticks === null);
+                var zoomProfile = glrZoomProfileForTick(ticks === null);
 
                 /* Sub-threshold remainder stays buffered instead of firing a
                  * full tick -- the whole point of the native accumulator.
@@ -621,7 +604,7 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
                 while (Math.abs(glrWheelAccum) >= GLR_WHEEL_NOTCH &&
                        emitted < GLR_WHEEL_MAX_TICKS) {
                     dir = glrWheelAccum < 0 ? 1 : -1;
-                    callWheel(dir, p[0], p[1]);
+                    callWheel(zoomProfile, dir, p[0], p[1]);
                     glrWheelAccum += dir * GLR_WHEEL_NOTCH;
                     emitted++;
                 }
@@ -645,7 +628,8 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
                 if (installInputGuards() || ++guardTries > 200) clearInterval(guardTimer);
             }, 50);
         }
-    }, glr_ctrl_mousewheel, glr_camera_set_wheel_zoom_profile);
+    }, glr_ctrl_web_mousewheel, GLR_WHEEL_ZOOM_PROFILE_DETENT,
+       GLR_WHEEL_ZOOM_PROFILE_COCOA, GLR_WHEEL_ZOOM_PROFILE_PRECISE);
 #endif
 
     initialize_gl4es();

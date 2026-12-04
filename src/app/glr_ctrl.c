@@ -2274,6 +2274,28 @@ static void glr_ctrl_assign_plot_title(int line_idx, char *out, size_t out_sz) {
     out[len] = '\0';
 }
 
+void glr_ctrl_build_menu_bar_view(UiMenuBarView *view) {
+    UiSceneTabList tabs;
+    memset(view, 0, sizeof(*view));
+    glr_ctrl_build_scene_tabs(&tabs);
+    view->user_scene_count = repl_user_scene_count();
+    memcpy(view->user_scenes, tabs.tabs,
+           (size_t)view->user_scene_count * sizeof(view->user_scenes[0]));
+    view->example_tag_count = repl_example_visible_tag_count();
+    view->tutorial_tag_count = repl_tutorial_visible_tag_count();
+    view->tutorial_active = tutorial_active();
+    view->scene_editable = !view->tutorial_active && repl_active_user_scene() >= 0;
+    view->workspace_managed = repl_workspace_is_managed();
+    snprintf(view->workspace_name, sizeof(view->workspace_name), "%s",
+             glr_workspaces_active_name());
+    view->audio_playing = glr_config_get(GLR_CONFIG_AUDIO_MODE);
+    view->audio_loop_mode = glr_audio_get_loop_mode();
+    view->audio_track_index = glr_audio_current_index();
+    view->audio_elapsed = glr_audio_current_cursor_seconds();
+    view->audio_duration = view->audio_track_index >= 0
+        ? glr_audio_track_duration_seconds(view->audio_track_index) : -1.0f;
+}
+
 void glr_ctrl_build_ui_snapshot(UiRenderSnapshot *snap) {
     static unsigned s_build_serial;
     FlatProgramView flat_program;
@@ -2559,14 +2581,13 @@ void glr_ctrl_build_ui_snapshot(UiRenderSnapshot *snap) {
 
         snap->tutorial.active = tut.active;
         snap->tutorial.tutorial_idx = tut.tutorial_idx;
-        snap->tutorial.visible_tag_count = repl_tutorial_visible_tag_count();
     }
 
     for (int i = 0; i < GLR_CONFIG_COUNT; i++) {
         snap->config_values[i] = glr_config_get((GlrConfigKey)i);
     }
-    snap->example_visible_tag_count = repl_example_visible_tag_count();
-    snap->user_scene_count = repl_user_scene_count();
+    if (ui_menu_bar_menu_dropdown_is_open())
+        glr_ctrl_build_menu_bar_view(&snap->menu_bar);
 
     /* Menu-bar stepper tooltips: resolve both destinations here, where the
      * catalogs live, so the UI layer only formats what it is handed. */
@@ -3683,8 +3704,10 @@ static void glr_ctrl_reset_example_chrome(int example_idx) {
      * out of step with the loader. -1 is the documented "no example"
      * sentinel (tests, bench, repl_load_example_lines, tutorial reset) and
      * carries no name to report. */
-    if (example_idx >= 0)
+    if (example_idx >= 0) {
+        glr_ctrl_reset_transients();
         glr_telemetry_event_detail("example", repl_example_name(example_idx));
+    }
 
     glr_state_presentation_reset_example_defaults();
     glr_camera_mut()->auto_rotate = CFG_DEFAULT_CAMERA_ROTATE;

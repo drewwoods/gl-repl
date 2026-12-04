@@ -14,12 +14,12 @@
  * cycle below picks, and the two drift apart the moment they are separated.
  */
 #include "app/glr_ctrl.h"
+#include "app/glr_actions.h"
 
 #include "config.h"                 /* MAX_USER_SCENES */
 #include "editor/input.h"
 #include "editor/state.h"
 #include "editor/undo.h"
-#include "repl/example_loader.h"
 #include "repl/host_effects.h"
 #include "repl/examples.h"
 #include "repl/scenes.h"
@@ -42,12 +42,10 @@ static int cycle_try_examples(int start, int direction, int count,
          example_idx >= 0 && example_idx < count &&
          example_idx != stop_before;
          example_idx += direction) {
-        int edit_line = repl_load_example(example_idx);
-        if (edit_line <= 0) {
+        if (!glr_scene_load_example(example_idx)) {
             skipped++;
             continue;
         }
-        editor_state_edit_line_set(edit_line);
         if (skipped_out)
             *skipped_out = skipped;
         return 1;
@@ -55,24 +53,6 @@ static int cycle_try_examples(int start, int direction, int count,
 
     if (skipped_out)
         *skipped_out = skipped;
-    return 0;
-}
-
-static int cycle_restore_origin(int active_scene, int active_example) {
-    if (active_scene >= 0) {
-        if (!repl_load_user_scene_idx(active_scene))
-            return 0;
-        editor_load_line_to_input(editor_state_edit_line());
-        return 1;
-    }
-
-    if (active_example >= 0) {
-        int edit_line = repl_load_example(active_example);
-        if (edit_line <= 0)
-            return 0;
-        editor_state_edit_line_set(edit_line);
-        return 1;
-    }
     return 0;
 }
 
@@ -87,7 +67,7 @@ static void cycle_report_skipped_examples(int skipped, int keep_error,
         if (restored_origin) {
             snprintf(msg, sizeof(msg),
                      "F12 cycle failed: skipped %d unavailable example%s; "
-                     "previous scene was restored; see stderr for details",
+                     "previous scene was preserved; see stderr for details",
                      skipped, plural);
         } else {
             snprintf(msg, sizeof(msg),
@@ -123,8 +103,6 @@ static void cycle_report_skipped_examples(int skipped, int keep_error,
 }
 
 static void cycle_example_or_user_scene_dir(int direction) {
-    glr_ctrl_reset_transients();
-    editor_undo_note_wholesale_replacement();
     int count = repl_example_count();
     int active_scene = repl_active_user_scene();
     int active_example = repl_state_scenes().active_example_idx;
@@ -135,8 +113,7 @@ static void cycle_example_or_user_scene_dir(int direction) {
         int end = (direction > 0) ? MAX_USER_SCENES : -1;
         for (int scene_idx = start; scene_idx != end; scene_idx += direction) {
             if (repl_user_scene_slot_used(scene_idx)) {
-                if (repl_load_user_scene_idx(scene_idx))
-                    editor_load_line_to_input(editor_state_edit_line());
+                glr_scene_load_user_slot(scene_idx);
                 return;
             }
         }
@@ -172,10 +149,7 @@ static void cycle_example_or_user_scene_dir(int direction) {
                 skipped += wrap_skipped;
             }
         }
-        if (skipped > 0) {
-            int restored = cycle_restore_origin(active_scene, active_example);
-            cycle_report_skipped_examples(skipped, 1, restored);
-        }
+        cycle_report_skipped_examples(skipped, 1, 1);
         return;
     }
 
@@ -195,10 +169,8 @@ static void cycle_example_or_user_scene_dir(int direction) {
     int end = (direction > 0) ? MAX_USER_SCENES : -1;
     for (int scene_idx = start; scene_idx != end; scene_idx += direction) {
         if (repl_user_scene_slot_used(scene_idx)) {
-            if (repl_load_user_scene_idx(scene_idx)) {
-                editor_load_line_to_input(editor_state_edit_line());
-                cycle_report_skipped_examples(skipped, 0, 0);
-            }
+            glr_scene_load_user_slot(scene_idx);
+            cycle_report_skipped_examples(skipped, 0, 0);
             return;
         }
     }
@@ -219,12 +191,8 @@ static void cycle_example_or_user_scene_dir(int direction) {
         skipped += wrap_skipped;
     }
 
-    /* Failed loads reset the document before reporting the error. Preserve a
-     * known-good origin when every destination in this leg is unavailable. */
-    if (skipped > 0) {
-        int restored = cycle_restore_origin(active_scene, active_example);
-        cycle_report_skipped_examples(skipped, 1, restored);
-    }
+    cycle_report_skipped_examples(skipped, 1, active_example >= 0 ||
+                                  repl_state_document_count() > 0);
 }
 
 int glr_ctrl_cycle_selects_tutorials(void) {

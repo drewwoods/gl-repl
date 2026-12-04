@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0
 
       - name: Stub test suite (ASan + UBSan, no GL libs)
-        run: make test-stubs
+        run: make test-stubs NO_SAN=0
 
       - name: Build gl-repl (vendored freeglut, Cocoa)
         run: make gl-repl

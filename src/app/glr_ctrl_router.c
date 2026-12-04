@@ -2376,7 +2376,10 @@ int glr_ctrl_router_handle_code_panel_drag(int x, int y) {
  * flyouts and inert panel chrome), the popup itself, code panel, then camera
  * zoom velocity - each earlier owner consumes the wheel so it never reaches
  * what's behind it. */
-static void route_wheel(int x, int y, int delta) {
+static void route_wheel(int x, int y, int delta, int zoom_profile) {
+#ifndef __EMSCRIPTEN__
+    (void)zoom_profile;
+#endif
     UiRenderSnapshot ui_snap;
     UiHit front_hit;
 
@@ -2396,7 +2399,7 @@ static void route_wheel(int x, int y, int delta) {
             if (front_hit.kind == UI_HIT_MENU_ITEM ||
                 front_hit.kind == UI_HIT_SUBMENU_ITEM ||
                 front_hit.kind == UI_HIT_CODE_PANEL_CHROME)
-                (void)ui_menu_bar_handle_wheel_scroll(x, y, delta);
+                (void)ui_menu_bar_handle_wheel_scroll(&ui_snap.menu_bar, x, y, delta);
         } else if (glr_ctrl_router_handle_gl_state_popup_wheel(x, y, delta)) {
             /* Consumed by the OpenGL-state popup under the pointer. */
         } else if (glr_ctrl_autocomplete_popup_hit_test(x, y)) {
@@ -2413,6 +2416,10 @@ static void route_wheel(int x, int y, int delta) {
             glr_ctrl_router_dismiss_gl_state_for_editor_input();
             editor_input_code_panel_scroll(delta);
         } else {
+#ifdef __EMSCRIPTEN__
+            if (zoom_profile >= 0)
+                glr_camera_set_wheel_zoom_profile(zoom_profile);
+#endif
             glr_camera_add_zoom_velocity((float)delta * glr_camera_wheel_zoom_step());
         }
     }
@@ -2723,16 +2730,18 @@ static void mouse_dispatch(int button, int state, int x, int y) {
      * the (inert) parent row exactly as a mouse click on it would, and a tap
      * on an ordinary dropdown row changes hover without opening anything and
      * must still activate on its first press. */
-    if (state == GLUT_DOWN) {
+    if (state == GLUT_DOWN && ui_menu_bar_menu_dropdown_is_open()) {
         UiMenuBarRuntimeSnapshot before, after;
         ui_menu_bar_runtime_capture(&before);
-        ui_menu_bar_update_pointer_hover(x, y,
+        UiMenuBarView menu_bar;
+        glr_ctrl_build_menu_bar_view(&menu_bar);
+        ui_menu_bar_update_pointer_hover(&menu_bar, x, y,
                                          repl_state_variables().anim_time);
         ui_menu_bar_runtime_capture(&after);
         if (after.submenu_parent_row >= 0 &&
             (after.submenu_parent_row != before.submenu_parent_row ||
              after.submenu_menu_id != before.submenu_menu_id) &&
-            ui_menu_bar_point_in_open_submenu(x, y)) {
+            ui_menu_bar_point_in_open_submenu(&menu_bar, x, y)) {
             editor_request_redraw();
             return;
         }
@@ -2824,7 +2833,7 @@ static void mouse_dispatch(int button, int state, int x, int y) {
     /* Plain GLUT delivers the scroll wheel as button 3 (up) / 4 (down)
      * presses; freeglut uses the glr_ctrl_mousewheel callback instead. */
     if ((button == 3 || button == 4) && state == GLUT_DOWN) {
-        route_wheel(x, y, (button == 3) ? -1 : 1);
+        route_wheel(x, y, (button == 3) ? -1 : 1, -1);
         return;
     }
 #endif
@@ -2955,7 +2964,12 @@ static void passive_motion_dispatch(int x, int y) {
         !router_press_routes_to(x, y, UI_HIT_PANEL_DIVIDER))
         editor_effects.cursor = GLUT_CURSOR_INHERIT;
     editor_merge_input_effects(editor_effects);
-    ui_menu_bar_update_pointer_hover(x, y, repl_state_variables().anim_time);
+    if (ui_menu_bar_menu_dropdown_is_open()) {
+        UiMenuBarView menu_bar;
+        glr_ctrl_build_menu_bar_view(&menu_bar);
+        ui_menu_bar_update_pointer_hover(&menu_bar, x, y,
+                                         repl_state_variables().anim_time);
+    }
 }
 
 void glr_ctrl_passive_motion(int x, int y) {
@@ -2972,25 +2986,34 @@ void glr_ctrl_scripted_passive_motion(int x, int y) {
     glr_ctrl_apply_input_effects(editor_take_and_reset_input_effects());
 }
 
-static void mousewheel_input(int wheel, int direction, int x, int y) {
+static void mousewheel_input(int zoom_profile, int direction, int x, int y) {
 #ifndef USE_GLUT
     /* freeglut wheel callback. direction is inverted relative to
      * route_wheel's delta convention (positive = toward later rows). */
-    (void)wheel;
     editor_reset_input_effects();
-    route_wheel(x, y, -direction);
+    route_wheel(x, y, -direction, zoom_profile);
     glr_ctrl_apply_input_effects(editor_take_and_reset_input_effects());
 #else
-    (void)wheel; (void)direction; (void)x; (void)y;
+    (void)zoom_profile; (void)direction; (void)x; (void)y;
 #endif
 }
 
 void glr_ctrl_mousewheel(int wheel, int direction, int x, int y) {
+    (void)wheel;
     if (glr_ctrl_cancel_tour_for_physical_input())
         return;
-    mousewheel_input(wheel, direction, x, y);
+    mousewheel_input(-1, direction, x, y);
 }
 
+#ifdef __EMSCRIPTEN__
+void glr_ctrl_web_mousewheel(int zoom_profile, int direction, int x, int y) {
+    if (glr_ctrl_cancel_tour_for_physical_input())
+        return;
+    mousewheel_input(zoom_profile, direction, x, y);
+}
+#endif
+
 void glr_ctrl_scripted_mousewheel(int wheel, int direction, int x, int y) {
-    mousewheel_input(wheel, direction, x, y);
+    (void)wheel;
+    mousewheel_input(-1, direction, x, y);
 }

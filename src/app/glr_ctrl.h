@@ -153,6 +153,8 @@ void glr_ctrl_toggle_code_focus(void);
 void glr_ctrl_toggle_help(void);
 void glr_ctrl_close_help(void);
 
+struct UiMenuBarView;
+void glr_ctrl_build_menu_bar_view(struct UiMenuBarView *view);
 void glr_ctrl_build_ui_snapshot(UiRenderSnapshot *snap);
 
 /* Hit test over the active autocomplete popup using the last-rendered cursor anchor. */
@@ -324,6 +326,9 @@ void glr_ctrl_mouse(int button, int state, int x, int y);
 void glr_ctrl_motion(int x, int y);
 void glr_ctrl_passive_motion(int x, int y);
 void glr_ctrl_mousewheel(int wheel, int direction, int x, int y);
+#ifdef __EMSCRIPTEN__
+void glr_ctrl_web_mousewheel(int zoom_profile, int direction, int x, int y);
+#endif
 
 /* Scripted input entry points bypass physical tour arbitration but share the
  * exact normal dispatch paths below it. Modifier variants make the declared

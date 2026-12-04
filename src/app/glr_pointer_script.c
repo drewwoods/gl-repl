@@ -1377,10 +1377,16 @@ int glr_pointer_script_resolve_target(const char *target, int *mx, int *my) {
         return glr_ctrl_help_tab_point(target + 8, mx, my);
     if (strncmp(target, "code:", 5) == 0)
         return glr_ctrl_code_line_point(target + 5, mx, my);
-    if (strncmp(target, "item:", 5) == 0)
-        return ui_menu_bar_target_open_row(target + 5, mx, my);
-    if (strncmp(target, "subenter:", 9) == 0)
-        return ui_menu_bar_target_flyout_entry(target + 9, mx, my);
+    if (strncmp(target, "item:", 5) == 0) {
+        UiMenuBarView menu_bar;
+        glr_ctrl_build_menu_bar_view(&menu_bar);
+        return ui_menu_bar_target_open_row(&menu_bar, target + 5, mx, my);
+    }
+    if (strncmp(target, "subenter:", 9) == 0) {
+        UiMenuBarView menu_bar;
+        glr_ctrl_build_menu_bar_view(&menu_bar);
+        return ui_menu_bar_target_flyout_entry(&menu_bar, target + 9, mx, my);
+    }
     if (strncmp(target, "sub:", 4) == 0) {
         char parent[PS_MAX_TARGET];
         const char *rest = target + 4;
@@ -1393,7 +1399,9 @@ int glr_pointer_script_resolve_target(const char *target, int *mx, int *my) {
             return 0;
         memcpy(parent, rest, len);
         parent[len] = '\0';
-        return ui_menu_bar_target_flyout_row(parent, colon + 1, mx, my);
+        UiMenuBarView menu_bar;
+        glr_ctrl_build_menu_bar_view(&menu_bar);
+        return ui_menu_bar_target_flyout_row(&menu_bar, parent, colon + 1, mx, my);
     }
     if (strncmp(target, "scene:", 6) == 0) {
         float fx = 0.0f, fy = 0.0f;

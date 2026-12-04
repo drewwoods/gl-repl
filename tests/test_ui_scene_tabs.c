@@ -30,6 +30,12 @@
 #include <string.h>
 #include <unistd.h>
 
+static const UiMenuBarView *test_menu_bar_view(void) {
+    static UiMenuBarView view;
+    glr_ctrl_build_menu_bar_view(&view);
+    return &view;
+}
+
 static TestHarness g_harness = TEST_HARNESS_INIT;
 
 #define ASSERT_TRUE(label, cond)   TEST_ASSERT_TRUE(&g_harness, label, cond)
@@ -330,7 +336,7 @@ static void test_dropdown_over_band_consumes(void) {
      * there and overlaps the tab band's top row). */
     cfg_mx = -1;
     for (int x = cp_x + CODE_MARGIN_X; x < cp_x + cp_w; x++) {
-        UiHit hit = ui_menu_bar_hit_test(x, menu_my);
+        UiHit hit = ui_menu_bar_hit_test(test_menu_bar_view(), x, menu_my);
         if (hit.kind == UI_HIT_MENU_BUTTON && hit.cmd_idx == GLR_MENU_CONFIG) {
             cfg_mx = x + 2;
             break;
@@ -361,7 +367,7 @@ static void test_dropdown_over_band_consumes(void) {
                 ui_menu_bar_menu_dropdown_is_open());
 
     {
-        UiHit mh = ui_menu_bar_hit_test(cfg_mx, my_click);
+        UiHit mh = ui_menu_bar_hit_test(test_menu_bar_view(), cfg_mx, my_click);
         ASSERT_TRUE("menu hit-test claims the section row",
                     mh.kind == UI_HIT_MENU_ITEM);
     }

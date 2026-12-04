@@ -178,9 +178,9 @@ is checked every frame by the guard described in
 **The profiled frame is the display callback, and the application owns it.**
 The FPS cadence is wider: it is the interval from one callback start to the
 next. The three
-[`glr_frame_begin()`](../src/app/glr_ctrl.h#L296) /
-[`glr_frame_work_end()`](../src/app/glr_ctrl.h#L297) /
-[`glr_frame_ended()`](../src/app/glr_ctrl.h#L298) calls bracket `gl_repl.c`'s
+[`glr_frame_begin()`](../src/app/glr_ctrl.h#L298) /
+[`glr_frame_work_end()`](../src/app/glr_ctrl.h#L299) /
+[`glr_frame_ended()`](../src/app/glr_ctrl.h#L300) calls bracket `gl_repl.c`'s
 callback and also own the staleness/FPS tick, the GPU query-slot rotation and
 the capture-mode simulation tick. They carry the plain `glr_` prefix rather
 than `glr_ctrl_` because the controller is one stage inside a frame, not the
@@ -1120,14 +1120,14 @@ Responsibilities:
 * profile HUD
 * status banners and other screen-space overlays
 
-UI renderers draw from a single per-frame [`UiRenderSnapshot`](../src/ui/app/snapshot.h#L92) (defined in
+UI renderers draw from a single per-frame [`UiRenderSnapshot`](../src/ui/app/snapshot.h#L108) (defined in
 [`src/ui/app/snapshot.h`](../src/ui/app/snapshot.h)) that the controller builds once via
-[`glr_ctrl_build_ui_snapshot()`](../src/app/glr_ctrl.h#L156) and passes to every `ui_*_render*()`
+[`glr_ctrl_build_ui_snapshot()`](../src/app/glr_ctrl.h#L158) and passes to every `ui_*_render*()`
 entry point. Render code does not call `repl_state_*()` directly. The
 `check-ui-no-repl-state-read` Makefile guard enforces the snapshot-shaped
 signature for audited renderers.
 
-[`UiRenderSnapshot`](../src/ui/app/snapshot.h#L92) carries:
+[`UiRenderSnapshot`](../src/ui/app/snapshot.h#L108) carries:
 
 * by-value value-type slices (code_panel, replay, search, autocomplete,
   status, …) - small structs cheap to copy. Scene-presentation policy
@@ -1937,7 +1937,7 @@ what they *could* plausibly cover, and the lines between them are load-bearing:
 
 | Pair | Owns | Excludes (intentionally) |
 |---|---|---|
-| [`repl_state_capture`](../src/repl/state.h#L29) / [`_restore`](../src/repl/state.h#L30) | The REPL slices on [`ReplRuntimeState`](../src/repl/state.h#L18): source document, flat program, predef vars + scratch arrays, executor-mutated render tail, scene/workspace identity, import/export buffers. | Editor session state; the user-scene catalog slots, which have their own [`repl_scenes_snapshot_capture`](../src/repl/scenes.h#L301). |
+| [`repl_state_capture`](../src/repl/state.h#L29) / [`_restore`](../src/repl/state.h#L30) | The REPL slices on [`ReplRuntimeState`](../src/repl/state.h#L18): source document, flat program, predef vars + scratch arrays, executor-mutated render tail, scene/workspace identity, import/export buffers. | Editor session state; the user-scene catalog slots, which have their own [`repl_scenes_snapshot_capture`](../src/repl/scenes.h#L303). |
 | [`editor_state_capture`](../src/editor/state.h#L234) / [`_restore`](../src/editor/state.h#L235) | The editor session on [`EditorState`](../src/editor/state.h#L207): line buffer, input buffer, edit-line cursor, selection anchor, clipboard, search, autocomplete, scroll, cursor blink, and the per-frame overlay lists. | The REPL document. |
 | [`editor_undo_snapshot_save`](../src/editor/undo.h#L112) / [`_restore`](../src/editor/undo.h#L113) | One [`EditorUndoSnapshot`](../src/editor/undo.h#L60) ring entry: source commands, editor-buffer text, edit_line, predef names + values, scratch arrays, funcN aliases. | Input-buffer bytes, selection anchor, clipboard, search, autocomplete, scroll. Restore rebuilds the input row from the restored source via [`editor_load_line_to_input()`](../src/editor/input.h#L203). |
 
@@ -2150,14 +2150,14 @@ state and (b) read by more than one consumer in the frame loop:
 The reason is structural, not specific to any one value: the code
 panel's row-count/follow-scroll pass and its render pass sit on
 *opposite sides* of [`render3d_draw_scene()`](../src/render3d/render.h#L139) in
-[`glr_ctrl_display_frame()`](../src/app/glr_ctrl.h#L317) (snapshot/follow-scroll → render3d render →
+[`glr_ctrl_display_frame()`](../src/app/glr_ctrl.h#L319) (snapshot/follow-scroll → render3d render →
 panel render). Anything resolved live in both passes can observe two
 different values across that boundary whenever a transition lands on
 that frame - here a 2D/3D switch would let row-count see one
 `gluPerspective(...)` line while render emits two `glOrtho(...)` lines,
 skewing scroll-follow and row hit mapping. "Deterministic within a
 frame" is *not* sufficient - the inputs themselves change mid-frame at
-the render3d-render boundary. This is just [`UiRenderSnapshot`](../src/ui/app/snapshot.h#L92)'s existing
+the render3d-render boundary. This is just [`UiRenderSnapshot`](../src/ui/app/snapshot.h#L108)'s existing
 contract ("UI render code reads only from the snapshot") restated for
 the case where the value is computed rather than copied.
 
@@ -2177,7 +2177,7 @@ stored as a unique sentinel constant
 Per the rule above:
 
 * **Code panel (per frame):** the controller resolves the block once in
-  [`glr_ctrl_build_ui_snapshot()`](../src/app/glr_ctrl.h#L156) into
+  [`glr_ctrl_build_ui_snapshot()`](../src/app/glr_ctrl.h#L158) into
   `UiRenderSnapshot.reshape_proj_lines/_count`; both panel passes read
   that frozen copy and never touch the resolver. This is the canonical
   shape - UI reads the snapshot only (the symmetric counterpart of
@@ -2281,7 +2281,7 @@ higher is smoother but coasts longer. Rapid notches stack onto the
 velocity, so fast scrolls still travel quickly.
 
 On web one wasm binary serves every host, so the profile is runtime state
-(`glr_camera_set_wheel_zoom_profile()`), driven by the canvas wheel bridge in
+(`glr_camera_set_wheel_zoom_profile()`), driven by zoom ticks from the canvas wheel bridge in
 [`packaging/web/gl4es_bootstrap.c`](../packaging/web/gl4es_bootstrap.c):
 COCOA on Apple hosts; elsewhere DETENT for a real notch and PRECISE for ticks
 accumulated from a touchpad's pixel deltas (a tenth of a notch each). The

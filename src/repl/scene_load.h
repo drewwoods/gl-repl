@@ -157,6 +157,10 @@ typedef struct ReplSceneLoadOpts {
      * correspondence, and whether to consume a cursor-hole marker. NULL - the
      * default - means neither. See ReplSceneRowMap above. */
     ReplSceneRowMap        *row_map;
+    /* Optional host preparation after validation, before imported
+     * presentation and camera settings are applied. */
+    void                   (*before_commit)(void *userdata);
+    void                   *before_commit_userdata;
 } ReplSceneLoadOpts;
 
 /* Suffix sniff, and the only one left in the tree: `.glr` is the authored

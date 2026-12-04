@@ -89,6 +89,22 @@ typedef struct {
     int        active_idx;  /* display idx of the active tab, or -1 */
 } UiSceneTabList;
 
+typedef struct UiMenuBarView {
+    int scene_editable;
+    int tutorial_active;
+    int example_tag_count;
+    int tutorial_tag_count;
+    int user_scene_count;
+    UiSceneTab user_scenes[UI_SCENE_TAB_CAP - 1];
+    int workspace_managed;
+    char workspace_name[UI_WORKSPACE_NAME_MAX];
+    int audio_playing;
+    int audio_loop_mode;
+    int audio_track_index;
+    float audio_elapsed;
+    float audio_duration;
+} UiMenuBarView;
+
 typedef struct UiRenderSnapshot {
     /* By-value state slices */
     UiViewportState           viewport;
@@ -302,14 +318,12 @@ typedef struct UiRenderSnapshot {
     int                         init_section_count;
 
     /* Snapshot purity additions for config, tutorials, and examples */
+    UiMenuBarView               menu_bar;
     int                         config_values[GLR_CONFIG_COUNT];
     struct {
         int active;
         int tutorial_idx;
-        int visible_tag_count;
     }                           tutorial;
-    int                         example_visible_tag_count;
-    int                         user_scene_count;
 
     /* Menu-bar Prev/Next steppers: the hover tooltip names where a step
      * would land. The controller resolves all three strings - the catalogs,
