@@ -132,9 +132,9 @@ int  repl_load_workspace(const char *dir);
 ReplWorkspaceLoadResult repl_load_workspace_ex(const char *dir);
 
 /* Save every occupied user-scene slot and publish `dir/.glr-workspace` last.
- * Changed scenes get new filenames. The previous manifest's files are safe
- * until commit, after which unreferenced files owned by it may be pruned.
- * The workspace binding changes only after commit. Returns the number of
+ * Existing scene filenames are stable. The journal restores the previous
+ * workspace on failure. The workspace binding changes only after commit.
+ * Returns the number of
  * scenes in the committed manifest, or -1 on failure to publish it. */
 int  repl_save_workspace(const char *dir, const ReplExportLayout *layout);
 /* Write a recovery copy while keeping the original workspace and filenames. */

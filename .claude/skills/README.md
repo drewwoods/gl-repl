@@ -42,8 +42,8 @@ The test is **where the trigger lives**:
   Nothing in "fix this panel layout bug" warns you that
   `editor_try_commit_float_decl` must run before
   `editor_try_commit_assign_variable`, or that any wholesale document
-  replacement must call `editor_undo_clear()` first. A skill can't fire on a
-  hazard you didn't know you were near.
+  replacement must call `editor_undo_note_wholesale_replacement()` once it
+  commits. A skill can't fire on a hazard you didn't know you were near.
 
 So `CLAUDE.md` keeps the trip-wires: C99-everywhere, include style, ownership
 prefixes, commit-path ordering, undo-ring rules, "glClear is load-bearing", the

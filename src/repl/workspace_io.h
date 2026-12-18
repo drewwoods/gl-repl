@@ -44,6 +44,10 @@ int workspace_io_manifest_read(const char *dir, WorkspaceManifest *out,
 int workspace_io_manifest_write(const char *dir,
                                 const WorkspaceManifest *manifest,
                                 char *err, size_t err_sz);
+/* Write to a private staging path. The caller publishes it by rename. */
+int workspace_io_manifest_write_file(const char *path,
+                                     const WorkspaceManifest *manifest,
+                                     char *err, size_t err_sz);
 int workspace_io_path_join(const char *dir, const char *leaf,
                            char *out, size_t out_sz);
 

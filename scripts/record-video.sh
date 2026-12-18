@@ -47,7 +47,7 @@
 #   --allow-input       Let the window take real keyboard/mouse (default: it
 #                       is deaf - see GLR_NO_INPUT below)
 #   --out <base>        Output base name                  (default: out -> out.mp4)
-#   --bin <path>        gl-repl binary    (default: build/release/gl-repl)
+#   --bin <path>        gl-repl binary    (default: ./gl-repl, from make gl-repl)
 #   --splash            Keep the startup splash banner (default: skipped)
 #   -h, --help          This help
 #
@@ -97,7 +97,7 @@ music_seek="0"
 scale=""
 colorspace="srgb"
 out="out"
-bin="build/release/gl-repl"
+bin="./gl-repl"
 splash=0
 lossless=0
 allow_input=0

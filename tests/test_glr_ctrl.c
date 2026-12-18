@@ -7990,6 +7990,38 @@ static int write_cycle_fixture(const char *path, const char *text) {
     return fclose(file) == 0;
 }
 
+static void test_c_example_loads_with_parse_warning(void) {
+    char root_template[] = "/tmp/glr_ctrl_c_example_XXXXXX";
+    char *root = mkdtemp(root_template);
+    char catalog[512], scene[512], error[REPL_DIAG_TEXT_MAX];
+    ASSERT_TRUE("create C example directory", root != NULL);
+    if (!root)
+        return;
+    snprintf(catalog, sizeof(catalog), "%s/catalog.ini", root);
+    snprintf(scene, sizeof(scene), "%s/partial.c", root);
+    ASSERT_TRUE("write C example with a malformed command",
+                write_cycle_fixture(scene, "glBegin(GL_POINTS);\n"
+                                           "glVertex3f(0,);\n"
+                                           "glEnd();\n"));
+    ASSERT_TRUE("write C example catalog",
+                write_cycle_fixture(catalog, "[partial]\n"
+                                             "file = partial.c\n"
+                                             "name = Partial C example\n"
+                                             "tags = 2D\n"
+                                             "group = Test\n"));
+    glr_ctrl_reset_all();
+    ASSERT_TRUE("load C example catalog",
+                repl_examples_load_dir(root, error, sizeof(error)));
+    ASSERT_TRUE("C example accepts valid commands around the warning",
+                repl_load_example(0) > 0);
+    ASSERT_INT("both valid C example commands survive",
+               repl_state_document_count(), 2);
+    repl_examples_clear_runtime_catalog();
+    unlink(scene);
+    unlink(catalog);
+    rmdir(root);
+}
+
 static void test_scene_cycle_skips_failed_examples(void) {
     char root_template[] = "/tmp/glr_ctrl_cycle_XXXXXX";
     char *root = mkdtemp(root_template);
@@ -9041,6 +9073,11 @@ static void test_web_wheel_profile_routes_with_zoom(void) {
                             x + w / 2, 800 - (y + h / 2));
     ASSERT_TRUE("scene wheel applies its zoom profile",
                 glr_camera_wheel_zoom_step() == GLR_WHEEL_ZOOM_STEP_PRECISE);
+    glr_ctrl_web_set_scripted_wheel_profile(GLR_WHEEL_ZOOM_PROFILE_COCOA);
+    glr_ctrl_scripted_mousewheel(0, -1, x + w / 2, 800 - (y + h / 2));
+    ASSERT_TRUE("script wheel uses its platform profile",
+                glr_camera_wheel_zoom_step() == GLR_WHEEL_ZOOM_STEP_COCOA);
+    glr_ctrl_web_set_scripted_wheel_profile(GLR_WHEEL_ZOOM_PROFILE_DETENT);
     glr_camera_set_wheel_zoom_profile(GLR_WHEEL_ZOOM_PROFILE_DETENT);
 }
 #endif
@@ -9155,6 +9192,7 @@ int main(void) {
     test_special_key_shortcuts();
     test_func_nav_special_beats_replay_and_help();
     test_ctrl_click_go_to_func_def();
+    test_c_example_loads_with_parse_warning();
     test_scene_cycle_skips_failed_examples();
     test_promotion_keeps_example_catalog_place();
     test_scripted_chord_reaches_shift_shortcuts();

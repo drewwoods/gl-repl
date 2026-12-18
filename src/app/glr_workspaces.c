@@ -13,6 +13,7 @@
 #include "config.h"
 #include "repl/scenes.h"
 #include "repl/workspace_io.h"
+#include "repl/workspace_transaction.h"
 
 #define GLR_WORKSPACES_MAX 64
 
@@ -182,15 +183,38 @@ int glr_workspaces_create(const char *name,
 
 int glr_workspaces_discard_empty(const char *path) {
     WorkspaceManifest manifest;
-    char manifest_path[GLR_PATH_MAX];
-    if (!workspace_io_manifest_read(path, &manifest, NULL, 0) ||
-        manifest.scene_count != 0 ||
-        !workspace_io_path_join(path, WORKSPACE_IO_MANIFEST_FILE,
-                                manifest_path, sizeof(manifest_path)))
+    char manifest_path[GLR_PATH_MAX], lock_path[GLR_PATH_MAX];
+    int fd;
+    if (!workspace_io_path_join(path, WORKSPACE_IO_MANIFEST_FILE,
+                                manifest_path, sizeof(manifest_path)) ||
+        !workspace_io_path_join(path, WORKSPACE_LOCK_FILE,
+                                lock_path, sizeof(lock_path)) ||
+        !workspace_transaction_lock(path, 1, &fd, NULL, 0))
         return 0;
-    if (unlink(manifest_path) != 0)
-        return 0;
-    if (rmdir(path) != 0)
+
+    /* Only the rollback of a newly created, empty workspace may remove
+     * its lock file. Regular saves keep the same lock inode. */
+    int empty = workspace_transaction_recover(path, NULL, 0) &&
+                workspace_io_manifest_read(path, &manifest, NULL, 0) &&
+                manifest.scene_count == 0;
+    DIR *dir = empty ? opendir(path) : NULL;
+    if (dir) {
+        struct dirent *entry;
+        while ((entry = readdir(dir))) {
+            const char *name = entry->d_name;
+            if (strcmp(name, ".") && strcmp(name, "..") &&
+                strcmp(name, WORKSPACE_IO_MANIFEST_FILE) &&
+                strcmp(name, WORKSPACE_LOCK_FILE)) {
+                empty = 0;
+                break;
+            }
+        }
+        closedir(dir);
+    }
+    int discarded = dir && empty && unlink(manifest_path) == 0 &&
+                    unlink(lock_path) == 0 && rmdir(path) == 0;
+    close(fd);
+    if (!discarded)
         return 0;
     glr_workspaces_refresh();
     return 1;

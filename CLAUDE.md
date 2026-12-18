@@ -597,12 +597,11 @@ which legitimately change between commands after local assignments.
 
 ### Undo
 
-32-slot global rings (not per-scene). **Any wholesale replacement of the
-live document must call [`editor_undo_clear()`](src/editor/undo.h#L148) first** or post-switch Ctrl+Z
-restores the previous scene into the new one (call sites:
-`glr_ctrl_reset_all`, F12 cycle, load-example/scene/workspace actions in
-[`glr_actions.c`](src/app/glr_actions.c)). Push clears the redo stack; push is also the
-auto-promotion hook.
+32-slot global rings shared by all scenes. A successful wholesale document
+replacement calls [`editor_undo_note_wholesale_replacement()`](src/editor/undo.h#L138)
+at the commit boundary, before returning to input. A rejected load preserves
+the undo and navigation history. Push clears the redo stack and also handles
+auto-promotion.
 
 ### Cursor edit guides
 

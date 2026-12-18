@@ -822,6 +822,7 @@ REPL_DEMO_DEP_SRCS = src/repl/format.c \
                      src/repl/vertex_ordinals.c \
                      src/repl/visible_vars.c \
                      src/repl/workspace_io.c \
+                     src/repl/workspace_transaction.c \
                      tools/repl_demo/source_document.c \
                      tests/gl-stubs/gl_stub_counts.c
 # Object list for the standalone editor_demo. It links the generic editor data
@@ -930,7 +931,12 @@ BUILD_VARIANT_CC = $(if $(filter command line environment override,$(origin CC))
 BUILD_VARIANT_DEBUG_INFO = $(if $(filter command line environment override,$(origin DEBUG_INFO_CFLAGS)),override:$(DEBUG_INFO_CFLAGS))
 BUILD_VARIANT_FREEGLUT = $(if $(FREEGLUT_LIB_PATH),$(FREEGLUT_LIB_PATH) $(FREEGLUT_INCLUDE_DIR))
 ifneq ($(strip $(BUILD_VARIANT_CC) $(CFLAGS) $(CPPFLAGS) $(EXTRA_LDFLAGS) $(BUILD_VARIANT_DEBUG_INFO) $(BUILD_VARIANT_FREEGLUT)),)
-BUILD_VARIANT_SUFFIX := -cfg-$(shell printf '%s\n' $(foreach arg,BUILD_VARIANT_CC CFLAGS CPPFLAGS EXTRA_LDFLAGS BUILD_VARIANT_DEBUG_INFO BUILD_VARIANT_FREEGLUT,$(call build_arg_quote,$($(arg)))) | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:16])')
+BUILD_VARIANT_HASHER := $(shell if command -v sha256sum >/dev/null 2>&1; then printf '%s' sha256sum; else printf '%s' 'shasum -a 256'; fi)
+BUILD_VARIANT_HASH := $(shell digest=$$(printf '%s\n' $(foreach arg,BUILD_VARIANT_CC CFLAGS CPPFLAGS EXTRA_LDFLAGS BUILD_VARIANT_DEBUG_INFO BUILD_VARIANT_FREEGLUT,$(call build_arg_quote,$($(arg)))) | $(BUILD_VARIANT_HASHER)) && printf '%.16s' "$$digest")
+ifeq ($(strip $(BUILD_VARIANT_HASH)),)
+$(error Could not compute the build configuration hash. Check sha256sum or shasum)
+endif
+BUILD_VARIANT_SUFFIX := -cfg-$(BUILD_VARIANT_HASH)
 endif
 OBJDIR = build/$(BUILD)$(if $(MACOS_ARCH_FLAGS),-universal,)$(if $(filter debug,$(BUILD)),$(DEBUG_SAN_SUFFIX),)$(if $(filter 1,$(USE_GL_STUBS)),-gl-stubs,)$(if $(filter 1,$(FREEGLUT_OSMESA)),-osmesa,)$(if $(filter 0,$(FREEGLUT_VENDOR)),-glut,)$(if $(filter 1,$(WEB)),-web,)$(if $(filter 1,$(USE_GL_STUBS))$(filter 1,$(FREEGLUT_OSMESA))$(filter 1,$(WEB))$(filter Darwin,$(UNAME_S)),,$(if $(filter 1,$(FREEGLUT_VENDOR_LINUX)),-fgvendor,))$(if $(FREEGLUT_LIB_PATH),-fgext,)$(BUILD_VARIANT_SUFFIX)
 BINDIR = $(OBJDIR)

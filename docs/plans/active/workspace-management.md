@@ -13,7 +13,7 @@ The finished behavior is:
   and relative scene-save contract;
 - Ctrl+S and File -> Save Scene use one action path;
 - users can create, save-as, open, reveal, and switch named workspaces;
-- managed workspaces have stable scene ordering and versioned scene files;
+- managed workspaces have stable scene ordering and filenames;
 - rename/delete/save cannot resurrect stale scene files;
 - workspace switches and loads are transactional and never discard a second
   in-memory scene merely because only the active document was recovered;
@@ -74,11 +74,12 @@ Workspace open is all-or-nothing:
    create a fresh named scene for a genuinely empty managed workspace), clear
    undo, and clear the camera default.
 
-Workspace save stages each output next to the manifest. An unchanged scene
-keeps its filename. A changed scene gets a fresh filename, so the old
-manifest continues to describe a complete workspace up to the manifest
-rename. Only files named by the previous manifest may be pruned after commit.
-A cleanup failure leaves the published workspace valid.
+Workspace saves keep existing scene filenames. A private journal holds staged
+files and the previous copies before publication begins. Scene files are
+replaced by rename, with manifest changes published last. Opening or saving
+the workspace rolls back an interrupted transaction before reading or writing
+scenes. A committed journal only requires cleanup. Readers and writers use a
+shared lock file and report contention without blocking the UI.
 
 Switching away from a bound managed workspace first saves all in-memory scenes.
 If that save fails, the switch is cancelled. An unbound collection is not
@@ -236,7 +237,7 @@ An unbound scene uses **Remove Tab**, not a misleading destructive
 Delete-on-disk action.
 
 Rename updates the display name immediately in memory. The next managed save
-publishes a fresh scene file containing that name and updates the manifest.
+writes that name to the existing scene file.
 
 ### 6. File menu and Reveal
 

@@ -257,19 +257,14 @@ int workspace_io_manifest_read(const char *dir, WorkspaceManifest *out,
     return 1;
 }
 
-int workspace_io_manifest_write(const char *dir,
-                                const WorkspaceManifest *manifest,
-                                char *err, size_t err_sz) {
-    char path[REPL_WORKSPACE_DIR_MAX + 32];
-    char tmp[REPL_WORKSPACE_DIR_MAX + 40];
+int workspace_io_manifest_write_file(const char *path,
+                                     const WorkspaceManifest *manifest,
+                                     char *err, size_t err_sz) {
     FILE *f;
     if (!manifest || manifest->version != 1 ||
         !workspace_io_workspace_name_valid(manifest->name) ||
         manifest->scene_count < 0 ||
-        manifest->scene_count > WORKSPACE_IO_MAX_SCENES ||
-        !workspace_io_ensure_dir(dir) ||
-        !workspace_io_path_join(dir, WORKSPACE_IO_MANIFEST_FILE,
-                                path, sizeof(path))) {
+        manifest->scene_count > WORKSPACE_IO_MAX_SCENES) {
         manifest_err(err, err_sz, "Invalid workspace manifest or directory");
         return 0;
     }
@@ -291,12 +286,7 @@ int workspace_io_manifest_write(const char *dir,
                      "Workspace manifest active scene is not listed");
         return 0;
     }
-    int n = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    if (n < 0 || n >= (int)sizeof(tmp)) {
-        manifest_err(err, err_sz, "Workspace manifest path is too long");
-        return 0;
-    }
-    f = fopen(tmp, "w");
+    f = fopen(path, "w");
     if (!f) {
         manifest_err(err, err_sz, "Could not write workspace manifest");
         return 0;
@@ -311,7 +301,33 @@ int workspace_io_manifest_write(const char *dir,
         write_failed = 1;
     if (fclose(f) != 0)
         write_failed = 1;
-    if (write_failed || rename(tmp, path) != 0) {
+    if (write_failed) {
+        unlink(path);
+        manifest_err(err, err_sz, "Could not write workspace manifest");
+        return 0;
+    }
+    return 1;
+}
+
+int workspace_io_manifest_write(const char *dir,
+                                const WorkspaceManifest *manifest,
+                                char *err, size_t err_sz) {
+    char path[REPL_WORKSPACE_DIR_MAX + 32];
+    char tmp[REPL_WORKSPACE_DIR_MAX + 40];
+    if (!workspace_io_ensure_dir(dir) ||
+        !workspace_io_path_join(dir, WORKSPACE_IO_MANIFEST_FILE,
+                                path, sizeof(path))) {
+        manifest_err(err, err_sz, "Invalid workspace directory");
+        return 0;
+    }
+    int n = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (n < 0 || n >= (int)sizeof(tmp)) {
+        manifest_err(err, err_sz, "Workspace manifest path is too long");
+        return 0;
+    }
+    if (!workspace_io_manifest_write_file(tmp, manifest, err, err_sz))
+        return 0;
+    if (rename(tmp, path) != 0) {
         unlink(tmp);
         manifest_err(err, err_sz, "Could not commit workspace manifest");
         return 0;

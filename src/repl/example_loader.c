@@ -280,7 +280,6 @@ static int load_example_c_source(const char *const *lines,
                                  const char *name) {
     ReplSceneLoadOpts options;
     repl_scene_load_opts_init(&options, REPL_EXAMPLE_SOURCE_C);
-    options.policy = REPL_SCENE_LOAD_POLICY_ATOMIC;
     options.before_commit = prepare_c_example_presentation;
     options.before_commit_userdata = &example_idx;
 

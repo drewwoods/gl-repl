@@ -22,6 +22,7 @@
 #include "ui/app/state.h"      /* ui_state_status_mut - diagnostic assertions */
 #include "repl/scenes.h"       /* repl_scenes_* / repl_promote_transient_if_needed */
 #include "repl/workspace_io.h"
+#include "repl/workspace_transaction.h"
 #include "app/glr_debug.h"
 #include "repl/time.h"
 #include "subsystems/replay/replay.h"
@@ -41,6 +42,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef __EMSCRIPTEN__
+#include <sys/wait.h>
+#endif
 #include <GL/freeglut.h>
 #include <unistd.h>
 
@@ -502,7 +506,9 @@ static void test_managed_workspace_contract(void) {
     managed_dir = mkdtemp(managed_template);
     ASSERT_TRUE("managed folder created", managed_dir != NULL);
     if (!managed_dir) return;
+    mode_t old_mask = umask(0022);
     ASSERT_INT("managed workspace save", repl_save_workspace(managed_dir, NULL), 1);
+    umask(old_mask);
     int slot = repl_active_user_scene();
     char stable_file[WORKSPACE_IO_FILE_MAX];
     snprintf(stable_file, sizeof(stable_file), "%s",
@@ -525,13 +531,45 @@ static void test_managed_workspace_contract(void) {
              stable_file);
     snprintf(manifest_path, sizeof(manifest_path), "%s/%s", managed_dir,
              WORKSPACE_IO_MANIFEST_FILE);
-    snprintf(blocker_path, sizeof(blocker_path), "%s/%s.tmp", managed_dir,
-             WORKSPACE_IO_MANIFEST_FILE);
+    snprintf(blocker_path, sizeof(blocker_path), "%s/%s", managed_dir,
+             WORKSPACE_SAVE_STAGE);
+    struct stat scene_stat, manifest_stat;
+    ASSERT_INT("stat the initial scene", stat(old_scene_path, &scene_stat), 0);
+    ASSERT_INT("initial mode follows umask", scene_stat.st_mode & 0777, 0644);
+    ASSERT_INT("retain group-readable mode on save", chmod(old_scene_path, 0640), 0);
+    ASSERT_INT("stat the initial manifest", stat(manifest_path, &manifest_stat), 0);
+
+#ifndef __EMSCRIPTEN__
+    int lock_fd = -1;
+    ASSERT_TRUE("take a competing writer lock",
+                workspace_transaction_lock(managed_dir, 1, &lock_fd, NULL, 0));
+    if (lock_fd >= 0) {
+        pid_t contender = fork();
+        if (contender == 0) {
+            int busy_save = repl_save_workspace(managed_dir, NULL) == -1 &&
+                            strstr(ui_state_status().text, "busy") != NULL;
+            int busy_load = repl_load_workspace(managed_dir) == -1 &&
+                            strstr(ui_state_status().text, "busy") != NULL;
+            _exit(busy_save && busy_load ? 0 : 1);
+        }
+        ASSERT_TRUE("fork a competing workspace instance", contender > 0);
+        if (contender > 0) {
+            int status = -1;
+            ASSERT_TRUE("competing load and save report busy",
+                        waitpid(contender, &status, 0) == contender &&
+                        WIFEXITED(status) && WEXITSTATUS(status) == 0);
+        }
+        close(lock_fd);
+    }
+#endif
 
     ASSERT_TRUE("scene display rename succeeds",
                 repl_user_scene_rename(slot, "Renamed Scene"));
-    ASSERT_INT("block manifest publication", mkdir(blocker_path, 0700), 0);
-    ASSERT_INT("late workspace save fails", repl_save_workspace(managed_dir, NULL), -1);
+    FILE *blocker = fopen(blocker_path, "w");
+    ASSERT_TRUE("obstruct journal allocation", blocker != NULL);
+    if (blocker)
+        fclose(blocker);
+    ASSERT_INT("blocked workspace save fails", repl_save_workspace(managed_dir, NULL), -1);
     ASSERT_STR("failed save preserves the slot filename",
                repl_user_scene_file_name(slot), stable_file);
     WorkspaceManifest previous;
@@ -551,14 +589,16 @@ static void test_managed_workspace_contract(void) {
         fclose(committed);
         ASSERT_TRUE("failed save retains the old scene contents", retained_name);
     }
-    ASSERT_INT("unblock manifest publication", rmdir(blocker_path), 0);
-
+    ASSERT_INT("unblock journal allocation", unlink(blocker_path), 0);
     ASSERT_INT("renamed workspace saves", repl_save_workspace(managed_dir, NULL), 1);
-    ASSERT_TRUE("changed scene publishes under a different name",
-                strcmp(repl_user_scene_file_name(slot), stable_file) != 0);
-    ASSERT_INT("superseded scene is pruned", access(old_scene_path, F_OK), -1);
-    snprintf(stable_file, sizeof(stable_file), "%s",
-             repl_user_scene_file_name(slot));
+    ASSERT_STR("changed scene keeps its filename", repl_user_scene_file_name(slot), stable_file);
+    ASSERT_INT("stat changed scene at the original path", stat(old_scene_path, &scene_stat), 0);
+    ASSERT_INT("changed scene keeps its mode", scene_stat.st_mode & 0777, 0640);
+    struct stat new_manifest_stat;
+    ASSERT_INT("stat the manifest after editing the scene",
+               stat(manifest_path, &new_manifest_stat), 0);
+    ASSERT_TRUE("scene edits leave an identical manifest in place",
+                manifest_stat.st_ino == new_manifest_stat.st_ino);
     ASSERT_INT("unchanged workspace saves", repl_save_workspace(managed_dir, NULL), 1);
     ASSERT_STR("unchanged export retains its filename",
                repl_user_scene_file_name(slot), stable_file);
@@ -614,6 +654,8 @@ static void test_managed_workspace_contract(void) {
         ASSERT_INT("malformed managed scene fails transaction", failed.ok, 0);
         ASSERT_INT("rollback leaves no newly loaded scenes", failed.scenes_loaded, 0);
         ASSERT_INT("one managed file rejected", failed.files_failed, 1);
+        ASSERT_TRUE("load failure names the rejected scene file",
+                    strstr(ui_state_status().text, "bad.c") != NULL);
         unlink(valid_path);
         unlink(bad_path);
         ASSERT_INT("failed transaction preserves prior catalog",
@@ -634,8 +676,86 @@ static void test_managed_workspace_contract(void) {
         unlink(scene_path);
         unlink(unrelated);
         unlink(manifest_path);
+        snprintf(scene_path, sizeof(scene_path), "%s/%s", managed_dir,
+                 WORKSPACE_LOCK_FILE);
+        unlink(scene_path);
         rmdir(managed_dir);
     }
+    repl_set_workspace_dir(NULL);
+}
+
+static void test_workspace_journal_recovery(void) {
+    char temp[] = "/tmp/repl_workspace_journal.XXXXXX";
+    char *dir = mkdtemp(temp);
+    char scene[512], added[512], stage[512], undo[512], path[512];
+    char err[256];
+    WorkspaceManifest manifest = { .version = 1, .name = "Journal Test",
+                                   .scene_count = 1, .scene_files = {"old.c"} };
+    ASSERT_TRUE("create workspace journal fixture", dir != NULL);
+    if (!dir)
+        return;
+    glr_ctrl_reset_all();
+    snprintf(scene, sizeof(scene), "%s/old.c", dir);
+    snprintf(added, sizeof(added), "%s/added.c", dir);
+    snprintf(stage, sizeof(stage), "%s/%s", dir, WORKSPACE_SAVE_STAGE);
+    snprintf(undo, sizeof(undo), "%s/%s", dir, WORKSPACE_SAVE_UNDO);
+    ASSERT_TRUE("write the original manifest",
+                workspace_io_manifest_write(dir, &manifest, err, sizeof(err)));
+
+    int fd = -1;
+    ASSERT_TRUE("lock the journal fixture",
+                workspace_transaction_lock(dir, 1, &fd, err, sizeof(err)));
+    ASSERT_TRUE("create the private rollback journal",
+                workspace_transaction_begin(dir, err, sizeof(err)));
+    snprintf(path, sizeof(path), "%s/%s/old/old.c", dir, WORKSPACE_SAVE_STAGE);
+    FILE *backup = fopen(path, "w");
+    ASSERT_TRUE("create the committed scene backup", backup != NULL);
+    if (backup) {
+        fputs("glBegin(GL_POINTS);\nglVertex3f(1, 0, 0);\nglEnd();\n", backup);
+        fclose(backup);
+    }
+    snprintf(path, sizeof(path), "%s/%s/added/added.c", dir, WORKSPACE_SAVE_STAGE);
+    FILE *marker = fopen(path, "w");
+    ASSERT_TRUE("record the newly added scene", marker != NULL);
+    if (marker)
+        fclose(marker);
+    ASSERT_INT("publish the undo journal", rename(stage, undo), 0);
+    FILE *changed = fopen(scene, "w");
+    ASSERT_TRUE("simulate a replaced scene from an interrupted save", changed != NULL);
+    if (changed) {
+        fputs("glBegin(GL_POINTS);\nglVertex3f(9, 0, 0);\nglEnd();\n", changed);
+        fclose(changed);
+    }
+    changed = fopen(added, "w");
+    ASSERT_TRUE("simulate a newly published scene", changed != NULL);
+    if (changed)
+        fclose(changed);
+    if (fd >= 0)
+        close(fd);
+
+    ASSERT_INT("workspace open rolls back the interrupted save",
+               repl_load_workspace(dir), 1);
+    ASSERT_INT("recovery removes the unpublished new scene", access(added, F_OK), -1);
+    ASSERT_INT("recovery removes the undo journal", access(undo, F_OK), -1);
+    ASSERT_TRUE("select the recovered scene", repl_scenes_activate_first_loaded_slot() >= 0);
+    ASSERT_TRUE("recovered scene is the committed version",
+                strstr(source_text_line(source_document_view(), 1),
+                       "glVertex3f(1, 0, 0)") != NULL);
+
+    snprintf(path, sizeof(path), "%s/.glr-scene-Ab123C", dir);
+    FILE *orphan = fopen(path, "w");
+    ASSERT_TRUE("create an orphan left by the previous saver", orphan != NULL);
+    if (orphan)
+        fclose(orphan);
+    ASSERT_INT("saving cleans the old staging file", repl_save_workspace(dir, NULL), 1);
+    ASSERT_INT("legacy staged file is gone", access(path, F_OK), -1);
+
+    unlink(scene);
+    snprintf(path, sizeof(path), "%s/%s", dir, WORKSPACE_IO_MANIFEST_FILE);
+    unlink(path);
+    snprintf(path, sizeof(path), "%s/%s", dir, WORKSPACE_LOCK_FILE);
+    unlink(path);
+    rmdir(dir);
     repl_set_workspace_dir(NULL);
 }
 
@@ -2852,6 +2972,7 @@ int main(int argc, char **argv) {
     test_inline_file_prompt_flow();
     test_workspace_round_trip();
     test_managed_workspace_contract();
+    test_workspace_journal_recovery();
     test_workspace_manifest_capacity_rejected();
     test_workspace_manifest_long_scene_name_rejected();
     test_workspace_initial_load_activates_first_slot();

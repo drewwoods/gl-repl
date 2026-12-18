@@ -328,6 +328,7 @@ void glr_ctrl_passive_motion(int x, int y);
 void glr_ctrl_mousewheel(int wheel, int direction, int x, int y);
 #ifdef __EMSCRIPTEN__
 void glr_ctrl_web_mousewheel(int zoom_profile, int direction, int x, int y);
+void glr_ctrl_web_set_scripted_wheel_profile(int zoom_profile);
 #endif
 
 /* Scripted input entry points bypass physical tour arbitration but share the

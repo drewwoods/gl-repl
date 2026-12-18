@@ -21,6 +21,9 @@ __attribute__((weak)) void glr_ctrl_web_mousewheel(
     (void)x;
     (void)y;
 }
+__attribute__((weak)) void glr_ctrl_web_set_scripted_wheel_profile(int zoom_profile) {
+    (void)zoom_profile;
+}
 #endif
 
 /* Emscripten's built-in JS GLUT (library_glut.js) supplies the windowing/
@@ -162,6 +165,9 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
             if (glrWheelCocoaHost) return GLR_ZOOM_PROFILE_COCOA;
             return precise ? GLR_ZOOM_PROFILE_PRECISE : GLR_ZOOM_PROFILE_DETENT;
         }
+
+        /* Scripts use the platform's default curve even before any input. */
+        getWasmTableEntry($4)(glrZoomProfileForTick(false));
 
         /* Signed tick count for one event, or null if it carries no whole
          * notch and must go through the accumulator. */
@@ -629,7 +635,8 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
             }, 50);
         }
     }, glr_ctrl_web_mousewheel, GLR_WHEEL_ZOOM_PROFILE_DETENT,
-       GLR_WHEEL_ZOOM_PROFILE_COCOA, GLR_WHEEL_ZOOM_PROFILE_PRECISE);
+       GLR_WHEEL_ZOOM_PROFILE_COCOA, GLR_WHEEL_ZOOM_PROFILE_PRECISE,
+       glr_ctrl_web_set_scripted_wheel_profile);
 #endif
 
     initialize_gl4es();

@@ -57,8 +57,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${BIN:-$ROOT/build/release/gl-repl}"
-DEMO_BIN_DIR="${DEMO_BIN_DIR:-$ROOT/build/release}"
+BIN="${BIN:-$ROOT/gl-repl}"
+DEMO_BIN_DIR="${DEMO_BIN_DIR:-$ROOT}"
 OUT="${OUT:-$ROOT/docs/images}"
 SHOW="$OUT/showcase"
 DEMOS="$OUT/demos"
@@ -213,9 +213,8 @@ Clip formats:
   migration.
 
 Environment:
-  BIN=<path>         gl-repl binary (default: build/release/gl-repl).
-  DEMO_BIN_DIR=<dir> directory holding the demo binaries (default:
-                     build/release). Only the demo-* assets read it.
+  BIN=<path>         gl-repl binary (default: ./gl-repl, from make gl-repl).
+  DEMO_BIN_DIR=<dir> directory holding the demo binaries (default: the repo root). Only the demo-* assets read it.
   OUT=<path>         output directory (default: docs/images).
   WARM=<frames>      warm-up frame override for captures that don't set their
                      own (see the WARM_* block in the script).

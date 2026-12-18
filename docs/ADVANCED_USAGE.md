@@ -242,7 +242,7 @@ never sees.
 | `CHECK_BASE` | Makefile `check-trailing-whitespace`. | Git ref used as the diff base; default `origin/main`. |
 | `COMPAT_REF` | `scripts/build-historical.sh`. | Git ref used to read compatibility headers; default `main`. |
 | `FREEGLUT_REPO` | `scripts/vendor-freeglut.sh`. | Source repo or local clone to re-vendor from. |
-| `BIN` | `scripts/docs-assets.sh`. | `gl-repl` binary for doc media generation; default `build/release-osmesa/gl-repl`. |
+| `BIN` | `scripts/docs-assets.sh`. | `gl-repl` binary for doc media generation; default `./gl-repl` (the `make gl-repl` symlink). |
 | `OUT` | `scripts/docs-assets.sh`. | Output directory for generated documentation media. |
 | `SANITIZER_CHECKERS` | Makefile `analyze`. | Clang static-analyzer checker list. |
 | `ANALYZE_EXCLUDE` | Makefile `analyze`. | Space-separated source list excluded from static analysis. |

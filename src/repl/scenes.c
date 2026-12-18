@@ -4,6 +4,7 @@
 #include "repl/scenes.h"
 #include "repl/scene_snapshot.h"
 #include "repl/workspace_io.h"
+#include "repl/workspace_transaction.h"
 #include "repl/examples.h"
 #include "repl/tutorials.h"       /* repl_tutorial_name for post-tutorial promotion */
 #include "repl/eval.h"
@@ -24,10 +25,6 @@
 #include <limits.h>          /* PATH_MAX for realpath() */
 #include <stdlib.h>
 #include <sys/stat.h>
-#include <fcntl.h>
-#ifndef __EMSCRIPTEN__
-#include <sys/file.h>
-#endif
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -492,8 +489,8 @@ static void ensure_scene_file_name_for_workspace(
         return;
 
     if (g_user_scenes[slot].file_name[0] &&
-        !workspace_path_exists(dir, g_user_scenes[slot].file_name) &&
-        !manifest_contains_file(old_manifest, g_user_scenes[slot].file_name))
+        (!workspace_path_exists(dir, g_user_scenes[slot].file_name) ||
+         manifest_contains_file(old_manifest, g_user_scenes[slot].file_name)))
         return;
 
     workspace_io_filename_slug(g_user_scenes[slot].name, base, sizeof(base));
@@ -507,103 +504,6 @@ static void ensure_scene_file_name_for_workspace(
              manifest_contains_file(old_manifest, candidate));
     snprintf(g_user_scenes[slot].file_name,
              sizeof(g_user_scenes[slot].file_name), "%s", candidate);
-}
-
-/* Open the directory itself as a lock so a failed or interrupted save
- * cannot leave a lockfile behind. The browser's workspace is private MEMFS. */
-static int workspace_open_locked(const char *dir, int writing) {
-    int fd = open(dir, O_RDONLY);
-    if (fd < 0)
-        return -1;
-#ifndef __EMSCRIPTEN__
-    int rc;
-    do {
-        rc = flock(fd, writing ? LOCK_EX : LOCK_SH);
-    } while (rc < 0 && errno == EINTR);
-    if (rc < 0) {
-        close(fd);
-        return -1;
-    }
-#else
-    (void)writing;
-#endif
-    return fd;
-}
-
-static int workspace_scene_matches(const char *staged, const char *path) {
-    if (!workspace_io_regular_file(path))
-        return 0;
-    FILE *incoming = fopen(staged, "rb");
-    FILE *previous = fopen(path, "rb");
-    int same = 0;
-
-    if (incoming && previous) {
-        char a[8192], b[8192];
-        size_t count;
-        do {
-            count = fread(a, 1, sizeof(a), incoming);
-            same = count == fread(b, 1, sizeof(b), previous) &&
-                   !ferror(incoming) && !ferror(previous) &&
-                   memcmp(a, b, count) == 0;
-        } while (same && count == sizeof(a));
-    }
-    if (incoming)
-        fclose(incoming);
-    if (previous)
-        fclose(previous);
-    return same;
-}
-
-/* The old manifest protects its files until publication. Reuse an existing
- * leaf only when the staged export matches it byte for byte. */
-static int stage_workspace_scene(const char *dir, int slot,
-                                 const WorkspaceManifest *old_manifest,
-                                 const ReplExportLayout *layout) {
-    char staged[REPL_WORKSPACE_DIR_MAX + 32];
-    char path[REPL_WORKSPACE_DIR_MAX + WORKSPACE_IO_FILE_MAX + 8];
-    const char *leaf = g_user_scenes[slot].file_name;
-    if (!workspace_io_path_join(dir, ".glr-scene-XXXXXX",
-                                staged, sizeof(staged)))
-        return 0;
-    int fd = mkstemp(staged);
-    if (fd < 0)
-        return 0;
-
-    IMPORT_EXPORT_WRITABLE->export_scene_name_hint = g_user_scenes[slot].name;
-    int ok = repl_export_save_output(staged, source_document_view(), layout);
-    IMPORT_EXPORT_WRITABLE->export_scene_name_hint = NULL;
-    if (ok && manifest_contains_file(old_manifest, leaf) &&
-        workspace_io_path_join(dir, leaf, path, sizeof(path)) &&
-        workspace_scene_matches(staged, path)) {
-        close(fd);
-        unlink(staged);
-        return 1;
-    }
-
-    if (ok) {
-        ensure_scene_file_name_for_workspace(slot, dir, old_manifest);
-        ok = workspace_io_path_join(dir, leaf, path, sizeof(path)) &&
-             fsync(fd) == 0 && rename(staged, path) == 0;
-    }
-    close(fd);
-    if (!ok)
-        unlink(staged);
-    return ok;
-}
-
-static int prune_workspace_scenes(const char *dir,
-                                  const WorkspaceManifest *old_manifest,
-                                  const WorkspaceManifest *keep) {
-    int ok = 1;
-    for (int i = 0; i < old_manifest->scene_count; i++) {
-        const char *leaf = old_manifest->scene_files[i];
-        char path[REPL_WORKSPACE_DIR_MAX + WORKSPACE_IO_FILE_MAX + 8];
-        if (!manifest_contains_file(keep, leaf) &&
-            workspace_io_path_join(dir, leaf, path, sizeof(path)) &&
-            unlink(path) != 0 && errno != ENOENT)
-            ok = 0;
-    }
-    return ok;
 }
 
 static void restore_workspace_file_names(
@@ -622,7 +522,6 @@ static int save_workspace(const char *dir, const ReplExportLayout *layout,
     SceneSnapshot *stash = NULL;
     int had_old_manifest = 0;
     int manifest_exists = 0;
-    int pruned;
 
     memset(&old_manifest, 0, sizeof(old_manifest));
     memset(&manifest, 0, sizeof(manifest));
@@ -653,9 +552,14 @@ static int save_workspace(const char *dir, const ReplExportLayout *layout,
         return -1;
     }
 
-    int workspace_fd = workspace_open_locked(dir, 1);
-    if (workspace_fd < 0) {
-        repl_set_status_error("Workspace save: could not lock folder");
+    int workspace_fd;
+    if (!workspace_transaction_lock(dir, 1, &workspace_fd, err, sizeof(err))) {
+        repl_set_status_error(err);
+        return -1;
+    }
+    if (!workspace_transaction_begin(dir, err, sizeof(err))) {
+        close(workspace_fd);
+        repl_set_status_error(err);
         return -1;
     }
 
@@ -674,6 +578,7 @@ static int save_workspace(const char *dir, const ReplExportLayout *layout,
 
     stash = scene_snapshot_scratch_alloc();
     if (!stash) {
+        workspace_transaction_recover(dir, NULL, 0);
         close(workspace_fd);
         repl_set_status_error("Workspace save: out of memory");
         snprintf(g_workspace_dir_writable, REPL_WORKSPACE_DIR_MAX, "%s",
@@ -703,9 +608,15 @@ static int save_workspace(const char *dir, const ReplExportLayout *layout,
     for (int s = 0; s < MAX_USER_SCENES; s++) {
         if (!g_user_scenes[s].used) continue;
         install_scene_into_live(s);
-        if (!stage_workspace_scene(dir, s, &old_manifest, layout)) {
-            snprintf(err, sizeof(err),
-                     "Workspace save: could not stage scene files");
+        ensure_scene_file_name_for_workspace(s, dir, &old_manifest);
+        char path[REPL_WORKSPACE_DIR_MAX + WORKSPACE_IO_FILE_MAX + 48];
+        IMPORT_EXPORT_WRITABLE->export_scene_name_hint = g_user_scenes[s].name;
+        int staged = workspace_transaction_stage_path(
+                         dir, g_user_scenes[s].file_name, path, sizeof(path)) &&
+                     repl_export_save_output(path, source_document_view(), layout);
+        IMPORT_EXPORT_WRITABLE->export_scene_name_hint = NULL;
+        if (!staged) {
+            snprintf(err, sizeof(err), "Workspace save: could not stage scene files");
             goto fail;
         }
         snprintf(manifest.scene_files[manifest.scene_count], WORKSPACE_IO_FILE_MAX,
@@ -719,12 +630,9 @@ static int save_workspace(const char *dir, const ReplExportLayout *layout,
         snprintf(manifest.active_scene_file, WORKSPACE_IO_FILE_MAX, "%s",
                  g_user_scenes[g_active_user_scene].file_name);
 
-    if (!workspace_io_manifest_write(dir, &manifest, err, sizeof(err)))
+    err[0] = '\0';
+    if (!workspace_transaction_commit(dir, &old_manifest, &manifest, err, sizeof(err)))
         goto fail;
-
-    /* The new manifest already owns its generation. Cleanup cannot roll
-     * back a published save, especially after earlier unlinks succeeded. */
-    pruned = prune_workspace_scenes(dir, &old_manifest, &manifest);
     close(workspace_fd);
 
     if (!adopt_files) {
@@ -738,18 +646,19 @@ static int save_workspace(const char *dir, const ReplExportLayout *layout,
     /* Clip the path rather than let it push the sentence out of the status
      * line; the leading words are the part worth keeping. Also silences
      * -Wformat-truncation. */
-    if (pruned) {
+    if (!err[0]) {
         snprintf(msg, sizeof(msg), "Saved %d scene%s to %.200s",
                  manifest.scene_count, manifest.scene_count == 1 ? "" : "s", dir);
         repl_set_status(msg);
     } else {
-        repl_set_status_error("Workspace saved; could not remove obsolete scene files");
+        repl_set_status_error(err);
     }
     return manifest.scene_count;
 
 fail:
     IMPORT_EXPORT_WRITABLE->export_scene_name_hint = NULL;
-    prune_workspace_scenes(dir, &manifest, &old_manifest);
+    if (!workspace_transaction_recover(dir, NULL, 0))
+        snprintf(err, sizeof(err), "Workspace save failed. Journal recovery is pending");
     close(workspace_fd);
     restore_workspace_file_names(previous_file_names);
     restore_live_from_stash(stash);
@@ -1042,17 +951,32 @@ ReplWorkspaceLoadResult repl_load_workspace_ex(const char *dir) {
     dir = dir_owned;
 
     result.managed = workspace_io_manifest_exists(dir);
-    if (!result.managed) {
+    if (!result.managed && !workspace_transaction_needs_recovery(dir)) {
         repl_set_status_error("Folder is not a managed gl-repl workspace");
         return result;
     }
-    int workspace_fd = workspace_open_locked(dir, 0);
-    if (workspace_fd < 0) {
-        repl_set_status_error("Workspace load: could not lock folder");
+    int workspace_fd;
+    if (!workspace_transaction_lock(dir, 0, &workspace_fd, err, sizeof(err))) {
+        repl_set_status_error(err);
         return result;
     }
+    if (workspace_transaction_needs_recovery(dir)) {
+        if (workspace_fd >= 0)
+            close(workspace_fd);
+        if (!workspace_transaction_lock(dir, 1, &workspace_fd, err, sizeof(err))) {
+            repl_set_status_error(err);
+            return result;
+        }
+        if (!workspace_transaction_recover(dir, err, sizeof(err))) {
+            close(workspace_fd);
+            repl_set_status_error(err);
+            return result;
+        }
+        result.managed = workspace_io_manifest_exists(dir);
+    }
     if (!workspace_io_manifest_read(dir, &manifest, err, sizeof(err))) {
-        close(workspace_fd);
+        if (workspace_fd >= 0)
+            close(workspace_fd);
         if (strstr(err, "more than 8 scenes"))
             result.capacity_exceeded = 1;
         repl_set_status_error(err);
@@ -1066,7 +990,8 @@ ReplWorkspaceLoadResult repl_load_workspace_ex(const char *dir) {
 
     SceneSnapshot *stash = scene_snapshot_scratch_alloc();
     if (!stash) {
-        close(workspace_fd);
+        if (workspace_fd >= 0)
+            close(workspace_fd);
         repl_set_status_error("Workspace load: out of memory");
         return result;
     }
@@ -1074,7 +999,8 @@ ReplWorkspaceLoadResult repl_load_workspace_ex(const char *dir) {
     ReplScenesSnapshot *catalog_stash = repl_scenes_snapshot_capture();
     if (!catalog_stash) {
         scene_snapshot_scratch_free(stash);
-        close(workspace_fd);
+        if (workspace_fd >= 0)
+            close(workspace_fd);
         repl_set_status_error("Workspace load: out of memory");
         return result;
     }
@@ -1098,17 +1024,22 @@ ReplWorkspaceLoadResult repl_load_workspace_ex(const char *dir) {
     /* Slots capture the imported pose. The currently visible scene's
      * default camera stays intact until the app activates the new slot. */
     load_opts.camera_apply = REPL_CAMERA_APPLY_RESTORE;
+    /* All-or-nothing on purpose: a scene opened with a dropped line would
+     * be written back without it by the next save. Name the file instead. */
+    const char *failed_name = NULL;
     for (int i = 0; i < result.files_seen; i++) {
         const char *name = manifest.scene_files[i];
         char path[REPL_WORKSPACE_DIR_MAX + WORKSPACE_IO_FILE_MAX + 1];
         if (!workspace_io_path_join(dir, name, path, sizeof(path)) ||
             !workspace_io_regular_file(path)) {
             result.files_failed++;
+            failed_name = name;
             break;
         }
         int slot = load_scene_file_into_slot(path, &load_opts);
         if (slot < 0) {
             result.files_failed++;
+            failed_name = name;
             break;
         }
         snprintf(g_user_scenes[slot].file_name,
@@ -1118,8 +1049,8 @@ ReplWorkspaceLoadResult repl_load_workspace_ex(const char *dir) {
         result.scenes_loaded++;
     }
 
-    close(workspace_fd);
-    if (result.files_failed) {
+    int read_valid = workspace_transaction_finish_read(dir, workspace_fd);
+    if (result.files_failed || !read_valid) {
         repl_scenes_snapshot_restore(catalog_stash);
         restore_live_from_stash(stash);
         if (config_bridge && config_bridge->apply)
@@ -1129,7 +1060,16 @@ ReplWorkspaceLoadResult repl_load_workspace_ex(const char *dir) {
                  old_workspace);
         repl_scenes_snapshot_destroy(catalog_stash);
         scene_snapshot_scratch_free(stash);
-        repl_set_status_error("Workspace load failed; previous workspace restored");
+        if (!read_valid) {
+            repl_set_status_error("Workspace changed during load. Try again");
+        } else {
+            char failure[REPL_STATUS_TEXT_MAX];
+            snprintf(failure, sizeof(failure),
+                     "Workspace load failed at %.*s. Previous workspace restored",
+                     WORKSPACE_IO_FILE_MAX - 1,
+                     failed_name ? failed_name : "a scene file");
+            repl_set_status_error(failure);
+        }
         result.active_slot = -1;
         result.scenes_loaded = 0;
         return result;

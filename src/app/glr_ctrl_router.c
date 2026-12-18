@@ -3006,6 +3006,12 @@ void glr_ctrl_mousewheel(int wheel, int direction, int x, int y) {
 }
 
 #ifdef __EMSCRIPTEN__
+static int g_scripted_wheel_zoom_profile = GLR_WHEEL_ZOOM_PROFILE_DETENT;
+
+void glr_ctrl_web_set_scripted_wheel_profile(int zoom_profile) {
+    g_scripted_wheel_zoom_profile = zoom_profile;
+}
+
 void glr_ctrl_web_mousewheel(int zoom_profile, int direction, int x, int y) {
     if (glr_ctrl_cancel_tour_for_physical_input())
         return;
@@ -3015,5 +3021,9 @@ void glr_ctrl_web_mousewheel(int zoom_profile, int direction, int x, int y) {
 
 void glr_ctrl_scripted_mousewheel(int wheel, int direction, int x, int y) {
     (void)wheel;
+#ifdef __EMSCRIPTEN__
+    mousewheel_input(g_scripted_wheel_zoom_profile, direction, x, y);
+#else
     mousewheel_input(-1, direction, x, y);
+#endif
 }
