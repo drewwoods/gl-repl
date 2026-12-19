@@ -152,12 +152,13 @@
 
 /* Snow flakes live in a camera-centred cylinder (the sky-point state
  * strips the camera translation, so the viewer is always inside the
- * fall volume). Y span starts below the grid plane so flakes don't
+ * fall volume). Y span starts below the eye so flakes don't
  * pop out at eye level on shallow camera angles. */
 #define SNOW_COUNT        1500
 #define SNOW_RADIUS       16.0f
 #define SNOW_Y_MIN        -2.0f
 #define SNOW_Y_SPAN       14.0f
+#define SNOW_GROUND_FADE  0.25f
 #define SNOW_RNG_STRIDE   9u
 #define SNOW_RNG_SEED     0x1CEDu
 
@@ -1386,6 +1387,12 @@ static void draw_polar_sky_dome(void) {
     }
 }
 
+static float backdrop_smoothstep(float x) {
+    if (x <= 0.0f) return 0.0f;
+    if (x >= 1.0f) return 1.0f;
+    return x * x * (3.0f - 2.0f * x);
+}
+
 /* Falling snow: a camera-centred point cloud in three size bands
  * (small/far first so near flakes composite over them). Each flake's
  * column, fall speed, sway, and alpha come from the deterministic
@@ -1395,6 +1402,7 @@ static void draw_polar_sky_dome(void) {
  * never pops. */
 static void draw_snowfall(
     float anim_time,
+    float camera_y,
     int point_parameter_supported,
     void (APIENTRY *point_parameter_proc)(GLenum pname, const GLfloat *params)) {
     static const float band_sizes[3] = { 2.0f, 3.0f, 4.5f };
@@ -1430,6 +1438,11 @@ static void draw_snowfall(
             fy -= floorf(fy);                /* wrap to [0,1): 1=top */
             float y = SNOW_Y_MIN + fy * SNOW_Y_SPAN;
 
+            /* The sky transform strips translation. Restore world height
+             * only for the fade and cutoff at the grid plane. */
+            float world_y = camera_y + y;
+            if (world_y <= 0.0f) continue;
+
             /* Lateral sway, frozen per flake except the slow drift. */
             float sway_ph = city_rng(base + 5u) * 2.0f * (float)M_PI;
             float sway_amp = 0.25f + city_rng(base + 6u) * 0.35f;
@@ -1443,6 +1456,7 @@ static void draw_snowfall(
             float fade_out = fy * 10.0f;
             if (fade_in  < 1.0f) alpha *= fade_in;
             if (fade_out < 1.0f) alpha *= fade_out;
+            alpha *= backdrop_smoothstep(world_y / SNOW_GROUND_FADE);
 
             glColor4f(0.92f, 0.95f, 1.0f, alpha);
             glVertex3f(sx, y, sz);
@@ -2064,14 +2078,6 @@ static const float k_fairy_colors[][3] = {
 };
 #define FAIRY_COLOR_COUNT ((int)(sizeof(k_fairy_colors) / sizeof(k_fairy_colors[0])))
 
-/* Smooth 0..1 ramp. Used for every fade and every hop, so arrival, hop and
- * departure all share one easing and none of them starts or stops abruptly. */
-static float fairy_smoothstep(float x) {
-    if (x <= 0.0f) return 0.0f;
-    if (x >= 1.0f) return 1.0f;
-    return x * x * (3.0f - 2.0f * x);
-}
-
 /* A point on the sphere of radius `r` about the extent's centre, chosen
  * deterministically from `seed`. city_rng is a general bit-mixing hash
  * despite the name - the cityscape just happens to be its first caller.
@@ -2184,7 +2190,7 @@ static void fairy_resident_at(float t, const BackdropExtent *ex,
         float hop_f = u / hop_span;
         int hop = (int)hop_f;
         float hu = hop_f - (float)hop;
-        float move = fairy_smoothstep((hu - FAIRY_HOP_SETTLE) /
+        float move = backdrop_smoothstep((hu - FAIRY_HOP_SETTLE) /
                                       (1.0f - FAIRY_HOP_SETTLE));
         float a[3], b[3];
         if (hop >= FAIRY_HOPS)
@@ -2204,9 +2210,9 @@ static void fairy_resident_at(float t, const BackdropExtent *ex,
     {
         float s = 1.0f;
         if (u < FAIRY_ARRIVE_FRAC)
-            s = fairy_smoothstep(u / FAIRY_ARRIVE_FRAC);
+            s = backdrop_smoothstep(u / FAIRY_ARRIVE_FRAC);
         else if (u > 1.0f - FAIRY_DEPART_FRAC)
-            s = fairy_smoothstep((1.0f - u) / FAIRY_DEPART_FRAC);
+            s = backdrop_smoothstep((1.0f - u) / FAIRY_DEPART_FRAC);
         if (s < 1.0f) {
             float swung[3];
             fairy_dir_lerp(entry, dir, s, swung);
@@ -2336,8 +2342,8 @@ static void fairy_passer_at(float t, int i, const BackdropExtent *ex,
     /* Fade in and out at the ends of the run so a passer never pops into
      * or out of existence mid-frame - a hard-edged light appearing is far
      * more noticeable than the motion it was meant to suggest. */
-    fade = fairy_smoothstep(u / 0.18f) *
-           fairy_smoothstep((1.0f - u) / 0.18f);
+    fade = backdrop_smoothstep(u / 0.18f) *
+           backdrop_smoothstep((1.0f - u) / 0.18f);
     out->bright = fade * FAIRY_PASSER_BRIGHT;
 }
 
@@ -2588,7 +2594,7 @@ static void fairy_draw_dust(float t, int passer_idx, const BackdropExtent *ex,
         speed_norm = (speed - 0.20f) / 1.40f;
         if (speed_norm < 0.0f) speed_norm = 0.0f;
         if (speed_norm > 1.0f) speed_norm = 1.0f;
-        emission_prob = 0.18f + 0.82f * fairy_smoothstep(speed_norm);
+        emission_prob = 0.18f + 0.82f * backdrop_smoothstep(speed_norm);
 
         if (city_rng(seed + 7u) > emission_prob)
             continue;
@@ -2901,6 +2907,7 @@ void render3d_backdrop_render(const Render3dFrameRenderContext *frame_ctx) {
         draw_polar_sky_dome();
         backdrop_end_sky_point_state();
         draw_snowfall(frame_ctx->config.anim_time,
+                      frame_ctx->camera_world_pos[1],
                       frame_ctx->config.point_parameter_supported,
                       frame_ctx->config.point_parameter_proc);
         break;

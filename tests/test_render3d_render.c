@@ -577,6 +577,46 @@ static void test_scene_backdrop_render(void) {
     ASSERT_TRUE("render3d_backdrop_render and setup_lights did not crash for all modes", 1);
 }
 
+static void test_polar_snow_ground(void) {
+    Render3dFrameRenderContext ctx = make_test_frame_ctx();
+    ctx.config.backdrop_mode = RENDER3D_BACKDROP_POLAR_DAY;
+    for (int side = -1; side <= 1; side += 2) {
+        float camera_y = side * 0.5f;
+        ctx.camera_world_pos[1] = camera_y;
+        trace_begin();
+        render3d_backdrop_render(&ctx);
+        trace_end(NULL);
+
+        /* The dome alone exceeds TraceLog capacity. Stream the point
+         * batches and recover world height from camera-relative vertices. */
+        FILE *f = fopen(TRACE_PATH, "r");
+        ASSERT_TRUE("polar snow trace available", f != NULL);
+        if (!f) return;
+        char line[128];
+        unsigned mode = GL_QUAD_STRIP;
+        float alpha = 0.0f, y;
+        int below = 0, near = 0, bad_alpha = 0;
+        while (fgets(line, sizeof line, f)) {
+            if (sscanf(line, "glBegin %u", &mode) == 1 || mode != GL_POINTS)
+                continue;
+            if (sscanf(line, "glColor4f %*f %*f %*f %f", &alpha) == 1)
+                continue;
+            if (sscanf(line, "glVertex3f %*f %f", &y) != 1) continue;
+            float height = camera_y + y;
+            if (height <= 0.0f) below++;
+            else if (height < 0.125f) {
+                near++;
+                /* Lower half of the fade has at most half opacity. */
+                if (alpha <= 0.0f || alpha > 0.4f) bad_alpha++;
+            }
+        }
+        fclose(f);
+        ASSERT_INT("no snow below the grid", below, 0);
+        ASSERT_TRUE("snow reaches the surface fade", near > 0);
+        ASSERT_INT("snow fades on approach", bad_alpha, 0);
+    }
+}
+
 /* --- Drones backdrop: the geometry-bounds hook contract --------------
  *
  * The drone rig is the only backdrop that reads
@@ -2199,6 +2239,7 @@ int main(int argc, char **argv) {
     test_scene_grid_render();
     test_scene_axes_render();
     test_scene_backdrop_render();
+    test_polar_snow_ground();
     test_scene_backdrop_drones();
     test_scene_backdrop_fairies();
     test_scene_backdrop_fairies_dust();
