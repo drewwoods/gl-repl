@@ -23,7 +23,7 @@
  *
  * It queries GL state only (no pixels), so it runs headless under OSMesa. Needs
  * a real GL context, so it is NOT part of `make test` / CI; run via `make
- * gl-tests` with a display or `make gl-tests FREEGLUT_OSMESA=1` headlessly.
+ * test-gl` with a display or `make test-gl FREEGLUT_OSMESA=1` headlessly.
  */
 #include "gl_includes.h"
 #include "repl/attrib_bits.h"

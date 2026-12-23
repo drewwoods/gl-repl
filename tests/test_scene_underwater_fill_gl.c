@@ -42,7 +42,7 @@
  * in that case the test passes (because the bug can't fire on that
  * machine either) but does NOT prove anything: see SKIP message.
  *
- * Like test_ui_gl_state this is in GL_TEST_BINS / `make gl-tests`,
+ * Like test_ui_gl_state this is in GL_TEST_BINS / `make test-gl`,
  * NOT in `make test`. It can use a display or FREEGLUT_OSMESA=1.
  */
 #include "gl_includes.h"

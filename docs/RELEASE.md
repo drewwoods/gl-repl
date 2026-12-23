@@ -1,7 +1,7 @@
 # Release Packaging & macOS App Bundle
 
 Reference for `make release` (orchestrated by [`scripts/release.py`](../scripts/release.py))
-and `make app`. Moved here from `CLAUDE.md` to keep the agent brief compact.
+and `make build-app`. Moved here from `CLAUDE.md` to keep the agent brief compact.
 
 ## `make release`
 
@@ -39,11 +39,11 @@ confirmation prompt**, uploads them to a GitHub release. Orchestrated by
   `ALLOW_DIRTY=1` downgrades the clean check to a warning). So a two-host build
   can't silently mix SHAs, and the artifact tag names that one commit. Override
   the pin with the menu's *Pin ref* field or `PIN=<ref>`.
-- **macOS** (`MACOS_MODE`) is built via `make app` (locally, or on
+- **macOS** (`MACOS_MODE`) is built via `make build-app` (locally, or on
   `MACOS_HOST:MACOS_PATH` for remote - the `.app` is copied back). The release
   step then swaps the full music pack into
   `gl-repl.app/Contents/Resources/assets/` (replacing the single `sample.mp3`
-  `make app` seeds) and zips the bundle.
+  `make build-app` seeds) and zips the bundle.
 - **Linux** (`LINUX_MODE`, host `LINUX_HOST`/`LINUX_PATH`, defaulting to
   `gracemont` / `~/code/openGL/samples/gen-ai/gl-repl`; `REMOTE_HOST`/`REMOTE_PATH`
   seed those): a remote build fast-forwards that checkout to `origin/main` and
@@ -91,14 +91,14 @@ confirmation prompt**, uploads them to a GitHub release. Orchestrated by
   Every set of notes needs the macOS Gatekeeper walkthrough: ad-hoc signing
   means each download hits the "unidentified developer" prompt.
 
-`make fetch-music` is the inverse: it downloads the music pack from the GitHub
+`make install-music` is the inverse: it downloads the music pack from the GitHub
 release (via [`scripts/fetch-music.sh`](../scripts/fetch-music.sh)) into the
 **local** assets folder (`MUSIC_DEST`, default `assets/`). `MUSIC_TAG=<tag>`
 selects a release other than the default `assets-v1` asset release.
 
-## macOS app bundle (`make app`)
+## macOS app bundle (`make build-app`)
 
-`make app` packages the binary into `gl-repl.app` so the Dock/Finder show
+`make build-app` packages the binary into `gl-repl.app` so the Dock/Finder show
 a real icon instead of the launching terminal's, and so a Finder launch
 has music. It assembles `Contents/{MacOS/gl-repl, Resources/, Info.plist}`:
 
@@ -106,14 +106,14 @@ has music. It assembles `Contents/{MacOS/gl-repl, Resources/, Info.plist}`:
   is rasterized via `rsvg-convert` (needs `brew install librsvg`) into an
   `.iconset` and packed with `iconutil` into `gl-repl.icns`. Source SVGs +
   their generators live in `packaging/macos/` (`gen_soft_cube.py` →
-  `make icon-cube` / `icon-cube-strong`; `gen_retro_a.py` → `make
-  icon-regen`). Swap icons by repointing `APP_ICON_SVG`.
+  `make gen-icon-cube` / `gen-icon-cube-strong`; `gen_retro_a.py` → `make
+  gen-icon-retro`). Swap icons by repointing `APP_ICON_SVG`.
 - **Music** - copies `assets/sample.mp3` into `Contents/Resources/assets/`.
   The binary finds it via the bundled-assets playlist source
   (`<exe>/../Resources/assets`), so the bundle ships with a track even though
   the Finder cwd is `/`. Only `sample.mp3` is bundled (small download; avoids
   shipping the full playlist); the per-user music folder is for adding more.
-- **Ad-hoc signature** - the last `make app` step is
+- **Ad-hoc signature** - the last `make build-app` step is
   `codesign --force --deep --sign - gl-repl.app` (ad-hoc, no Apple account).
   Without it, a *downloaded* copy is quarantined + fully unsigned, which macOS
   (esp. Apple Silicon) reports as **"gl-repl.app is damaged"** - a hard block.
@@ -122,13 +122,13 @@ has music. It assembles `Contents/{MacOS/gl-repl, Resources/, Info.plist}`:
   Editing `Resources/` breaks the seal ("a sealed resource is missing or
   invalid"), so the **release** flow (`scripts/release.py` `build_macos`)
   re-signs as its final step, *after* swapping in the full music pack and
-  before zipping - the make app signature alone would be invalid in the
+  before zipping - the make build-app signature alone would be invalid in the
   shipped bundle. Re-signing needs a mac (codesign); packaging a remote-mac
   build on a non-mac host warns and leaves it unsigned. Proper Developer-ID
   signing + notarization (removes the prompt entirely) is intentionally not
   done - it needs a paid account.
 - **Signing fails loudly, and is verified on the shipped bytes.** On macOS both
-  `make app` and the release re-sign hard-fail instead of warning: a silently
+  `make build-app` and the release re-sign hard-fail instead of warning: a silently
   unsigned bundle is exactly what ships as "damaged", so it must not survive to
   an upload. The mac zip is built with **`ditto -c -k --sequesterRsrc
   --keepParent`** (the Apple-supported bundle archiver) rather than `zip`, then

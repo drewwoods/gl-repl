@@ -2,7 +2,7 @@
 # quoting for colorized check output). Without this, GNU make runs
 # recipes via /bin/sh - which is dash on Debian/Ubuntu - and
 # `set -e -o pipefail` aborts with "Illegal option -o pipefail",
-# breaking check-state-ownership / test-stubs on Linux. bash is
+# breaking check-state-ownership / `make test` on Linux. bash is
 # present on every supported dev box (macOS /bin/bash, Linux
 # /bin/bash); pin it so recipe behavior is identical everywhere.
 SHELL := /bin/bash
@@ -10,7 +10,7 @@ SHELL := /bin/bash
 #? CC: compiler command (default gcc; Apple clang on macOS).
 CC = gcc
 ifeq ($(origin CC),command line)
-#? MSAN_CC: compiler used by debug-msan / test-msan (default clang).
+#? MSAN_CC: compiler used by build-msan / test-msan (default clang).
 MSAN_CC ?= $(CC)
 else
 MSAN_CC ?= clang
@@ -79,16 +79,16 @@ USE_GL_STUBS ?=
 # scripts/vendor-freeglut.sh; the pinned commit is recorded in
 # third_party/freeglut/VENDORED.txt.
 FREEGLUT_SRC        := third_party/freeglut
-# `make glut` (Apple GLUT framework fallback) passes FREEGLUT_VENDOR=0 to skip
+# `make build-gl-repl-glut` (Apple GLUT framework fallback) passes FREEGLUT_VENDOR=0 to skip
 # building/linking the vendored library.
-#? FREEGLUT_VENDOR: 0 skips the vendored static freeglut (what `make glut` passes).
+#? FREEGLUT_VENDOR: 0 skips the vendored static freeglut (what `make build-gl-repl-glut` passes).
 FREEGLUT_VENDOR     ?= 1
 
 # FREEGLUT_LIB_PATH=<path/to/libglut.a> links an *external* static freeglut
 # instead of the one built from third_party/freeglut - for experimenting with a
 # different fork/branch/build without re-vendoring. The path is used verbatim
 # everywhere $(FREEGLUT_STATIC_LIB) is (link lines, link prerequisites,
-# render3d-hot's -force_load, the GL benches), and the CMake build rule is
+# build-demo-render3d-hot's -force_load, the GL benches), and the CMake build rule is
 # replaced by an existence check: nothing under third_party/freeglut is built or
 # consulted for the archive.
 #
@@ -142,7 +142,7 @@ FREEGLUT_OSMESA     ?= 0
 # of a native GL backend: CC becomes emcc, and GL/GLU/freeglut all come from
 # the toolchain-built archives in third_party/web/ (scripts/web-deps.sh) plus
 # the vendored freeglut's Emscripten backend. Mutually exclusive with
-# FREEGLUT_OSMESA -- don't combine them. See `make web`.
+# FREEGLUT_OSMESA -- don't combine them. See `make build-web`.
 #
 # WEB=1 USE_GL_STUBS=1 IS supported and is what `make test-web` uses: emcc
 # against the no-op GL stubs, no gl4es, no browser. See WEB_TEST_LDFLAGS.
@@ -157,7 +157,7 @@ endif
 GL4ES_DIR ?= third_party/web/gl4es
 GLU_DIR   ?= third_party/web/GLU
 
-# `make freeglut-demos-web` builds freeglut's own progs/demos as wasm pages.
+# `make build-freeglut-demos` builds freeglut's own progs/demos as wasm pages.
 # Those sources are not vendored -- scripts/vendor-freeglut.sh copies a
 # build-essential allowlist that deliberately omits progs/ -- so the demos come
 # from an ordinary freeglut checkout instead. That same checkout supplies the
@@ -167,7 +167,7 @@ GLU_DIR   ?= third_party/web/GLU
 # VENDORED.txt. Everything else (solids, fonts, teapot) still comes from the
 # vendored $(FREEGLUT_STATIC_LIB), so keep this checkout roughly in step with
 # the pin.
-#? FREEGLUT_DEMOS_SRC: freeglut checkout supplying progs/demos for `make freeglut-demos-web`.
+#? FREEGLUT_DEMOS_SRC: freeglut checkout supplying progs/demos for `make build-freeglut-demos`.
 FREEGLUT_DEMOS_SRC ?= $(HOME)/src/freeglut-fork
 FREEGLUT_DEMOS_DIR  = $(FREEGLUT_DEMOS_SRC)/progs/demos
 FREEGLUT_DEMOS_SHIM = $(FREEGLUT_DEMOS_SRC)/src/emscripten/fg_glut_shim_emscripten.c
@@ -220,7 +220,7 @@ endif
 
 # An external archive replaces the vendored one for every consumer at once.
 # FREEGLUT_BUILD is left pointing at the vendored build dir so `make
-# freeglut-clean` still cleans what it always cleaned.
+# clean-freeglut` still cleans what it always cleaned.
 ifneq ($(FREEGLUT_LIB_PATH),)
   FREEGLUT_STATIC_LIB := $(FREEGLUT_LIB_PATH)
 endif
@@ -305,7 +305,7 @@ endif
 #
 # Deferred $(if ...) rather than a parse-time ifeq because BUILD is selected
 # further down this file. Override to force either way, e.g.
-# `make web DEBUG_INFO_CFLAGS=-g2` when you need named frames in a browser
+# `make build-web DEBUG_INFO_CFLAGS=-g2` when you need named frames in a browser
 # profile, or `make gl-repl DEBUG_INFO_CFLAGS=-g0` for a lean native binary.
 DEBUG_INFO_CFLAGS ?= \
 	$(if $(or $(filter quick,$(BUILD)),$(and $(filter 1,$(WEB)),$(filter release,$(BUILD)))),-g0,-ggdb -g3)
@@ -393,17 +393,21 @@ QUICK_CFLAGS = \
 # Test runners build & run under the debug sanitizer build
 # (AddressSanitizer + UBSan by default, or MemorySanitizer with SAN=memory);
 # gl-repl, bench and the demos stay release. The public `test` target enters
-# `test-stubs`, whose default NO_SAN=1 keeps the broad headless suite quick;
-# use `make test NO_SAN=0` or `make test-asan-ubsan` for its sanitized form.
+# `test`, whose default NO_SAN=1 keeps the broad headless suite quick;
+# use `make test NO_SAN=0` or `make test-asan` for its sanitized form.
 # An explicit `BUILD=...` on the command line or in the environment always
-# wins, so `make coverage` (BUILD=coverage) and `make test BUILD=release`
+# wins, so `make test-coverage` (BUILD=coverage) and `make test BUILD=release`
 # keep working.
+#
+# RELEASE_TEST_LANES: the test-* goals that stay release - the wasm lanes run
+# what the web build ships, and the real-GL lane exercises the driver.
+RELEASE_TEST_LANES := test-gl test-web test-web-%
 #? BUILD: build mode: release | quick | debug | coverage (tests default to debug).
 ifeq ($(origin BUILD),command line)
 # explicit BUILD - honor it
 else ifeq ($(origin BUILD),environment)
 # explicit BUILD - honor it
-else ifneq ($(filter test test-detailed test-stubs test-no-checks test-only test-msan test-full test-scenes,$(MAKECMDGOALS)),)
+else ifneq ($(filter-out $(RELEASE_TEST_LANES),$(filter test test-%,$(MAKECMDGOALS))),)
 BUILD := debug
 else
 BUILD := release
@@ -496,7 +500,7 @@ ifeq ($(UNAME_S),Darwin)
 
     # Vendored freeglut linked by archive path (no -lglut / no rpath). The Cocoa
     # backend pulls in CoreVideo; a static archive carries no framework deps of its
-    # own, so the consumer must list them. FREEGLUT_LIB is empty under `make glut`
+    # own, so the consumer must list them. FREEGLUT_LIB is empty under `make build-gl-repl-glut`
     # (FREEGLUT_VENDOR=0), where GLUT_GL_LDFLAGS overrides this anyway.
     GL_LDFLAGS = \
 	$(FREEGLUT_LIB) -lm -lpthread \
@@ -946,8 +950,8 @@ COMPILE_REPORT_DIR := build/.compile-report-$(shell date +%s)-$(shell printf '%s
 COMPILE_REPORT_START := $(COMPILE_REPORT_DIR)/start
 COMPILE_REPORT_VERBOSE = $(if $(filter 1 yes true,$(V) $(VERBOSE)),1,0)
 # Fixed web-build bindir, independent of the ambient WEB flag -- lets
-# `make web-serve` find the output without the caller having to repeat
-# WEB=1 (mirrors how `make web` itself re-invokes with WEB=1 internally).
+# `make run-web` find the output without the caller having to repeat
+# WEB=1 (mirrors how `make build-web` itself re-invokes with WEB=1 internally).
 WEB_BINDIR = build/$(BUILD)-web$(BUILD_VARIANT_SUFFIX)
 # Shared music source: prefer assets/favorite when it holds any tracks, else
 # the flat assets/ dir. Used by the web build below and the release packaging
@@ -1149,17 +1153,17 @@ BENCH_BINS = bench_repl bench_extedit
 ROOT_BIN_LINKS = gl-repl gl-repl-unchained render3d_demo render3d_hot_demo repl_demo repl_live_demo editor_demo memprof_demo variable_panel_demo color_picker_demo assign_plot_demo cpuprof_demo render3d-asset-builder
 
 HEADLESS_DEMO_TARGETS = \
-	render3d-demo \
-	repl-demo \
-	repl-live-demo \
-	editor-demo \
-	memprof-demo \
-	cpuprof-demo \
-	variable-panel-demo \
-	color-picker-demo \
-	assign-plot-demo
+	build-demo-render3d \
+	build-demo-repl \
+	build-demo-repl-live \
+	build-demo-editor \
+	build-demo-memprof \
+	build-demo-cpuprof \
+	build-demo-variable-panel \
+	build-demo-color-picker \
+	build-demo-assign-plot
 
-DEMO_TARGETS = $(HEADLESS_DEMO_TARGETS) render3d-hot
+DEMO_TARGETS = $(HEADLESS_DEMO_TARGETS) build-demo-render3d-hot
 
 SAMPLE_BIN = $(BINDIR)/gl-repl
 ifeq ($(WEB),1)
@@ -1434,7 +1438,7 @@ TEST_OBJS = $(foreach test,$(TEST_BINS),$($(test)_OBJS))
 # leaves one worker finishing it alone. Dispatching the slowest
 # binaries first (they occupy the pool from t=0 while the many tiny ones
 # backfill) cuts tail latency / makespan. Durations profiled via
-# `make test-stubs TEST_JOBS=3` (fewer jobs than performance cores). Only the
+# `make test TEST_JOBS=3` (fewer jobs than performance cores). Only the
 # run ORDER changes; $(TEST_BINS) (build set) is untouched, and $(filter ...)
 # keeps stub-only entries out of the ordering when USE_GL_STUBS is off.
 TEST_SLOW_FIRST = \
@@ -1457,15 +1461,11 @@ WEB_TEST_RUNNER_CASES = \
 	$(foreach test,$(WEB_TEST_BINS_ORDERED),'$(test):::node $($(test)_RUN)')
 
 TEST_TARGET_NAMES = $(subst _,-,$(TEST_BINS))
-RUN_TEST_TARGETS = $(addprefix run-,$(TEST_TARGET_NAMES))
-# Keep an alias matching the test binary/source filename for callers that do
-# not want the public kebab-case spelling.
-RUN_TEST_FILE_TARGETS = $(addprefix run-,$(TEST_BINS))
 BENCH_TARGET_NAMES = $(subst _,-,$(BENCH_BINS))
 BENCH_OBJS = $(foreach bin,$(BENCH_BINS),$($(bin)_OBJS))
 
 #? TEST_JOBS: cap on parallel test binaries (empty = unbounded).
-#? ARGS: extra arguments passed to the binary a target runs (every bench and run-test-* honours it).
+#? ARGS: extra arguments passed to the binary a target runs (every run-*, bench-* and single-test target honours it).
 #? TEST_VERBOSE: 1 turns on per-example export/compile logging in the test suite.
 TEST_JOBS ?=
 ARGS ?=
@@ -1481,9 +1481,9 @@ TEST_VERBOSE ?=
 # human table and have no CSV mode, so they REFUSE FORMAT=csv through
 # BENCH_FORMAT_UNSUPPORTED rather than silently handing back human output -
 # a lane that ignores an axis it is documented to have is the same defect as
-# one that ignores ARGS. The two lanes that only build (bench-glut-bitmap-build,
-# bench-web-gl4es) take neither ARGS nor FORMAT: there is nothing to pass them
-# to. Nothing outside the bench family takes FORMAT at all - a `gen-`/`show-`
+# one that ignores ARGS. build-bench-glut-bitmap (only builds) and
+# run-bench-gl4es (serves pages) take neither ARGS nor FORMAT: there is
+# nothing to pass them to. Nothing outside the bench family takes FORMAT at all - a `gen-`/`show-`
 # report picks its shape with its own operand, and a CSV of a call graph means
 # nothing.
 #? FORMAT: report shape for the bench lanes that implement it (bench, bench-web, bench-render): human (default) | csv.
@@ -1580,7 +1580,7 @@ $(OBJDIR)/%.o: %.c | $(COMPILE_REPORT_START)
 # leaves it intact. The only source prerequisite is VENDORED.txt, which the
 # vendor script rewrites on every re-vendor (nothing else touches it) -- so a
 # re-vendor marks the archive stale and the next build reconfigures + rebuilds
-# it automatically. `make freeglut-clean` still forces a full from-scratch
+# it automatically. `make clean-freeglut` still forces a full from-scratch
 # rebuild (e.g. after a hand-edit, or to switch backends cleanly). The backend
 # (Cocoa by default, OSMesa under FREEGLUT_OSMESA=1) and build dir/lib name are
 # selected by FREEGLUT_CMAKE_BACKEND / FREEGLUT_BUILD up top. The OSMesa backend
@@ -1609,7 +1609,7 @@ $(FREEGLUT_STATIC_LIB): $(FREEGLUT_SRC)/VENDORED.txt
 	cmake --build $(FREEGLUT_BUILD) --target freeglut_static
 endif
 
-freeglut-clean: ## Remove the vendored freeglut CMake build (forces a rebuild).
+clean-freeglut: ## Remove the vendored freeglut CMake build (forces a rebuild).
 	rm -rf $(FREEGLUT_BUILD) $(FREEGLUT_SRC)/build-osmesa-shared
 
 # WEB=1: shell.html, gl4es_bootstrap.c, and the static archives are
@@ -1622,7 +1622,7 @@ $(SAMPLE_BIN): packaging/web/shell.html packaging/web/gl4es_bootstrap.c \
 endif
 
 # EXTRA_LDFLAGS is an append-only hook for build variants that need a link
-# flag the platform block does not supply (currently only gl-repl-unchained's
+# flag the platform block does not supply (currently only build-gl-repl-unchained's
 # larger main-thread stack). Overriding GL_LDFLAGS from a sub-make would
 # replace the whole per-platform list instead of adding to it.
 EXTRA_LDFLAGS ?=
@@ -1656,7 +1656,7 @@ internal-gl-repl: $(COMPILE_REPORT_SAMPLE_SUMMARY)
 #
 # MAX_EDITOR_COMMANDS is the expensive one: ~33 KB per unit, because every
 # source command is duplicated across the 32x2 undo/redo rings and 8 user-scene
-# slots (`make capacity-matrix` prints the fan-out). That memory is real and
+# slots (`make show-capacity` prints the fan-out). That memory is real and
 # resident, not lazily-faulted BSS -- 16x measured 556 MB -- so the ring depth
 # is cut to 8 to pay for it. Shorter undo history is the trade that keeps a
 # 32x document cap from costing over a gigabyte.
@@ -1687,8 +1687,8 @@ endif
 GLR_UNCHAINED_DIR = build/unchained$(if $(filter 1,$(FREEGLUT_OSMESA)),-osmesa,)
 GLR_UNCHAINED_BIN = $(GLR_UNCHAINED_DIR)/gl-repl-unchained
 
-.PHONY: gl-repl-unchained
-gl-repl-unchained: ## Build an experimental gl-repl with 32x source-command and 8x flat-command capacity, 8-deep undo (not tested, not supported).
+.PHONY: build-gl-repl-unchained
+build-gl-repl-unchained: ## Build an experimental gl-repl with 32x source-command and 8x flat-command capacity, 8-deep undo (not tested, not supported).
 	$(MAKE) BUILD=unchained \
 		SAMPLE_BIN=$(GLR_UNCHAINED_BIN) \
 		CFLAGS="$(CFLAGS) -DMAX_EDITOR_COMMANDS=65536 \
@@ -1698,36 +1698,37 @@ gl-repl-unchained: ## Build an experimental gl-repl with 32x source-command and 
 			-DREPL_UNDO_DEPTH=8" \
 		EXTRA_LDFLAGS="$(GLR_UNCHAINED_LDFLAGS)" \
 		$(GLR_UNCHAINED_BIN)
-	ln -sfn $(GLR_UNCHAINED_BIN) $@
+	ln -sfn $(GLR_UNCHAINED_BIN) gl-repl-unchained
 ifneq ($(UNAME_S),Darwin)
 	@echo "$(YELLOW)note:$(NC) raise the stack before running, or the first frame segfaults:"
-	@echo "  $(CYAN)ulimit -s 131072 && ./$@ scene.glr$(NC)"
+	@echo "  $(CYAN)ulimit -s 131072 && ./gl-repl-unchained scene.glr$(NC)"
 endif
 
-render3d-asset-builder: ## Build separate render3d-asset-builder binary with high flat-command capacity and asset catalog.
+build-asset-builder: ## Build separate render3d-asset-builder binary with high flat-command capacity and asset catalog.
 	$(MAKE) BUILD=render3d_asset_builder EXAMPLES_CATALOG=tools/render3d_asset_builder/catalog.ini SAMPLE_BIN=build/render3d_asset_builder/render3d-asset-builder CFLAGS="$(CFLAGS) -DMAX_FLAT_COMMANDS=32768" build/render3d_asset_builder/render3d-asset-builder
-	ln -sfn build/render3d_asset_builder/render3d-asset-builder $@
+	ln -sfn build/render3d_asset_builder/render3d-asset-builder render3d-asset-builder
 
 # Shared by `web` and `bench-web`. A prerequisite rather than a copy of the
 # check in each recipe -- the advice is long enough that two copies would
 # drift apart.
-require-emcc: ## Fail with setup advice unless emcc is on PATH (prerequisite of the web targets).
+# Fails with setup advice unless emcc is on PATH.
+internal-require-emcc:
 	@command -v emcc >/dev/null 2>&1 || { \
 		echo "ERROR: emcc not found on PATH."; \
 		echo ""; \
 		echo "Either:"; \
 		echo "  1. Run 'source <your-emsdk-checkout>/emsdk_env.sh' (as 'source',"; \
 		echo "     not by executing the file) in THIS shell, then re-run"; \
-		echo "     'make web'. scripts/build-web.sh only sources emsdk inside"; \
+		echo "     'make build-web'. scripts/build-web.sh only sources emsdk inside"; \
 		echo "     its own subprocess, so running it does not put emcc on"; \
-		echo "     PATH for your shell's later 'make web' calls."; \
-		echo "  2. Or just run scripts/build-web.sh instead of 'make web' --"; \
+		echo "     PATH for your shell's later 'make build-web' calls."; \
+		echo "  2. Or just run scripts/build-web.sh instead of 'make build-web' --"; \
 		echo "     it sources emsdk and builds in one shot, every time."; \
 		echo "     Defaults to ~/src/emsdk; override with EMSDK=<path>."; \
 		exit 1; \
 	}
 
-web: require-emcc ## Build the Emscripten/wasm web target (needs emcc on PATH -- see scripts/build-web.sh for a cold start).
+build-web: internal-require-emcc ## Build the Emscripten/wasm web target (needs emcc on PATH -- see scripts/build-web.sh for a cold start).
 	scripts/web-deps.sh
 	$(MAKE) WEB=1 $(WEB_BINDIR)/index.html
 	bash scripts/web-audio-assets.sh "$(WEB_MUSIC_SRC_DIR)" "$(WEB_BINDIR)/assets"
@@ -1736,9 +1737,9 @@ web: require-emcc ## Build the Emscripten/wasm web target (needs emcc on PATH --
 	cp packaging/web/favicon.svg packaging/web/favicon-32.png \
 	   packaging/web/apple-touch-icon.png "$(WEB_BINDIR)/"
 	bash scripts/web-stamp-build.sh "$(WEB_BINDIR)/index.html"
-	@echo "Built $(WEB_BINDIR)/index.html -- run 'make web-serve' to try it."
+	@echo "Built $(WEB_BINDIR)/index.html -- run 'make run-web' to try it."
 
-web-serve: web ## Serve the built web target over HTTP (builds it first if needed).
+run-web: build-web ## Serve the built web target over HTTP (builds it first if needed).
 	python3 scripts/web-serve.py $(WEB_BINDIR)
 
 # Rules for the pages themselves, so they see the WEB=1 toolchain (CC=emcc,
@@ -1746,7 +1747,7 @@ web-serve: web ## Serve the built web target over HTTP (builds it first if neede
 # generated rules earlier in the file would claim the default goal of a bare
 # `make WEB=1`.
 ifeq ($(WEB),1)
-# `make freeglut-demos-web`: freeglut's own progs/demos, each linked as a
+# `make build-freeglut-demos`: freeglut's own progs/demos, each linked as a
 # standalone wasm page against the same gl4es + GLU + vendored-freeglut stack
 # gl-repl uses. Emscripten's JS GLUT owns the window and the event loop here
 # exactly as it does for gl-repl (see packaging/web/README.md), so the demos
@@ -1790,12 +1791,12 @@ endef
 $(foreach demo,$(FREEGLUT_WEB_DEMOS),$(eval $(call FREEGLUT_DEMO_WEB_RULE,$(demo))))
 endif
 
-freeglut-demos-web: require-emcc ## Build freeglut's fixed-function progs/demos as standalone wasm pages (needs FREEGLUT_DEMOS_SRC).
+build-freeglut-demos: internal-require-emcc ## Build freeglut's fixed-function progs/demos as standalone wasm pages (needs FREEGLUT_DEMOS_SRC).
 	@test -d "$(FREEGLUT_DEMOS_DIR)" || { \
 		printf 'error: no demo sources at %s\n' '$(FREEGLUT_DEMOS_DIR)' >&2; \
 		printf '       progs/ is not part of the vendored freeglut allowlist, so this\n' >&2; \
 		printf '       target reads a freeglut checkout. Point it at one:\n' >&2; \
-		printf '         make freeglut-demos-web FREEGLUT_DEMOS_SRC=<freeglut-checkout>\n' >&2; \
+		printf '         make build-freeglut-demos FREEGLUT_DEMOS_SRC=<freeglut-checkout>\n' >&2; \
 		exit 1; \
 	}
 	@test -f "$(FREEGLUT_DEMOS_SHIM)" || { \
@@ -1804,7 +1805,7 @@ freeglut-demos-web: require-emcc ## Build freeglut's fixed-function progs/demos 
 		printf '       (its glutLeaveMainLoop is what makes accum/Lorenz/Fractals_random link).\n' >&2; \
 		exit 1; \
 	}
-	@# Unlike `make web`, fetch the deps only when they are missing. gl4es is a
+	@# Unlike `make build-web`, fetch the deps only when they are missing. gl4es is a
 	@# managed checkout that web-deps.sh refuses to touch once it has local
 	@# edits, and a tree mid-way through a gl4es patch is exactly where someone
 	@# reaches for a small demo page to isolate a driver behaviour.
@@ -1812,9 +1813,9 @@ freeglut-demos-web: require-emcc ## Build freeglut's fixed-function progs/demos 
 		|| scripts/web-deps.sh
 	$(MAKE) WEB=1 $(FREEGLUT_DEMO_PAGES)
 	@echo "Built $(words $(FREEGLUT_WEB_DEMOS)) demo pages in $(FREEGLUT_DEMOS_BINDIR) --"
-	@echo "run 'make freeglut-demos-web-serve' and pick one from the listing."
+	@echo "run 'make run-freeglut-demos' and pick one from the listing."
 
-freeglut-demos-web-serve: freeglut-demos-web ## Serve the built freeglut demo pages over HTTP (builds them first if needed).
+run-freeglut-demos: build-freeglut-demos ## Serve the built freeglut demo pages over HTTP (builds them first if needed).
 	python3 scripts/web-serve.py $(FREEGLUT_DEMOS_BINDIR)
 
 # Publishing is CI's job, not a local upload: .github/workflows/deploy-pages.yml
@@ -1827,9 +1828,9 @@ WEB_PAGES_WORKFLOW = deploy-pages.yml
 WEB_PAGES_BRANCH  ?= main
 WEB_PAGES_URL      = https://drewwoods.github.io/gl-repl/
 
-web-deploy: ## Trigger the GitHub Pages deploy workflow for the web build and follow it (needs gh).
+release-web: ## Trigger the GitHub Pages deploy workflow for the web build and follow it (needs gh).
 	@command -v gh >/dev/null 2>&1 || { \
-		echo "web-deploy: needs the GitHub CLI (gh) on PATH." >&2; \
+		echo "release-web: needs the GitHub CLI (gh) on PATH." >&2; \
 		echo "  brew install gh && gh auth login" >&2; \
 		exit 1; \
 	}
@@ -1841,14 +1842,14 @@ web-deploy: ## Trigger the GitHub Pages deploy workflow for the web build and fo
 	@# mistaken for the one just dispatched.
 	@run=$$(gh run list --workflow=$(WEB_PAGES_WORKFLOW) --branch $(WEB_PAGES_BRANCH) \
 		--event workflow_dispatch --limit 1 --json databaseId -q '.[0].databaseId'); \
-	 [ -n "$$run" ] || { echo "web-deploy: could not find the dispatched run." >&2; exit 1; }; \
+	 [ -n "$$run" ] || { echo "release-web: could not find the dispatched run." >&2; exit 1; }; \
 	 echo "Watching run $$run..."; \
 	 gh run watch "$$run" --exit-status
 	@echo "Deployed: $(WEB_PAGES_URL)"
 
-web-deploy-status: ## Show recent GitHub Pages deploy runs for the web build (needs gh).
+show-web-deploys: ## Show recent GitHub Pages deploy runs for the web build (needs gh).
 	@command -v gh >/dev/null 2>&1 || { \
-		echo "web-deploy-status: needs the GitHub CLI (gh) on PATH." >&2; exit 1; \
+		echo "show-web-deploys: needs the GitHub CLI (gh) on PATH." >&2; exit 1; \
 	}
 	@gh run list --workflow=$(WEB_PAGES_WORKFLOW) --limit 5
 	@echo "Live: $(WEB_PAGES_URL)"
@@ -1872,14 +1873,14 @@ APP_ICON_SVG = $(MACOS_PKG)/gl-repl-open-cube.svg
 # Regenerate the perspective chrome wordmark SVG from its parametric generator.
 # The committed .svg is the source of truth; this just makes it reproducible.
 # Tune the look by passing args, e.g.: python3 packaging/macos/gen_retro_a.py 430
-icon-regen: ## Regenerate gl-repl-retro-A.svg from gen_retro_a.py (then `make app`).
+gen-icon-retro: ## Regenerate gl-repl-retro-A.svg from gen_retro_a.py (then `make build-app`).
 	python3 $(MACOS_PKG)/gen_retro_a.py
 
 # Regenerate the soft pastel perspective-cube SVGs (DIST tunes perspective).
-icon-cube: ## Regenerate gl-repl-soft-cube.svg (subtle perspective) then `make app`.
+gen-icon-cube: ## Regenerate gl-repl-soft-cube.svg (subtle perspective) then `make build-app`.
 	python3 $(MACOS_PKG)/gen_soft_cube.py 8 gl-repl-soft-cube.svg
 
-icon-cube-strong: ## Regenerate gl-repl-soft-cube-strong.svg (stronger perspective).
+gen-icon-cube-strong: ## Regenerate gl-repl-soft-cube-strong.svg (stronger perspective).
 	python3 $(MACOS_PKG)/gen_soft_cube.py 5.5 gl-repl-soft-cube-strong.svg
 
 $(APP_ICNS): $(APP_ICON_SVG)
@@ -1899,7 +1900,7 @@ $(APP_ICNS): $(APP_ICON_SVG)
 	iconutil -c icns $(APP_ICONSET) -o $@
 	rm -rf $(APP_ICONSET)
 
-app: gl-repl $(APP_ICNS) $(MACOS_PKG)/Info.plist ## Bundle gl-repl into gl-repl.app with the cube icon (macOS).
+build-app: gl-repl $(APP_ICNS) $(MACOS_PKG)/Info.plist ## Bundle gl-repl into gl-repl.app with the cube icon (macOS).
 	rm -rf $(APP_BUNDLE)
 	mkdir -p $(APP_BUNDLE)/Contents/MacOS $(APP_BUNDLE)/Contents/Resources
 	cp "$$(readlink gl-repl || echo gl-repl)" $(APP_BUNDLE)/Contents/MacOS/gl-repl
@@ -1969,13 +1970,13 @@ release-config: ## Edit + save the release build plan (.release.ini) via the arr
 # Download the music pack from the GitHub release into the local assets folder
 # (MUSIC_DEST, default assets/). Pull from a specific release with MUSIC_TAG=...
 # (scripts/fetch-music.sh defaults to the assets-v1 asset release otherwise).
-#? MUSIC_DEST: directory `make fetch-music` unpacks the music pack into (default assets).
+#? MUSIC_DEST: directory `make install-music` unpacks the music pack into (default assets).
 #? MUSIC_TAG: release tag the music pack is pulled from (default assets-v1).
 #? NO_MUSIC: set to 1 to skip the automatic music fetch (no prompt, no remembered answer); the test targets set it themselves, NO_MUSIC=0 re-enables the prompt there.
 MUSIC_DEST ?= assets
 MUSIC_FETCH = bash scripts/fetch-music.sh --dir "$(MUSIC_DEST)" $(if $(MUSIC_TAG),--tag "$(MUSIC_TAG)",)
 
-fetch-music: ## Download the music pack from the GitHub release into MUSIC_DEST (default assets/).
+install-music: ## Download the music pack from the GitHub release into MUSIC_DEST (default assets/).
 	$(MUSIC_FETCH)
 
 # Build hook: `make gl-repl` offers to pull the optional music pack. The pack
@@ -1983,7 +1984,7 @@ fetch-music: ## Download the music pack from the GitHub release into MUSIC_DEST 
 # build - --auto asks once on a terminal, remembers a "no" in .music.ini,
 # short-circuits when that tag's tracks are already on disk, notes and moves on
 # when there is no terminal (CI), and swallows every download failure.
-# NO_MUSIC=1 opts out without answering; `make fetch-music` always fetches.
+# NO_MUSIC=1 opts out without answering; `make install-music` always fetches.
 #
 # The test targets set NO_MUSIC=1 for themselves (below): a suite that happens
 # to link `gl-repl` must never block on a question, and it must not answer one
@@ -1995,7 +1996,7 @@ fetch-music: ## Download the music pack from the GitHub release into MUSIC_DEST 
 internal-music-auto:
 	@NO_MUSIC="$(filter-out 0,$(NO_MUSIC))" $(MUSIC_FETCH) --auto || true
 
-music-forget: ## Forget the cached music-pack answer, so the next build asks again.
+clean-music-answer: ## Forget the cached music-pack answer, so the next build asks again.
 	@bash scripts/fetch-music.sh --forget
 
 # Standalone demo binary that drives the render3d module with a teapot callback.
@@ -2007,14 +2008,14 @@ $(RENDER3D_DEMO_BIN): $(RENDER3D_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(RENDER3D_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-render3d-demo: $(RENDER3D_DEMO_BIN) ## Build the standalone scene demo.
+build-demo-render3d: $(RENDER3D_DEMO_BIN) ## Build the standalone scene demo.
 	ln -sfn $(RENDER3D_DEMO_BIN) render3d_demo
 
 # --- Hot-reloadable render3d demo ------------------------------------------
-# `make render3d-hot` builds the same teapot harness, but the reloadable
+# `make build-demo-render3d-hot` builds the same teapot harness, but the reloadable
 # src/render3d subtree lives in a shared library that the host dlopen()s
 # instead of static-linking. The running host watches src/render3d; on a save
-# it rebuilds just that library (make render3d-hot-lib) and re-dlopen()s a
+# it rebuilds just that library (make internal-render3d-hot-lib) and re-dlopen()s a
 # fresh copy, so grid.c / backdrop.c / lights.c / render.c can be tweaked and
 # seen live without relaunching.
 #
@@ -2065,7 +2066,8 @@ $(RENDER3D_HOT_LIB): $(RENDER3D_HOT_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(HOT_SHARED_LDFLAGS) -fPIC $(RENDER3D_HOT_OBJS) -lm -o $@
 
-render3d-hot-lib: $(RENDER3D_HOT_LIB) ## Rebuild just the reloadable render3d shared library (invoked by the running hot host).
+# Rebuilds just the reloadable library; the running hot host invokes it.
+internal-render3d-hot-lib: $(RENDER3D_HOT_LIB)
 
 # The host: render3d_demo.c compiled with -DRENDER3D_HOT_RELOAD=1 so its
 # render3d_* call sites route through dlsym'd pointers. Absolute paths + an
@@ -2074,13 +2076,13 @@ render3d-hot-lib: $(RENDER3D_HOT_LIB) ## Rebuild just the reloadable render3d sh
 RENDER3D_HOT_DEMO_CFLAGS = -DRENDER3D_HOT_RELOAD=1 \
 	-DRENDER3D_HOT_LIB_PATH='"$(CURDIR)/$(RENDER3D_HOT_LIB)"' \
 	-DRENDER3D_HOT_SRC_DIR='"$(CURDIR)/src/render3d"' \
-	-DRENDER3D_HOT_BUILD_CMD='"cd $(CURDIR) && $(MAKE) --no-print-directory render3d-hot-lib BUILD=$(BUILD)"'
+	-DRENDER3D_HOT_BUILD_CMD='"cd $(CURDIR) && $(MAKE) --no-print-directory internal-render3d-hot-lib BUILD=$(BUILD)"'
 
 $(RENDER3D_HOT_DEMO_BIN): tools/render3d_demo/render3d_demo.c $(RENDER3D_HOT_LIB) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh compile "$(COMPILE_REPORT_DIR)" "$<" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(RENDER3D_HOT_DEMO_CFLAGS) $(DEPFLAGS) $< $(GL_LDFLAGS) $(HOT_HOST_LDFLAGS) -o $@
 
-render3d-hot: $(RENDER3D_HOT_DEMO_BIN) ## Build the hot-reloadable render3d demo (dlopen + live rebuild of src/render3d).
+build-demo-render3d-hot: $(RENDER3D_HOT_DEMO_BIN) ## Build the hot-reloadable render3d demo (dlopen + live rebuild of src/render3d).
 	ln -sfn $(RENDER3D_HOT_DEMO_BIN) render3d_hot_demo
 
 HOT_DEPS = $(RENDER3D_HOT_OBJS:.o=.d) $(RENDER3D_HOT_DEMO_BIN).d
@@ -2096,7 +2098,7 @@ $(REPL_DEMO_BIN): $(REPL_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(REPL_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-repl-demo: $(REPL_DEMO_BIN) ## Build the standalone REPL pipeline demo.
+build-demo-repl: $(REPL_DEMO_BIN) ## Build the standalone REPL pipeline demo.
 	ln -sfn $(REPL_DEMO_BIN) repl_demo
 
 # Standalone generic text editor demo. Inverse of repl_demo: proves
@@ -2117,7 +2119,7 @@ $(EDITOR_DEMO_BIN): $(EDITOR_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(EDITOR_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-editor-demo: $(EDITOR_DEMO_BIN) ## Build the standalone editor demo.
+build-demo-editor: $(EDITOR_DEMO_BIN) ## Build the standalone editor demo.
 	ln -sfn $(EDITOR_DEMO_BIN) editor_demo
 
 # Standalone memory-profiling demo (isolation demo #4). Drives the
@@ -2130,7 +2132,7 @@ $(MEMPROF_DEMO_BIN): $(MEMPROF_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(MEMPROF_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-memprof-demo: $(MEMPROF_DEMO_BIN) ## Build the standalone memory-profiling demo.
+build-demo-memprof: $(MEMPROF_DEMO_BIN) ## Build the standalone memory-profiling demo.
 	ln -sfn $(MEMPROF_DEMO_BIN) memprof_demo
 
 # Standalone CPU-profiling demo (isolation demo #7). Twin of memprof_demo:
@@ -2143,7 +2145,7 @@ $(CPUPROF_DEMO_BIN): $(CPUPROF_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(CPUPROF_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-cpuprof-demo: $(CPUPROF_DEMO_BIN) ## Build the standalone CPU-profiling demo.
+build-demo-cpuprof: $(CPUPROF_DEMO_BIN) ## Build the standalone CPU-profiling demo.
 	ln -sfn $(CPUPROF_DEMO_BIN) cpuprof_demo
 
 # Standalone variable-panel demo (isolation demo #5). Drives the variable
@@ -2156,7 +2158,7 @@ $(VARIABLE_PANEL_DEMO_BIN): $(VARIABLE_PANEL_DEMO_OBJS) | $(COMPILE_REPORT_START
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(VARIABLE_PANEL_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-variable-panel-demo: $(VARIABLE_PANEL_DEMO_BIN) ## Build the standalone variable-panel demo.
+build-demo-variable-panel: $(VARIABLE_PANEL_DEMO_BIN) ## Build the standalone variable-panel demo.
 	ln -sfn $(VARIABLE_PANEL_DEMO_BIN) variable_panel_demo
 
 # Standalone color-picker demo (isolation demo #6). Drives the floating color
@@ -2169,7 +2171,7 @@ $(COLOR_PICKER_DEMO_BIN): $(COLOR_PICKER_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(COLOR_PICKER_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-color-picker-demo: $(COLOR_PICKER_DEMO_BIN) ## Build the standalone color-picker demo.
+build-demo-color-picker: $(COLOR_PICKER_DEMO_BIN) ## Build the standalone color-picker demo.
 	ln -sfn $(COLOR_PICKER_DEMO_BIN) color_picker_demo
 
 # Standalone assignment-plot demo (isolation demo #8). Drives the value-capture
@@ -2182,7 +2184,7 @@ $(ASSIGN_PLOT_DEMO_BIN): $(ASSIGN_PLOT_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(ASSIGN_PLOT_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-assign-plot-demo: $(ASSIGN_PLOT_DEMO_BIN) ## Build the standalone assignment-plot demo.
+build-demo-assign-plot: $(ASSIGN_PLOT_DEMO_BIN) ## Build the standalone assignment-plot demo.
 	ln -sfn $(ASSIGN_PLOT_DEMO_BIN) assign_plot_demo
 
 # Standalone live REPL demo (composition proof). Bootstraps the REPL pipeline +
@@ -2197,16 +2199,16 @@ $(REPL_LIVE_DEMO_BIN): $(REPL_LIVE_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $(dir $@)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(REPL_LIVE_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
-repl-live-demo: $(REPL_LIVE_DEMO_BIN) ## Build the standalone live REPL (file-watch) demo.
+build-demo-repl-live: $(REPL_LIVE_DEMO_BIN) ## Build the standalone live REPL (file-watch) demo.
 	ln -sfn $(REPL_LIVE_DEMO_BIN) repl_live_demo
 
-demos: $(DEMO_TARGETS) ## Build all demos.
+build-demos: $(DEMO_TARGETS) ## Build all demos.
 
 COMPILE_REPORT_DEMOS_SUMMARY := $(COMPILE_REPORT_DIR)/demos-summary
 $(COMPILE_REPORT_DEMOS_SUMMARY): $(DEMO_TARGETS)
 	@bash scripts/compile-report.sh summary "$(COMPILE_REPORT_DIR)"
 	@touch $@
-demos: $(COMPILE_REPORT_DEMOS_SUMMARY)
+build-demos: $(COMPILE_REPORT_DEMOS_SUMMARY)
 
 .SECONDEXPANSION:
 
@@ -2221,28 +2223,17 @@ $(BINDIR)/$(1): $$($(1)_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$$(COMPILE_REPORT_DIR)" "$$@" "$$(COMPILE_REPORT_VERBOSE)" -- $$(CC) $$(OBJ_CFLAGS) $$($(1)_OBJS) $$($(1)_LDLIBS) $$(COVERAGE_LDFLAGS) -o $$@
 
 $(subst _,-,$(1)): $$(BINDIR)/$(1)
+	@$$(BINDIR)/$(1) $$(BENCH_FORMAT_FLAGS) $$(ARGS)
 endef
 
-# Ordinary tests are always built against the no-op GL/GLU/GLUT stubs.  Keep
-# their public aliases self-contained too: `make test-glr-ctrl` must not
-# accidentally select the native GL link path just because it bypasses
-# `make test`.  Tests that need a real context are listed separately in
-# GL_TEST_BINS and run only through `make gl-tests`.
+# Ordinary tests are always built against the no-op GL/GLU/GLUT stubs; their
+# public test-<name> targets are generated beside the suite recipes below.
+# Tests that need a real context are listed separately in GL_TEST_BINS and run
+# only through `make test-gl`.
 define built_test_binary
 $(BINDIR)/$(1): $$($(1)_OBJS) | $(COMPILE_REPORT_START)
 	@mkdir -p $$(dir $$@)
 	@bash scripts/compile-report.sh link "$$(COMPILE_REPORT_DIR)" "$$@" "$$(COMPILE_REPORT_VERBOSE)" -- $$(CC) $$(OBJ_CFLAGS) $$($(1)_OBJS) $$($(1)_LDLIBS) $$(COVERAGE_LDFLAGS) -o $$@
-
-ifeq ($$(USE_GL_STUBS),1)
-$(subst _,-,$(1)): $$(BINDIR)/$(1) $(COMPILE_REPORT_DIR)/$(1)-summary
-else
-$(subst _,-,$(1)):
-	+$$(MAKE) --no-print-directory $$@ USE_GL_STUBS=1
-endif
-
-$(COMPILE_REPORT_DIR)/$(1)-summary: $$(BINDIR)/$(1)
-	@bash scripts/compile-report.sh summary "$$(COMPILE_REPORT_DIR)"
-	@touch $$@
 endef
 
 $(foreach test,$(TEST_BINS),$(eval $(call built_test_binary,$(test))))
@@ -2250,20 +2241,20 @@ $(foreach bin,$(BENCH_BINS),$(eval $(call built_binary,$(bin))))
 
 # Real-GL tests: need an actual GL context (created via GLUT), which the
 # no-op stub harness cannot model and headless CI cannot provide. These
-# are intentionally NOT in TEST_BINS, so `make test` / `make test-stubs`
-# never build or run them. Run locally with a display via `make gl-tests`.
+# are intentionally NOT in TEST_BINS, so `make test` never builds or
+# runs them. Run locally with a display via `make test-gl`.
 GL_TEST_BINS = test_ui_gl_state test_scene_underwater_fill_gl test_attrib_bits_gl \
 	test_tour_overlay_feedback test_gl_state_inspector_gl
 
 # Each gl-test's link inputs beyond its own object. Shared by the native rules
-# below and the gl4es web pages (`make test-gl-web`), so the two cannot drift.
+# below and the gl4es web pages (`make test-web-gl`), so the two cannot drift.
 GL_TEST_DEPS_test_ui_gl_state =
 GL_TEST_DEPS_test_gl_state_inspector_gl = $(CORE_TEST_OBJS)
 GL_TEST_DEPS_test_tour_overlay_feedback = $(CORE_TEST_OBJS)
 GL_TEST_DEPS_test_attrib_bits_gl = $(OBJDIR)/src/repl/attrib_bits.o $(OBJDIR)/src/repl/command_spec.o
 GL_TEST_DEPS_test_scene_underwater_fill_gl = $(OBJDIR)/src/render3d/grid.o
 
-# `make test-gl-web` pages (see that target). GL4ES_KNOWN_GAPS is the allow
+# `make test-web-gl` pages (see that target). GL4ES_KNOWN_GAPS is the allow
 # list of gl4es features the oracles find missing - and the gl4es to-do list.
 GL4ES_KNOWN_GAPS ?= packaging/web/gl4es-known-gaps.txt
 GL_TESTS_WEB_BINDIR ?= build/release-web/gl-tests
@@ -2314,7 +2305,7 @@ $(BINDIR)/test_scene_underwater_fill_gl: $(OBJDIR)/$(TEST_DIR)/test_scene_underw
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(OBJDIR)/$(TEST_DIR)/test_scene_underwater_fill_gl.o \
 		$(GL_TEST_DEPS_test_scene_underwater_fill_gl) $(GL_LDFLAGS) -o $@
 
-gl-tests: $(addprefix $(BINDIR)/,$(GL_TEST_BINS)) ## Run real-GL UI state tests (needs a display; excluded from `make test`).
+test-gl: $(addprefix $(BINDIR)/,$(GL_TEST_BINS)) ## Run real-GL UI state tests (needs a display; excluded from `make test`).
 	@bash scripts/compile-report.sh summary "$(COMPILE_REPORT_DIR)"
 	@for b in $(addprefix $(BINDIR)/,$(GL_TEST_BINS)); do \
 	  printf '$(CYAN)==> %s$(NC)\n' "$$b"; "$$b" || exit $$?; \
@@ -2349,7 +2340,7 @@ TOOLS_GL_BINS    := $(addprefix $(TOOLS_GL_BINDIR)/,$(TOOLS_GL))
 # The GL tools use the fork's *_HI stroke fonts and GLUT_STROKE_FONT_DRAW_JOIN_DOTS,
 # which exist only in the vendored freeglut - so the gate is "is the vendored
 # archive on the link line", not a platform test. $(FREEGLUT_LIB) is exactly
-# that: empty under `make glut` (Apple GLUT framework), on the default Linux
+# that: empty under `make build-gl-repl-glut` (Apple GLUT framework), on the default Linux
 # path (system -lglut). WEB=1 and USE_GL_STUBS=1 vendor or stub their way to a
 # link line that would build something, but an interactive viewer under node,
 # or against no-op GL, is not a thing to run.
@@ -2371,7 +2362,7 @@ endif
 # the archive's mtime now bumps only when it is missing or re-vendored (the
 # VENDORED.txt prereq above), so a fresh archive must relink its consumers -
 # an order-only `|` would build the lib first but skip the relink, stranding
-# the binary on a stale archive after a re-vendor. Skipped under `make glut` (FREEGLUT_VENDOR=0)
+# the binary on a stale archive after a re-vendor. Skipped under `make build-gl-repl-glut` (FREEGLUT_VENDOR=0)
 # and on the default Linux path / GL stubs (FREEGLUT_LIB is empty there too).
 # Link recipes must use their declared object lists rather than `$^`, otherwise
 # this prerequisite duplicates the archive already supplied by GL_LDFLAGS.
@@ -2550,7 +2541,7 @@ check-public-api-usage: ## Scan public API declarations for unused functions (in
 check-duplicate-api-decls: ## Scan module public headers for duplicate function declarations; fails if any are found.
 	@bash scripts/check/check-duplicate-api-decls.sh
 
-audit-editor-ownership: ## Report editor/REPL/UI ownership drift (informational; see done/editor-owns-text-completion.md).
+show-editor-ownership: ## Report editor/REPL/UI ownership drift (informational; see done/editor-owns-text-completion.md).
 	@bash scripts/audit_editor_ownership.sh
 
 check-editor-ownership-budget: ## Ratchet the editor/UI transitional-coupling budget down only.
@@ -2679,10 +2670,10 @@ check-user-guide-commands: ## Validate every REPL command is listed in USER_GUID
 check-keymap-no-dup: ## Hard guard: no two keymap.h bindings share a (key, mods) - a double-map.
 	@bash scripts/keymap.sh check
 
-keymap-list: ## Print current key bindings + the free Ctrl / Ctrl+Shift / F-key slots.
+show-keymap: ## Print current key bindings + the free Ctrl / Ctrl+Shift / F-key slots.
 	@bash scripts/keymap.sh list
 
-config-list: gl-repl ## Print config labels and their stable @cfg slugs.
+show-config: gl-repl ## Print config labels and their stable @cfg slugs.
 	@set -o pipefail; \
 	sort_config() { \
 		IFS= read -r header || return 1; \
@@ -2701,7 +2692,7 @@ check-config-slugs: gl-repl ## Check scene @cfg headers against the config table
 check-palette: ## Hard guard: covered scenes + README table stay on the active accent palette (accent_palette.h).
 	@python3 scripts/check/check-palette.py
 
-palette-list: ## Print the active accent palette anchors (floats + hex) and the role map.
+show-palette: ## Print the active accent palette anchors (floats + hex) and the role map.
 	@python3 scripts/check/check-palette.py --list
 
 check-examples-catalog: ## Validate the file-backed built-in example catalog.
@@ -2734,7 +2725,7 @@ check-tier-c-function-size: ## Size ratchet: parse_command and flatten_range mus
 check-no-test-default-output: ## Hard guard: tests may not call repl_save_default_output() (writes ./output.c in repo root).
 	@bash scripts/check/check-no-test-default-output.sh
 
-find-trailing-whitespace: ## Report all trailing whitespace in tracked source files (whole repo).
+show-trailing-whitespace: ## Report all trailing whitespace in tracked source files (whole repo).
 	@git ls-files '*.c' '*.h' '*.md' Makefile | xargs grep -rn ' $$' || echo "no trailing whitespace found"
 
 check-trailing-whitespace: ## Verify commits since origin/main contain no trailing whitespace.
@@ -2749,7 +2740,7 @@ check-trailing-whitespace: ## Verify commits since origin/main contain no traili
 	fi; \
 	echo "trailing-whitespace OK"
 
-unicode-count: ## Report Unicode in project C, Markdown, and scene sources and its normalization policy.
+show-unicode: ## Report Unicode in project C, Markdown, and scene sources and its normalization policy.
 	@python3 scripts/count-unicode.py
 
 fix-unicode: ## Replace configured Unicode in project C, Markdown, and scene sources.
@@ -2759,7 +2750,7 @@ check-unicode: ## Hard guard: apply configured Unicode replacements in project C
 	@python3 scripts/count-unicode.py --check --c-files --glr-files
 
 # Make's own interface guards. They scrape the Makefile *source text* (the
-# only universe an awk pass can see); the generated test-*/run-test-* aliases
+# only universe an awk pass can see); the generated test-<name> targets
 # are out of scope by design. Cheap enough to sit in the standard gate.
 check-make-target-documented: ## Hard guard: every source-declared Make target carries a help description comment.
 	@bash scripts/check/check-make-target-documented.sh
@@ -2776,10 +2767,9 @@ check-make-phony-derived: ## Hard guard: every documented Make target is .PHONY 
 check-make-fix-pairs: ## Hard guard: every fix-* Make target has the check-* guard it is the mutating twin of.
 	@bash scripts/check/check-make-fix-pairs.sh
 
-check-make-target-grammar: ## Hard guard: a target name is <verb>-<subject>, an artifact root, a deprecated alias, or a frozen legacy name.
-	@MAKE_TARGET_VERBS='$(MAKE_TARGET_VERBS)' ROOT_TARGETS='$(ROOT_TARGETS)' \
-		DEPRECATED_ALIASES='$(DEPRECATED_ALIASES)' \
-		LEGACY_TARGETS='$(LEGACY_TARGETS)' bash scripts/check/check-make-target-grammar.sh
+check-make-target-grammar: ## Hard guard: every target name is <verb>-<subject>, bar `all` and `gl-repl`.
+	@MAKE_TARGET_VERBS='$(MAKE_TARGET_VERBS)' UNPREFIXED_TARGETS='$(UNPREFIXED_TARGETS)' \
+		bash scripts/check/check-make-target-grammar.sh
 
 CHECK_TARGETS = \
 	check-trailing-whitespace \
@@ -2833,7 +2823,7 @@ check: ## Run all checks (every guard runs; the red ones are listed at the end).
 # what it publishes, never rewrite the tree it is pushing from.
 #? DOC_LINKS_FIX: 1 (default; 0 when CI is set) lets the check gate repoint drifted doc-link anchors in place; 0 checks strictly.
 DOC_LINKS_FIX ?= $(if $(CI),0,1)
-# Internal: file `check` writes its red guard names to (set by test-stubs).
+# Internal: file `check` writes its red guard names to (set by `test`).
 CHECK_REPORT ?=
 
 internal-heal-doc-links:
@@ -2851,19 +2841,50 @@ internal-heal-doc-links:
 # NO_MUSIC=1 skips without recording an answer, so this suppresses the
 # question for the duration of a test run and leaves the next interactive
 # `make gl-repl` free to ask.
-TEST_MUSIC_TARGETS := test test-detailed test-scenes test-stubs test-msan \
-                      test-web test-full test-one gl-tests
-$(TEST_MUSIC_TARGETS): export NO_MUSIC := 1
+ifneq ($(filter test test-%,$(MAKECMDGOALS)),)
+export NO_MUSIC := 1
+endif
 
 # `make test` is the portable, headless contract: one check gate followed by
-# the ordinary suite against the no-op GL stubs. Real-context tests remain
-# opt-in through `make gl-tests`.
-test: ## Run the full headless test gate (checks plus GL stubs).
-	+$(MAKE) --no-print-directory test-stubs
+# the ordinary suite against the no-op GL stubs, so it needs no GL libraries.
+# Real-context tests remain opt-in through `make test-gl`.
+#
+# A red guard does not stop the run: guards and tests both run, so one
+# shifted doc anchor cannot hide every test result. The red guards are
+# repeated after the test output, and either failing fails the target.
+#
+# T=<name> narrows the run to one test and skips the gate; it is the same thing
+# as naming the test's own target, for callers that hold the name in a variable.
+#? T: run one test through `make test`, e.g. T=edit_overlays (test_edit_overlays and test-edit-overlays also work); same as `make test-edit-overlays`.
+T =
+TEST_ONE_TARGET = test-$(patsubst test-%,%,$(subst _,-,$(T)))
 
-test-detailed: ## Run the stubbed suite with verbose example export/compile logging.
-	+$(MAKE) --no-print-directory internal-test-suite \
-		USE_GL_STUBS=1 BUILD=$(BUILD) TEST_VERBOSE=1
+test: ## Run every guard and the headless test suite against the GL stubs (T=<name> runs one test; SKIP_CHECKS=1 drops the guards).
+ifneq ($(T),)
+	@case " $(TEST_TARGET_NAMES) " in *" $(TEST_ONE_TARGET) "*) ;; *) \
+		echo "make test: unknown test '$(T)' (see TEST_BINS; e.g. T=edit_overlays)" >&2; \
+		exit 2;; \
+	esac
+	+$(MAKE) --no-print-directory $(TEST_ONE_TARGET) T=
+else
+	+@check_status=0; red=""; \
+	if [ "$(SKIP_CHECKS)" != 1 ]; then \
+		report=$$(mktemp "$${TMPDIR:-/tmp}/glr-check.XXXXXX"); \
+		$(MAKE) --no-print-directory check CHECK_REPORT="$$report" || check_status=$$?; \
+		red=$$(tr '\n' ' ' < "$$report" | sed 's/ *$$//'); rm -f "$$report"; \
+	fi; \
+	$(MAKE) --no-print-directory internal-test-suite \
+		USE_GL_STUBS=1 BUILD=$(BUILD) NO_SAN=$(TEST_NO_SAN); \
+	test_status=$$?; \
+	if [ $$check_status -ne 0 ]; then \
+		printf "$(RED)\n==> check gate red (tests ran anyway): %s$(NC)\n" "$${red:-see the check output above}"; \
+	fi; \
+	if [ $$test_status -ne 0 ]; then exit $$test_status; fi; \
+	exit $$check_status
+endif
+
+# The stubbed lanes run without sanitizers unless the caller says otherwise.
+TEST_NO_SAN = $(if $(filter undefined,$(origin NO_SAN)),1,$(NO_SAN))
 
 internal-test-suite: $(addprefix $(BINDIR)/,$(TEST_BINS)) $(COMPILE_REPORT_TEST_SUMMARY)
 	@REPL_EXPORT_VERBOSE=$(if $(filter 1,$(TEST_VERBOSE)),1,0) \
@@ -2872,39 +2893,16 @@ internal-test-suite: $(addprefix $(BINDIR)/,$(TEST_BINS)) $(COMPILE_REPORT_TEST_
 	TEST_JOBS="$(TEST_JOBS)" \
 	bash scripts/run-tests.sh $(TEST_RUNNER_CASES)
 
-# GNU make treats tokens after its own `--` as more goals. ARGS is the
-# pass-through for single-test runners and benchmark binaries, for example:
-# `make run-test-repl-core-examples ARGS='--dump-index 2'`.
-$(RUN_TEST_TARGETS): run-%:
+# test-<name> builds and runs one test, in the objdir `make test` uses, so the
+# two share objects. ARGS is the pass-through for it and the benchmark
+# binaries (GNU make treats tokens after its own `--` as more goals):
+# `make test-repl-core-examples ARGS='--dump-index 2'`.
+$(TEST_TARGET_NAMES):
 	+$(MAKE) --no-print-directory internal-test-case \
-		USE_GL_STUBS=1 TEST_CASE=$(subst -,_,$*)
+		USE_GL_STUBS=1 BUILD=$(BUILD) NO_SAN=$(TEST_NO_SAN) TEST_CASE=$(subst -,_,$@)
 
-$(RUN_TEST_FILE_TARGETS): run-%:
-	+$(MAKE) --no-print-directory internal-test-case \
-		USE_GL_STUBS=1 TEST_CASE=$*
-
-#? TEST_CASE: binary name selected by internal-test-case (set by the test-<name> pattern rules).
+#? TEST_CASE: binary name selected by internal-test-case (set by the generated test-<name> targets).
 TEST_CASE ?=
-
-# One test binary, built in test-stubs' own objdir (debug, no sanitizers, GL
-# stubs) so it reuses that run's objects, then run. The run-test-* runners
-# build in whatever BUILD the goal selects, and the hyphenated test-* twins
-# only link. T accepts either spelling: test_edit_overlays or
-# test-edit-overlays. ARGS passes through to the binary.
-#? T: test binary for test-one, e.g. T=test_edit_overlays (hyphenated spelling accepted).
-T ?=
-
-test-one: ## Build one test binary in the test-stubs objdir and run it (T=test_edit_overlays [ARGS=...]).
-	@if [ -z "$(T)" ]; then \
-		echo "usage: make test-one T=<test_binary> [ARGS=...]   e.g. T=test_edit_overlays" >&2; \
-		exit 2; \
-	fi
-	@case " $(TEST_BINS) " in *" $(subst -,_,$(T)) "*) ;; *) \
-		echo "test-one: unknown test binary '$(T)' (see TEST_BINS; e.g. test_edit_overlays)" >&2; \
-		exit 2;; \
-	esac
-	+$(MAKE) --no-print-directory internal-test-case \
-		USE_GL_STUBS=1 BUILD=debug NO_SAN=1 TEST_CASE=$(subst -,_,$(T))
 
 internal-test-case: $$(BINDIR)/$$(TEST_CASE)
 	@REPL_EXPORT_CC="$(CC)" \
@@ -2937,33 +2935,13 @@ internal-test-scenes: $(addprefix $(BINDIR)/,$(SCENE_CORPUS_TESTS)) $(COMPILE_RE
 	bash scripts/run-tests.sh \
 		$(foreach test,$(SCENE_CORPUS_TESTS),'$(test):::$($(test)_RUN)')
 
-rebuild-golden: ## Rebuild all golden examples from test_repl_core_examples.
+gen-golden: ## Rebuild all golden examples from test_repl_core_examples.
 	+$(MAKE) --no-print-directory internal-rebuild-golden USE_GL_STUBS=1
 
 internal-rebuild-golden: $(BINDIR)/test_repl_core_examples
 	@$(BINDIR)/test_repl_core_examples --update-golden
 
-# A red guard does not stop the run: guards and tests both run, so one
-# shifted doc anchor cannot hide every test result. The red guards are
-# repeated after the test output, and either failing fails the target.
-test-stubs: ## Build and run tests using local GL/GLU/GLUT stubs, without GL libs (SKIP_CHECKS=1 drops the check gate).
-	+@check_status=0; red=""; \
-	if [ "$(SKIP_CHECKS)" != 1 ]; then \
-		report=$$(mktemp "$${TMPDIR:-/tmp}/glr-check.XXXXXX"); \
-		$(MAKE) --no-print-directory check CHECK_REPORT="$$report" || check_status=$$?; \
-		red=$$(tr '\n' ' ' < "$$report" | sed 's/ *$$//'); rm -f "$$report"; \
-	fi; \
-	$(MAKE) --no-print-directory internal-test-suite \
-		USE_GL_STUBS=1 BUILD=$(BUILD) \
-		NO_SAN=$(if $(filter undefined,$(origin NO_SAN)),1,$(NO_SAN)); \
-	test_status=$$?; \
-	if [ $$check_status -ne 0 ]; then \
-		printf "$(RED)\n==> check gate red (tests ran anyway): %s$(NC)\n" "$${red:-see the check output above}"; \
-	fi; \
-	if [ $$test_status -ne 0 ]; then exit $$test_status; fi; \
-	exit $$check_status
-
-test-asan-ubsan: ## Build and run the stubbed test suite under AddressSanitizer + UBSan (forces sanitizers on regardless of environment).
+test-asan: ## Build and run the stubbed test suite under AddressSanitizer + UBSan (forces sanitizers on regardless of environment).
 	+$(MAKE) --no-print-directory internal-test-suite \
 		USE_GL_STUBS=1 BUILD=debug SAN=address NO_SAN=0
 
@@ -2975,7 +2953,7 @@ else
 		USE_GL_STUBS=1 BUILD=debug SAN=memory CC=$(MSAN_CC)
 endif
 
-# The wasm twin of `make test-stubs`: the same test binaries, the same no-op GL
+# The wasm twin of `make test`: the same test binaries, the same no-op GL
 # stubs, the same parallel runner -- compiled by emcc and run under node. What
 # it adds over the native gate is the __EMSCRIPTEN__ side of every #ifdef in
 # the tree (menu_bar, edit_overlays, geometry_guides, glr_audio, glr_clipboard,
@@ -2986,13 +2964,13 @@ endif
 # GL call goes anywhere. A regression in the draw path is invisible here
 # exactly as it is in `make bench-web` -- that needs a browser.
 #
-# Unlike `make web` / `make bench-web` this needs no scripts/web-deps.sh and no
+# Unlike `make build-web` / `make bench-web` this needs no scripts/web-deps.sh and no
 # third_party/web checkout, because there is no gl4es in the link.
 #
-# Deliberately absent from the BUILD=debug goal list up top: this runs release
+# Listed in RELEASE_TEST_LANES up top: this runs release
 # wasm, like `make bench-web` and like the shipping web build. `make test`
 # already owns the sanitizer gate, and it runs the same C.
-test-web: require-emcc ## Build and run the test suite as wasm under node (CPU pipeline + __EMSCRIPTEN__ branches; needs emcc + node).
+test-web: internal-require-emcc ## Build and run the test suite as wasm under node (CPU pipeline + __EMSCRIPTEN__ branches; needs emcc + node).
 	@command -v node >/dev/null 2>&1 || { \
 		echo "ERROR: node not found on PATH -- test-web runs the wasm tests under node."; \
 		exit 1; \
@@ -3010,19 +2988,19 @@ test-full: ## Run the full build, test, sanitizer, benchmark, and real-GL gate.
 	@set -e; for target in $(HEADLESS_DEMO_TARGETS); do \
 		$(MAKE) --no-print-directory $$target USE_GL_STUBS=1; \
 	done
-	+$(MAKE) --no-print-directory test-stubs NO_SAN=0
+	+$(MAKE) --no-print-directory test NO_SAN=0
 	+$(MAKE) --no-print-directory test-scenes
-	+REPL_SCENE_CORPUS=1 $(MAKE) --no-print-directory run-test-export-trace-parity ARGS='--full'
+	+REPL_SCENE_CORPUS=1 $(MAKE) --no-print-directory test-export-trace-parity ARGS='--full'
 	+$(MAKE) --no-print-directory test-msan
 	+$(MAKE) --no-print-directory gl-repl
-	+$(MAKE) --no-print-directory gl-tests
+	+$(MAKE) --no-print-directory test-gl
 	+$(MAKE) --no-print-directory bench
 	+$(MAKE) --no-print-directory clean
-	+$(MAKE) --no-print-directory glut
+	+$(MAKE) --no-print-directory build-gl-repl-glut
 
 install-hooks: ## Point this clone's git hooks at the tracked .githooks/ directory.
 	@git config core.hooksPath .githooks
-	@echo "git core.hooksPath -> .githooks (pre-push: check-trailing-whitespace + test-stubs + git lfs pre-push)"
+	@echo "git core.hooksPath -> .githooks (pre-push: check-trailing-whitespace + make test + git lfs pre-push)"
 
 # Registers by putting the completions dir on $fpath, NOT by sourcing the
 # files. `source` runs compdef immediately, and compdef registrations live in
@@ -3074,7 +3052,7 @@ bench-render: $(RENDER_BENCH_BIN) ## Run the shared native rendering benchmark (
 	$(if $(BENCH_QUIET),@,)$(RENDER_BENCH_BIN) $(BENCH_FORMAT_FLAGS) $(ARGS)
 else
 bench-render:
-	@echo "ERROR: bench-render is the native target; use bench-web-gl4es for the browser/gl4es build." >&2
+	@echo "ERROR: bench-render is the native target; use run-bench-gl4es for the browser/gl4es build." >&2
 	@exit 1
 endif
 
@@ -3106,7 +3084,7 @@ $(GLUT_BITMAP_FREEGLUT_BIN): $(GLUT_BITMAP_BENCH_SRC) $(FREEGLUT_STATIC_LIB)
 	  $(FREEGLUT_STATIC_LIB) -lm -framework IOKit -framework Cocoa \
 	  -framework OpenGL -framework CoreVideo -o $@
 
-bench-glut-bitmap-build: $(GLUT_BITMAP_APPLE_BIN) $(GLUT_BITMAP_FREEGLUT_BIN) ## Build the isolated Apple GLUT/freeglut bitmap-font benchmarks.
+build-bench-glut-bitmap: $(GLUT_BITMAP_APPLE_BIN) $(GLUT_BITMAP_FREEGLUT_BIN) ## Build the isolated Apple GLUT/freeglut bitmap-font benchmarks.
 
 bench-glut-bitmap-apple: $(GLUT_BITMAP_APPLE_BIN) ## Benchmark successive glutBitmapCharacter calls using Apple GLUT.
 	$(BENCH_FORMAT_UNSUPPORTED)
@@ -3116,7 +3094,7 @@ bench-glut-bitmap-freeglut: $(GLUT_BITMAP_FREEGLUT_BIN) ## Benchmark freeglut ch
 	$(BENCH_FORMAT_UNSUPPORTED)
 	$(GLUT_BITMAP_FREEGLUT_BIN) $(GLUT_BITMAP_BENCH_ARGS) $(ARGS)
 
-bench-glut-bitmap: bench-glut-bitmap-build ## Compare Apple GLUT with freeglut bitmap rendering (macOS, opens two short-lived windows).
+bench-glut-bitmap: build-bench-glut-bitmap ## Compare Apple GLUT with freeglut bitmap rendering (macOS, opens two short-lived windows).
 	$(BENCH_FORMAT_UNSUPPORTED)
 	@echo "==> Apple GLUT"
 	@$(GLUT_BITMAP_APPLE_BIN) $(GLUT_BITMAP_BENCH_ARGS) $(ARGS)
@@ -3124,7 +3102,7 @@ bench-glut-bitmap: bench-glut-bitmap-build ## Compare Apple GLUT with freeglut b
 	@echo "==> freeglut"
 	@$(GLUT_BITMAP_FREEGLUT_BIN) $(GLUT_BITMAP_BENCH_ARGS) $(ARGS)
 else
-bench-glut-bitmap-build bench-glut-bitmap-apple bench-glut-bitmap-freeglut bench-glut-bitmap:
+build-bench-glut-bitmap bench-glut-bitmap-apple bench-glut-bitmap-freeglut bench-glut-bitmap:
 	@echo "ERROR: the Apple GLUT comparison is available only on macOS." >&2
 	@exit 1
 endif
@@ -3297,11 +3275,7 @@ else
 	@exit 1
 endif
 
-capacity-matrix: ## Deprecated spelling of: make show-capacity.
-	@printf 'note: capacity-matrix is deprecated - use `make show-capacity`.\n' >&2
-	+$(MAKE) --no-print-directory show-capacity
-
-bench: $(BENCH_TARGET_NAMES) $(if $(BENCH_QUIET),,$(COMPILE_REPORT_BENCH_SUMMARY)) ## Build and run the REPL runtime benchmarks (FORMAT=csv for machine-readable rows).
+bench: $(addprefix $(BINDIR)/,$(BENCH_BINS)) $(if $(BENCH_QUIET),,$(COMPILE_REPORT_BENCH_SUMMARY)) ## Build and run the REPL runtime benchmarks (FORMAT=csv for machine-readable rows).
 	@for b in $(BENCH_BINS); do \
 		$(if $(BENCH_QUIET),:,echo "==> $$b $(ARGS)") ; \
 		$(BINDIR)/$$b $(BENCH_FORMAT_FLAGS) $(ARGS) || exit $$?; \
@@ -3319,7 +3293,7 @@ bench: $(BENCH_TARGET_NAMES) $(if $(BENCH_QUIET),,$(COMPILE_REPORT_BENCH_SUMMARY
 # node has no GPU, and fade_batches (the one sub-benchmark that emits GL)
 # skips itself here. A regression that lives in the draw path will not show
 # up in these numbers.
-bench-web: require-emcc ## Build and run the REPL runtime benchmarks as wasm under node (FORMAT=csv for machine-readable rows; needs emcc + node).
+bench-web: internal-require-emcc ## Build and run the REPL runtime benchmarks as wasm under node (FORMAT=csv for machine-readable rows; needs emcc + node).
 	@command -v node >/dev/null 2>&1 || { \
 		echo "ERROR: node not found on PATH -- bench-web runs the wasm build headless under node."; \
 		exit 1; \
@@ -3354,7 +3328,7 @@ GL4ES_EDGE_FLAG_BENCH_BINS = \
 GL4ES_RENDER_BENCH_BINS = \
 	$(WEB_BINDIR)/gl4es-render.html
 
-bench-web-gl4es: require-emcc ## Build browser gl4es rendering benchmarks and coverage oracles.
+run-bench-gl4es: internal-require-emcc ## Build and serve the browser gl4es rendering benchmarks and coverage oracles (Ctrl-C to stop).
 	scripts/web-deps.sh
 	$(MAKE) WEB=1 $(GL4ES_POLYGON_LINE_BENCH_BINS) $(GL4ES_LINE_WIDTH_BENCH_BINS) $(GL4ES_LINE_WIDTH_CASES_BENCH_BINS) $(GL4ES_EDGE_FLAG_BENCH_BINS) $(GL4ES_RENDER_BENCH_BINS)
 	@set -eu; \
@@ -3438,7 +3412,7 @@ endef
 $(foreach test,$(GL_TEST_BINS),$(eval $(call GL_TEST_WEB_RULE,$(test))))
 endif
 
-# `make test-gl-web`: the real-GL oracles from `make gl-tests`, asked of gl4es
+# `make test-web-gl`: the real-GL oracles from `make test-gl`, asked of gl4es
 # -> WebGL2 instead of the desktop driver - the GL the web build actually
 # ships. Pages run in headless Chrome on SwiftShader (scripts/run-web-tests.mjs),
 # so results do not depend on the host GPU.
@@ -3450,9 +3424,9 @@ endif
 # 17f0894e pin: no patch or upstream change since touches it). The script checks.
 # GL_TESTS_WEB_* are defined up by GL_TEST_DEPS_*: the page rules are
 # generated before this point, and a rule's target name expands immediately.
-test-gl-web: require-emcc ## Run the real-GL oracles (gl-tests) against gl4es in headless Chrome (needs emcc, node, Chrome).
+test-web-gl: internal-require-emcc ## Run the real-GL oracles (test-gl) against gl4es in headless Chrome (needs emcc, node, Chrome).
 	@command -v node >/dev/null 2>&1 || { echo "ERROR: node not found on PATH." >&2; exit 1; }
-	@# Like freeglut-demos-web: fetch the deps only when missing, so a
+	@# Like build-freeglut-demos: fetch the deps only when missing, so a
 	@# GL4ES_DIR override (or a managed tree mid-edit) is never reset.
 	@test -f $(GL4ES_DIR)/lib/libGL.a -a -f $(GLU_DIR)/.libs/libGLU.a \
 		|| scripts/web-deps.sh
@@ -3460,17 +3434,17 @@ test-gl-web: require-emcc ## Run the real-GL oracles (gl-tests) against gl4es in
 	node scripts/run-web-tests.mjs $(if $(GL_TESTS_WEB_JSON),--json $(GL_TESTS_WEB_JSON),) \
 		--known $(GL4ES_KNOWN_GAPS) $(GL_TESTS_WEB_BINDIR) $(addsuffix .html,$(GL_TEST_BINS))
 
-# `make test-gl4es-ab`: the same oracles plus the render bench and a screenshot of
+# `make test-web-gl4es-ab`: the same oracles plus the render bench and a screenshot of
 # every example, run against two gl4es builds and compared - A is what a
 # gl-repl revision ships (default HEAD), B any built gl4es tree (default the
 # managed one). ARGS goes to scripts/gl4es-ab.sh, e.g.
-#   make test-gl4es-ab ARGS='--b ../gl4es-pr05 --lanes oracles,catalog'
+#   make test-web-gl4es-ab ARGS='--b ../gl4es-pr05 --lanes oracles,catalog'
 # Writes build/gl4es-ab/index.html; exits non-zero on an oracle regression.
-test-gl4es-ab: require-emcc ## A/B two gl4es builds through the web app: oracles, render bench, example screenshots (ARGS for scripts/gl4es-ab.sh).
+test-web-gl4es-ab: internal-require-emcc ## A/B two gl4es builds through the web app: oracles, render bench, example screenshots (ARGS for scripts/gl4es-ab.sh).
 	scripts/gl4es-ab.sh $(ARGS)
 
 # count lines: $(SRCS) $(HDRS)
-lines: $(SRCS) $(HDRS) ## Count SLOC (code/comment/blank) across source and header files.
+show-lines: $(SRCS) $(HDRS) ## Count SLOC (code/comment/blank) across source and header files.
 	@if ! command -v cloc >/dev/null 2>&1; then \
 		echo "cloc not found. Install it with:"; \
 		echo "  macOS:  brew install cloc"; \
@@ -3528,7 +3502,7 @@ lines: $(SRCS) $(HDRS) ## Count SLOC (code/comment/blank) across source and head
 
 # count lines: test sources + shared test helpers
 TEST_SLOC_SRCS = $(wildcard tests/*.c tests/*.h tests/support/*.c tests/support/*.h)
-lines-test: $(TEST_SLOC_SRCS) ## Count SLOC (code/comment/blank) across test sources.
+show-lines-test: $(TEST_SLOC_SRCS) ## Count SLOC (code/comment/blank) across test sources.
 	@if ! command -v cloc >/dev/null 2>&1; then \
 		echo "cloc not found. Install it with:"; \
 		echo "  macOS:  brew install cloc"; \
@@ -3537,17 +3511,14 @@ lines-test: $(TEST_SLOC_SRCS) ## Count SLOC (code/comment/blank) across test sou
 	fi
 	@cloc $(TEST_SLOC_SRCS) --by-file
 
-debug: ## Build everything with debug ASan+UBSan flags.
-	$(MAKE) all BUILD=debug
-
-debug-msan: ## Build everything with debug MemorySanitizer flags.
+build-msan: ## Build everything with debug MemorySanitizer flags.
 ifeq ($(UNAME_S),Darwin)
-	@printf "WARNING: MemorySanitizer is not supported on macOS (Darwin). Skipping debug-msan.\n" >&2
+	@printf "WARNING: MemorySanitizer is not supported on macOS (Darwin). Skipping build-msan.\n" >&2
 else
 	$(MAKE) all BUILD=debug SAN=memory CC=$(MSAN_CC)
 endif
 
-coverage: ## Clean, rebuild tests with coverage, run suite, generate HTML report.
+test-coverage: ## Clean, rebuild tests with coverage, run suite, generate HTML report.
 	$(MAKE) clean
 	$(MAKE) internal-test-suite BUILD=coverage TEST_JOBS=1 USE_GL_STUBS=1
 	mkdir -p build/coverage-gl-stubs
@@ -3570,7 +3541,7 @@ SANITIZER_CHECKERS ?= core,deadcode,unix,cplusplus,osx
 ANALYZE_EXCLUDE ?= src/app/glr_audio.c
 ANALYZE_SRCS = $(filter-out $(ANALYZE_EXCLUDE),$(SRCS))
 
-analyze: ## Run static analyzer (clang on macOS, gcc on Linux).
+show-analysis: ## Run static analyzer (clang on macOS, gcc on Linux).
 ifeq ($(UNAME_S),Darwin)
 	@echo "Running clang static analyzer (macOS)..."
 	@for src in $(ANALYZE_SRCS); do \
@@ -3595,9 +3566,9 @@ clean: ## Remove built binaries and object files.
 		dist \
 		callgraph*.mmd callgraph*.dot callgraph*.html callgrind.out*
 
-distclean: clean freeglut-clean ## Remove all build outputs, including the vendored freeglut build.
+clean-all: clean clean-freeglut ## Remove all build outputs, including the vendored freeglut build.
 
-glut: ## Rebuild using the Apple GLUT framework instead of freeglut.
+build-gl-repl-glut: ## Build gl-repl with the Apple GLUT framework instead of freeglut.
 	$(MAKE) all \
 		BUILD="$(BUILD)" \
 		CFLAGS="$(CFLAGS) -DUSE_GLUT" \
@@ -3610,19 +3581,19 @@ glut: ## Rebuild using the Apple GLUT framework instead of freeglut.
 # other single-TU GLUT program. The sample opts in by including "glprobe.h" and
 # calling glprobe_diagnose(); this target only supplies the flags.
 #
-#   make glprobe SAMPLE=flame-torch.c                     # native window
-#   make glprobe SAMPLE=flame-torch.c FREEGLUT_OSMESA=1   # headless, capturable
+#   make build-glprobe SAMPLE=flame-torch.c                     # native
+#   make build-glprobe SAMPLE=flame-torch.c FREEGLUT_OSMESA=1   # headless, capturable
 #
 # The headless form additionally requires the sample to include
 # tools/glprobe/glprobe_glut.h instead of its own #ifdef __APPLE__ GLUT block;
 # see tools/glprobe/README.md. Binary lands at build/glprobe/<basename>.
 GLPROBE_SRCS = tools/glprobe/glprobe.c src/support/mesh_ply.c
-#? SAMPLE: required operand of glprobe / extract: the standalone GL sample .c to build.
+#? SAMPLE: required operand of build-glprobe / run-extract: the standalone GL sample .c to build.
 SAMPLE ?=
 GLPROBE_DIR  = build/glprobe$(if $(filter 1,$(FREEGLUT_OSMESA)),-osmesa,)
 GLPROBE_BIN  = $(GLPROBE_DIR)/$(basename $(notdir $(SAMPLE)))
 
-# make extract SAMPLE=<file.c> -- one command, geometry out.
+# make run-extract SAMPLE=<file.c> -- one command, geometry out.
 #
 # Builds the sample and the probe library headless, runs one frame with no
 # window, and drops <name>.ply and <name>.glr in the CURRENT directory. Both
@@ -3634,13 +3605,13 @@ GLPROBE_BIN  = $(GLPROBE_DIR)/$(basename $(notdir $(SAMPLE)))
 #
 # Optional: BATCH=<n> extracts one object, MAX_TRIS=<n> caps the count, FRAME=<n>
 # picks a later frame (useful when frame 1 catches an animation mid-setup).
-.PHONY: extract
-extract: ## Extract geometry from a standalone GL sample: make extract SAMPLE=<file.c> -> <name>.ply + <name>.glr
+.PHONY: run-extract
+run-extract: ## Extract geometry from a standalone GL sample: make run-extract SAMPLE=<file.c> -> <name>.ply + <name>.glr
 	@test -n "$(SAMPLE)" || { \
-		echo "$(RED)usage: make extract SAMPLE=<sample.c> [BATCH=n] [MAX_TRIS=n] [FRAME=n]$(NC)"; \
+		echo "$(RED)usage: make run-extract SAMPLE=<sample.c> [BATCH=n] [MAX_TRIS=n] [FRAME=n]$(NC)"; \
 		exit 1; }
 	@test -f "$(SAMPLE)" || { echo "$(RED)no such sample: $(SAMPLE)$(NC)"; exit 1; }
-	@$(MAKE) --no-print-directory glprobe glprobe-preload \
+	@$(MAKE) --no-print-directory build-glprobe build-glprobe-preload \
 		SAMPLE="$(SAMPLE)" FREEGLUT_OSMESA=1 >/dev/null
 	@GLPROBE_EXTRACT="$(CURDIR)/$(basename $(notdir $(SAMPLE)))" \
 	 $(if $(BATCH),GLPROBE_BATCH=$(BATCH),) \
@@ -3657,7 +3628,7 @@ extract: ## Extract geometry from a standalone GL sample: make extract SAMPLE=<f
 # touched. Interposes glutDisplayFunc to get a frame hook; see the header of
 # tools/glprobe/glprobe_preload.c.
 #
-#   make glprobe-preload
+#   make build-glprobe-preload
 #   DYLD_INSERT_LIBRARIES=build/glprobe/libglprobe_preload.dylib GLPROBE=1 ./sample
 #
 # INTERPOSITION NEEDS A DYNAMIC GLUT. The default macOS link is the Apple GLUT
@@ -3702,10 +3673,10 @@ $(FREEGLUT_SHARED_LIB): $(FREEGLUT_SRC)/VENDORED.txt
 	  -DCMAKE_BUILD_TYPE=Release
 	cmake --build $(FREEGLUT_SHARED_BUILD) --target freeglut
 
-.PHONY: glprobe
-glprobe: $(GLPROBE_GLUT_DEPS) ## Build a standalone GL sample with the GL_FEEDBACK geometry probe (SAMPLE=<file.c>).
+.PHONY: build-glprobe
+build-glprobe: $(GLPROBE_GLUT_DEPS) ## Build a standalone GL sample with the GL_FEEDBACK geometry probe (SAMPLE=<file.c>).
 	@test -n "$(SAMPLE)" || { \
-		echo "$(RED)usage: make glprobe SAMPLE=<sample.c> [FREEGLUT_OSMESA=1]$(NC)"; \
+		echo "$(RED)usage: make build-glprobe SAMPLE=<sample.c> [FREEGLUT_OSMESA=1]$(NC)"; \
 		exit 1; }
 	@test -f "$(SAMPLE)" || { echo "$(RED)no such sample: $(SAMPLE)$(NC)"; exit 1; }
 	@mkdir -p $(GLPROBE_DIR)
@@ -3715,8 +3686,8 @@ glprobe: $(GLPROBE_GLUT_DEPS) ## Build a standalone GL sample with the GL_FEEDBA
 		-o $(GLPROBE_BIN) $(SAMPLE) $(GLPROBE_SRCS) $(GLPROBE_GLUT_LDFLAGS)
 	@echo "$(GREEN)built $(GLPROBE_BIN)$(NC)"
 
-.PHONY: glprobe-preload
-glprobe-preload: $(GLPROBE_GLUT_DEPS) ## Build the glprobe probe as an LD_PRELOAD/DYLD_INSERT_LIBRARIES library (no sample source changes).
+.PHONY: build-glprobe-preload
+build-glprobe-preload: $(GLPROBE_GLUT_DEPS) ## Build the glprobe probe as an LD_PRELOAD/DYLD_INSERT_LIBRARIES library (no sample source changes).
 	@mkdir -p $(GLPROBE_DIR)
 	$(CC) -std=c99 -g -O1 -Wno-deprecated-declarations -shared -fPIC \
 		$(GL_HEADER_CFLAGS) -Itools/glprobe -Isrc \
@@ -3726,7 +3697,7 @@ glprobe-preload: $(GLPROBE_GLUT_DEPS) ## Build the glprobe probe as an LD_PRELOA
 
 # Call graph generation targets -----------------------------------------------
 
-callgraph-static: ## Generate static call graph using cflow -> Mermaid diagram.
+gen-callgraph-static: ## Generate static call graph using cflow -> Mermaid diagram.
 	@if ! command -v cflow &> /dev/null; then \
 		echo "ERROR: cflow not found. Install with: brew install cflow"; exit 1; \
 	fi
@@ -3735,24 +3706,24 @@ callgraph-static: ## Generate static call graph using cflow -> Mermaid diagram.
 	@echo "Call graph saved to callgraph-static.mmd"
 	@echo "Visualize at: https://mermaid.live or with: npx @mermaid-js/mermaid-cli"
 
-#? ENTRY: required operand of callgraph-static-entry; optional root for the other callgraph targets.
+#? ENTRY: required operand of gen-callgraph-entry; optional root for the other callgraph targets.
 ENTRY ?=
-#? CALLGRAPH_FILES_GROUP_CONFIG: JSON file grouping for callgraph-files (default scripts/callgraph_file_groups.json).
+#? CALLGRAPH_FILES_GROUP_CONFIG: JSON file grouping for gen-callgraph-files (default scripts/callgraph_file_groups.json).
 CALLGRAPH_FILES_GROUP_CONFIG ?=
 
-callgraph-static-entry: ## Generate call graph from specific entry point (ENTRY=function_name).
+gen-callgraph-entry: ## Generate call graph from specific entry point (ENTRY=function_name).
 	@if ! command -v cflow &> /dev/null; then \
 		echo "ERROR: cflow not found. Install with: brew install cflow"; exit 1; \
 	fi
 	@if [ -z "$(ENTRY)" ]; then \
 		echo "ERROR: specify entry point with ENTRY=function_name"; \
-		echo "  Example: make callgraph-static-entry ENTRY=imrepl_ctrl_display_frame"; exit 1; \
+		echo "  Example: make gen-callgraph-entry ENTRY=imrepl_ctrl_display_frame"; exit 1; \
 	fi
 	@echo "Generating static call graph from $(ENTRY)..."
 	@cflow -m $(ENTRY) $(SRCS) 2>/dev/null | python3 scripts/cflow_to_mermaid.py > callgraph-$(ENTRY).mmd
 	@echo "Call graph saved to callgraph-$(ENTRY).mmd"
 
-callgraph-profile: gl-repl ## Generate profile-based call graph using Valgrind callgrind.
+gen-callgraph-profile: gl-repl ## Generate profile-based call graph using Valgrind callgrind.
 	@if ! command -v valgrind &> /dev/null; then \
 		echo "ERROR: valgrind not found. Install with: brew install valgrind"; exit 1; \
 	fi
@@ -3774,7 +3745,7 @@ callgraph-profile: gl-repl ## Generate profile-based call graph using Valgrind c
 		echo "ERROR: callgrind.out not generated"; exit 1; \
 	fi
 
-callgraph-graphviz: ## Generate Graphviz DOT format (better for large graphs). Use: make callgraph-graphviz [ENTRY=function_name]
+gen-callgraph-graphviz: ## Generate Graphviz DOT format (better for large graphs). Use: make gen-callgraph-graphviz [ENTRY=function_name]
 	@if ! command -v cflow &> /dev/null; then \
 		echo "ERROR: cflow not found. Install with: brew install cflow"; exit 1; \
 	fi
@@ -3791,7 +3762,7 @@ callgraph-graphviz: ## Generate Graphviz DOT format (better for large graphs). U
 	@echo "Or for better layout: neato -Tsvg callgraph-*.dot -o callgraph.svg"
 	@echo "Or: sfdp -Tsvg callgraph-*.dot -o callgraph.svg (scalable force-directed)"
 
-callgraph-html: ## Generate interactive Cytoscape.js HTML (no size limits, searchable, filterable).
+gen-callgraph-html: ## Generate interactive Cytoscape.js HTML (no size limits, searchable, filterable).
 	@if ! command -v cflow &> /dev/null; then \
 		echo "ERROR: cflow not found. Install with: brew install cflow"; exit 1; \
 	fi
@@ -3806,7 +3777,7 @@ callgraph-html: ## Generate interactive Cytoscape.js HTML (no size limits, searc
 	fi
 	@echo "Open in browser: open callgraph-*.html"
 
-callgraph-files: ## Generate file-level Mermaid dependency graph (optional ENTRY=function_name, CALLGRAPH_FILES_GROUP_CONFIG=path).
+gen-callgraph-files: ## Generate file-level Mermaid dependency graph (optional ENTRY=function_name, CALLGRAPH_FILES_GROUP_CONFIG=path).
 	@if ! command -v cflow &> /dev/null; then \
 		echo "ERROR: cflow not found. Install with: brew install cflow"; exit 1; \
 	fi
@@ -3822,40 +3793,12 @@ callgraph-files: ## Generate file-level Mermaid dependency graph (optional ENTRY
 	@echo "Visualize at: https://mermaid.live or with: npx @mermaid-js/mermaid-cli"
 
 # ---------------------------------------------------------------------------
-# Deprecated target spellings.
-#
-# Each one is now an axis on a lane that already exists - FORMAT=csv for the
-# report shape, SKIP_CHECKS=1 for the check gate - so the target carried no
-# behaviour of its own, only a flag. They stay as forwarders because they are
-# public names; the note goes to stderr so a piped CSV is unaffected.
-# ---------------------------------------------------------------------------
-
-bench-csv: ## Deprecated spelling of: make bench FORMAT=csv.
-	@printf 'note: bench-csv is deprecated - use `make bench FORMAT=csv`.\n' >&2
-	+$(MAKE) --no-print-directory bench FORMAT=csv
-
-bench-render-csv: ## Deprecated spelling of: make bench-render FORMAT=csv.
-	@printf 'note: bench-render-csv is deprecated - use `make bench-render FORMAT=csv`.\n' >&2
-	+$(MAKE) --no-print-directory bench-render FORMAT=csv
-
-bench-web-csv: ## Deprecated spelling of: make bench-web FORMAT=csv.
-	@printf 'note: bench-web-csv is deprecated - use `make bench-web FORMAT=csv`.\n' >&2
-	+$(MAKE) --no-print-directory bench-web FORMAT=csv
-
-test-no-checks: ## Deprecated spelling of: make test-stubs SKIP_CHECKS=1.
-	@printf 'note: test-no-checks is deprecated - use `make test SKIP_CHECKS=1`.\n' >&2
-	+$(MAKE) --no-print-directory test-stubs SKIP_CHECKS=1
-
-test-only: ## Deprecated spelling of: make test-stubs SKIP_CHECKS=1.
-	@printf 'note: test-only is deprecated - use `make test SKIP_CHECKS=1`.\n' >&2
-	+$(MAKE) --no-print-directory test-stubs SKIP_CHECKS=1
-
-# ---------------------------------------------------------------------------
 # Help, in three tiers, all generated from this file:
 #
 #   make help          the handful of targets a newcomer runs
-#   make help-<verb>   one family at a time - help-bench, help-test
-#   make help-details  every documented target, grouped, for grepping (excluding check-*)
+#   make help-<word>   every target with that word in its name, whatever its
+#                      verb: help-bench is a family, help-web cuts across them
+#   make help-all      every documented target, by verb (excluding check-*)
 #   make help-check    all check-* guards and ratchets
 #   make help-vars     the public variable interface
 #
@@ -3884,77 +3827,53 @@ PUBLIC_MAKE_VARS := \
 	USE_GL_STUBS V VERBOSE VERTEX_LABEL_BENCH_ARGS WEB WEB_PAGES_BRANCH \
 	ZSHRC
 
-# The target-name grammar: `<verb>-<subject>`, one verb per line of business.
-# The list is here rather than inside the guard so `make help-<verb>` and
-# check-make-target-grammar cannot disagree about what a verb is.
+# The target-name grammar: `<verb>-<subject>`, no exceptions beyond the two
+# names below. The verb is what the target does; the subject carries the area,
+# and `make help-<word>` finds a target by either.
+#
+#   build-    make a named thing             run-      build it and execute it
+#   test-     a test lane, or one test       bench-    a benchmark
+#   check-    a guard: findings fail         fix-      the mutating twin of a check-
+#   show-     print a report: findings       gen-      write a generated file
+#             are information, not failure
+#   install-  change this machine's setup    clean-    remove something
+#   release-  publish                        help-     documentation
+#   internal- called by other recipes; undocumented, never typed
+#
+# The list is here rather than inside the guard so `make help-all` and
+# check-make-target-grammar cannot disagree about what a verb is, or in what
+# order the verbs read.
 MAKE_TARGET_VERBS := \
-	bench check clean fix gen help install internal release run show test
+	build run test bench check fix show gen install clean release help internal
 
-# Artifact-named roots: the target IS the thing it builds (or is a name that
-# stays put by decision, not by inertia). Permanent - this list is allowed to
-# sit where it is forever, which is exactly why it is separate from the one
-# below.
-ROOT_TARGETS := \
-	all app demos gl-repl gl-repl-unchained glut render3d-asset-builder \
-	web web-serve web-deploy web-deploy-status \
-	debug-msan freeglut-clean freeglut-demos-web freeglut-demos-web-serve \
-	glprobe glprobe-preload \
-	assign-plot-demo color-picker-demo cpuprof-demo editor-demo memprof-demo \
-	render3d-demo render3d-hot repl-demo repl-live-demo variable-panel-demo
+# The whole exemption list. `all` is Make's own convention and `gl-repl` is the
+# product; everything else that builds an artifact is build-<artifact>. There
+# is deliberately no list to grandfather a name into.
+UNPREFIXED_TARGETS := all gl-repl
 
-# Old spellings kept as forwarders after a rename (plan bucket (c)). Temporary
-# by construction: the guard rejects an entry that no longer names a target, so
-# retiring the forwarder is what empties the list. Only names that do NOT
-# already satisfy the grammar need to be here - `bench-csv` and `test-only` are
-# forwarders too, but `bench-` and `test-` are verbs, so they need no entry.
-#
-# Bucket (b), FOREVER_ALIASES, does not exist yet: it is for a rename whose old
-# spelling is load-bearing in hooks or CI (the plan names `gl-tests`), and the
-# one rename so far is not.
-DEPRECATED_ALIASES := capacity-matrix
-
-# The ratchet. Names that predate the grammar, frozen so a *new* one cannot
-# join them. check-make-target-grammar checks this list in both directions:
-# a non-conforming target missing from it fails, and an entry that no longer
-# names a non-conforming target fails too - so the list can only shrink, and
-# a rename that forgets to delete its line does not sit here rotting.
-#
-# Emptying it is docs/plans/partial/makefile-target-conventions.md step 6,
-# which is deferred; nothing here has to move for the guard to be worth having.
-LEGACY_TARGETS := \
-	analyze audit-editor-ownership config-list coverage \
-	callgraph-files callgraph-graphviz callgraph-html callgraph-profile \
-	callgraph-static callgraph-static-entry \
-	debug distclean extract fetch-music music-forget \
-	find-trailing-whitespace gl-tests \
-	icon-cube icon-cube-strong icon-regen keymap-list lines lines-test \
-	palette-list rebuild-golden render3d-hot-lib require-emcc unicode-count
-
-help: ## Show the common targets (run make help-details for the full list).
+help: ## Show the common targets (run make help-all for the full list).
 	@printf "\033[1mImmediate-mode REPL - common Make targets\033[0m\n\n"
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_.-]+:.*## / {d[$$1]=$$2} \
-		END {split("gl-repl clean test test-full fetch-music help help-details",o," "); \
-		for (i=1;i<=7;i++) printf "  %-16s %s\n", o[i], d[o[i]]}' $(MAKEFILE_LIST)
-	@printf "\nOne family at a time:  make help-bench, make help-test, make help-release\n"
+		END {n = split("gl-repl clean test test-full install-music help help-all",o," "); \
+		for (i=1;i<=n;i++) printf "  %-16s %s\n", o[i], d[o[i]]}' $(MAKEFILE_LIST)
+	@printf "\nBy verb or subject:    make help-bench, make help-web, make help-demo\n"
 	@printf "Checks / guards:       make help-check\n"
 	@printf "Variables:             make help-vars\n"
-	@printf "Everything:            make help-details\n"
+	@printf "Everything:            make help-all\n"
 
-# One family per invocation - the actual onion-peel: nobody needs all of the
-# targets at once, they need one verb's worth. A pattern rule rather than a
-# target per family, so a new family costs nothing.
+HELP_AWK = awk -v verbs='$(MAKE_TARGET_VERBS)' -v unprefixed='$(UNPREFIXED_TARGETS)' \
+	-f scripts/make-help.awk
+
+# One word per invocation - the actual onion-peel: nobody needs all of the
+# targets at once. A verb gives its family; a subject cuts across the verbs,
+# which is what makes a verb-first name findable from the other end.
 #
 # NOT .PHONY-able: .PHONY has no effect on pattern rules, so a file named
 # `help-bench` in the repo root would make Make report "up to date" and skip
 # the recipe. FORCE is the fix.
-help-%: FORCE ## Show one family of targets, e.g. make help-bench, make help-test.
-	@printf "\033[1mTargets: %s-*\033[0m\n\n" "$*"
-	@awk -F':.*## ' -v p="$*" '/^[a-zA-Z0-9_.-]+:.*## / && $$1 ~ ("^" p "(-|$$)") \
-		{printf "  %-30s %s\n", $$1, $$2}' \
-		$(firstword $(MAKEFILE_LIST)) | sort -u
-	@awk -F':.*## ' -v p="$*" '/^[a-zA-Z0-9_.-]+:.*## / && $$1 ~ ("^" p "(-|$$)") {found=1} \
-		END {if (!found) printf "  (no targets in this family; make help-details lists them all)\n"}' \
-		$(firstword $(MAKEFILE_LIST))
+help-%: FORCE ## Show every target with a word in its name, e.g. make help-bench, make help-web.
+	@printf "\033[1mTargets matching: %s\033[0m\n\n" "$*"
+	@$(HELP_AWK) -v word='$*' $(firstword $(MAKEFILE_LIST))
 
 help-check: FORCE ## Show all check-* guards and ratchets.
 	@printf "\033[1mCheck targets (guards, linters, ratchets)\033[0m - run all with: make check\n\n"
@@ -3965,8 +3884,6 @@ help-check: FORCE ## Show all check-* guards and ratchets.
 	@printf "Run all checks:        make check\n"
 	@printf "Skip checks in test:   make test SKIP_CHECKS=1\n"
 
-help-checks: help-check ## Alias for make help-check.
-
 help-vars: ## Show the public Make variables (pass them as make <target> NAME=value).
 	@printf "\033[1mPublic Make variables\033[0m - pass as: make <target> NAME=value\n\n"
 	@awk '/^#[?] /{ line = substr($$0, 4); i = index(line, ":"); \
@@ -3975,7 +3892,7 @@ help-vars: ## Show the public Make variables (pass them as make <target> NAME=va
 	@printf "\nRuntime env vars (GLR_*, FREEGLUT_*) and the compile-time defines:\n"
 	@printf "  docs/ADVANCED_USAGE.md > Environment variables\n"
 
-help-details: ## Show every documented target, grouped by family (excludes check-* guards; see make help-check).
+help-all: ## Show every documented target, grouped by verb (excludes check-* guards; see make help-check).
 	@printf "\033[1mImmediate-mode REPL - all Make targets\033[0m\n\n"
 	@printf "\033[1mBuild modes\033[0m (BUILD=release | quick | debug | coverage):\n"
 	@printf "  common flags:  %s\n" "$(COMMON_CFLAGS)" | fold -s -w 100 | sed '1!s/^/                 /'
@@ -3983,13 +3900,12 @@ help-details: ## Show every documented target, grouped by family (excludes check
 	@printf "  quick:         \$$(common_flags) %s \n" "$(filter-out $(COMMON_CFLAGS),$(QUICK_CFLAGS))"
 	@printf "  debug:         \$$(common_flags) %s \n" "$(filter-out $(COMMON_CFLAGS),$(DEBUG_CFLAGS))"
 	@printf "  coverage:      \$$(common_flags) %s \n\n" "$(filter-out $(COMMON_CFLAGS),$(COVERAGE_CFLAGS))"
-	@awk -v roots='$(ROOT_TARGETS)' -f scripts/make-help.awk $(firstword $(MAKEFILE_LIST))
+	@$(HELP_AWK) $(firstword $(MAKEFILE_LIST))
 	@printf "\033[1mGenerated targets and documentation\033[0m:\n"
-	@printf "  Individual tests: make test-eval builds one; make run-test-eval builds and runs it.\n"
-	@printf "                    Those two families are generated per test binary, so they are not\n"
-	@printf "                    listed above; make test-<name> for any tests/test_<name>.c.\n"
+	@printf "  Individual tests: make test-<name> builds and runs tests/test_<name>.c, e.g. make test-eval.\n"
+	@printf "                    Generated per test binary, so not listed above.\n"
 	@printf "  Arguments:        ARGS is passed to whatever a target runs, e.g.\n"
-	@printf "                    make run-test-repl-core-examples ARGS='--show-mismatch'.\n\n"
+	@printf "                    make test-repl-core-examples ARGS='--show-mismatch'.\n\n"
 	@printf "  Checks / guards:  make help-check\n"
 	@printf "  Variables:        make help-vars\n"
 	@printf "  Build/runtime env, OSMesa, capture, freeglut vendoring: docs/ADVANCED_USAGE.md\n"
@@ -4000,12 +3916,11 @@ help-details: ## Show every documented target, grouped by family (excludes check
 #   documented source targets - scraped from the `## ` doc every target
 #     carries (check-make-target-documented is what makes that true, and
 #     check-make-phony-derived is what keeps this scrape honest).
-#   generated and internal names - TEST_TARGET_NAMES, RUN_TEST_TARGETS,
-#     RUN_TEST_FILE_TARGETS and BENCH_TARGET_NAMES are produced by $(eval)
-#     from TEST_BINS/BENCH_BINS, and internal-* targets carry no `## `. No
-#     source scraper can see any of them, so they stay explicit: dropping
-#     them would let a stray file named `test-eval` or `run-test-eval` in the
-#     repo root silently satisfy the target.
+#   generated and internal names - TEST_TARGET_NAMES and BENCH_TARGET_NAMES
+#     are derived from TEST_BINS/BENCH_BINS, and internal-* targets carry no
+#     `## `. No source scraper can see any of them, so they stay explicit:
+#     dropping them would let a stray file named `test-eval` in the repo root
+#     silently satisfy the target.
 #
 # What the scrape deletes is the five hand-copied inventories of *documented*
 # names (BUILD_TARGETS, PACKAGE_TARGETS, TEST_TARGETS, BENCH_TARGETS,
@@ -4019,7 +3934,10 @@ DOCUMENTED_PHONY_TARGETS := $(sort $(shell awk -F: '/^[a-zA-Z0-9_.-]+:.*$(HASH)$
 INTERNAL_TARGETS := $(sort $(shell awk -F: '/^internal-[a-zA-Z0-9_.-]*:/ {print $$1}' $(firstword $(MAKEFILE_LIST))))
 
 .PHONY: $(DOCUMENTED_PHONY_TARGETS) $(INTERNAL_TARGETS) FORCE \
-	$(TEST_TARGET_NAMES) $(RUN_TEST_TARGETS) $(RUN_TEST_FILE_TARGETS) \
-	$(BENCH_TARGET_NAMES)
+	$(TEST_TARGET_NAMES) $(BENCH_TARGET_NAMES)
+
+# Old spellings, answered with the new one. Delete the file and this line
+# together once nobody types them.
+include scripts/make-renamed.mk
 
 -include $(DEPS)

@@ -117,12 +117,12 @@ also accept end-of-string.
 
 ```bash
 make test                       # ASan + UBSan
-make test_repl_core_parse
+make test-repl-core-parse
 make check-c99                  # everything is -std=c99, no exceptions
 make check-state-ownership      # full guard suite
 ```
 
 If the command calls a GL/GLU/GLUT symbol not yet used in the tree, extend the
 matching stub header under `tests/gl-stubs/include/` (minimal no-op), then
-verify all three: `make test-stubs`, `make gl-repl USE_GL_STUBS=1`,
+verify all three: `make test`, `make gl-repl USE_GL_STUBS=1`,
 `make gl-repl`.

@@ -6,7 +6,7 @@ compile without system OpenGL development packages.
 Use:
 
 ```sh
-make test-stubs
+make test
 make gl-repl USE_GL_STUBS=1
 ```
 

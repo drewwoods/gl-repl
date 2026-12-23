@@ -35,8 +35,8 @@ Drives [`src/render3d/`](../src/render3d/) with a non-REPL geometry callback
 and its own camera + HUD shell. The grid, axes, backdrop, lights and overlays
 in that frame are the same code the app runs - proof they carry no REPL
 dependency. [`render3d_asset_builder/`](render3d_asset_builder/README.md) holds the
-reloadable half of `make render3d-hot`, the dlopen live-reload variant
-([`hot reload`](../src/render3d/README.md#hot-reload-make-render3d-hot)).
+reloadable half of `make build-demo-render3d-hot`, the dlopen live-reload variant
+([`hot reload`](../src/render3d/README.md#hot-reload-make-build-demo-render3d-hot)).
 
 ### `repl_demo` - [`src/repl/README.md`](../src/repl/README.md#the-demo-repl_demo)
 
@@ -129,14 +129,14 @@ neutral `src/support` helper where the peer has one), and is guarded by
   `FREEGLUT_VENDOR_LINUX=1` on Linux; the target refuses rather than
   mis-compiling anywhere else. The reproduction guard for the same fonts is
   `make check-stroke-fonts`.
-- [`keymap.sh`](keymap.sh) - `make check-keymap-no-dup` / `make keymap-list`
+- [`keymap.sh`](keymap.sh) - `make check-keymap-no-dup` / `make show-keymap`
   over [`keymap.h`](../keymap.h).
-- [`glprobe/`](glprobe/README.md) — `make glprobe SAMPLE=<file.c>`; a
+- [`glprobe/`](glprobe/README.md) — `make build-glprobe SAMPLE=<file.c>`; a
   `GL_FEEDBACK` geometry probe for the loose fixed-function samples in this
   tree. Captures a draw callback twice — once under a known ortho with lighting
   off, once under the live camera and lights — so "why can't I see it?" splits
   into "is the mesh wrong?" and "is the shading wrong?". Dumps PLY through the
-  same pure writer as the app's mesh export. `make glprobe-preload` builds the
+  same pure writer as the app's mesh export. `make build-glprobe-preload` builds the
   same probe as an `LD_PRELOAD`/`DYLD_INSERT_LIBRARIES` library that hooks
   `glutDisplayFunc` and needs no source change at all. Not linked into any
   demo.
@@ -156,7 +156,7 @@ show-my-thing: $(TOOLS_BINDIR)/my_tool ## Print <what it reports>.
 
 The two flavours have separate output directories because two pattern rules
 cannot share one target pattern - the difference is the link line. Both build
-under `$(BINDIR)`, so a stub, OSMesa or `make glut` build never hands back a
+under `$(BINDIR)`, so a stub, OSMesa or `make build-gl-repl-glut` build never hands back a
 binary another configuration compiled.
 
 Two lines, because the build rule (`$(TOOLS_BINDIR)/%: tools/%.c`) is shared
@@ -170,7 +170,7 @@ a generated target would be invisible to both.
 |---|---|---|
 | `show-` | prints a report to stdout, writes no files | `show-capacity` |
 | `run-` | builds **and executes** something; honours `ARGS` | a windowed viewer |
-| `gen-` | regenerates a checked-in artifact | |
+| `gen-` | writes a generated file (a golden, an icon, a call graph) | |
 | `check-` | a guard - findings **are** violations, non-zero exit | `check-stroke-fonts` |
 
 There is deliberately no `tools-` family: that would name the directory the
@@ -178,17 +178,15 @@ source happens to sit in, not what the target does, and two tools in this
 directory can answer to different verbs. `check-make-target-grammar` rejects
 a noun-prefixed target name.
 
-The demos are the other case: they are **artifact-named** (`repl-demo` builds
-`./repl_demo`), so they take no verb at all - see `ROOT_TARGETS`. A `demo-`
-verb would have to mean build-and-run for `ARGS` to mean anything, and
-`make test-full` builds every demo as a compile proof, which would then open
-ten windows.
+The demos take `build-`, not `run-`: `make build-demo-repl` leaves
+`./repl_demo` for you to launch. `make test-full` builds every demo as a
+compile proof, and must not open ten windows doing it.
 
 ## Build
 
 ```bash
-make repl-demo USE_GL_STUBS=1   # any demo, headless - no GL dev libs needed
-make render3d-demo              # real GL, opens a window
+make build-demo-repl USE_GL_STUBS=1   # any demo, headless - no GL dev libs needed
+make build-demo-render3d              # real GL, opens a window
 make check-state-ownership      # runs every demo isolation guard
 ```
 
@@ -199,8 +197,8 @@ object list.
 ## Regenerating the screenshots
 
 ```bash
-make render3d-demo repl-live-demo editor-demo variable-panel-demo \
-     color-picker-demo assign-plot-demo cpuprof-demo memprof-demo
+make build-demo-render3d build-demo-repl-live build-demo-editor build-demo-variable-panel \
+     build-demo-color-picker build-demo-assign-plot build-demo-cpuprof build-demo-memprof
 scripts/docs-assets.sh --demos          # or one: demo-render3d, demo-memprof, ...
 ```
 

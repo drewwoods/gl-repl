@@ -41,7 +41,7 @@ def config_slugs(binary: str) -> set[str]:
     for row in lines[1:]:
         fields = row.split("\t")
         if len(fields) != 3 or not fields[0]:
-            raise SystemExit(f"malformed config-list row: {row!r}")
+            raise SystemExit(f"malformed show-config row: {row!r}")
         known.add(fields[0])
     return known
 

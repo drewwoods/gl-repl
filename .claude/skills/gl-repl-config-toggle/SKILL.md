@@ -105,7 +105,7 @@ edits in `src/app/glr_actions.c`:
    **slug**: "Auto-normals" uses `auto_normals`. Old files keep loading - the
    reader falls back to an integer literal when the text matches no symbol.
 
-Use `make config-list` to inspect the authoritative tab-separated slug table,
+Use `make show-config` to inspect the authoritative tab-separated slug table,
 and `make check-config-slugs` to verify scene/example `@cfg` headers against
 it.
 
@@ -115,11 +115,10 @@ A new `GlrConfigKey` adds one `@cfg` line to **all 32 example goldens**, and
 adding a symbol table to an existing key rewrites that key's line in every one
 of them. Regenerate rather than hand-editing:
 
-- `make rebuild-golden BUILD=debug` rewrites all of them (wraps the stub test
+- `make gen-golden BUILD=debug` rewrites all of them (wraps the stub test
   binary's `--update-golden`); `--dump-index N` dumps a single example.
-- `make test_X` defaults to `BUILD=release`; rebuild with `BUILD=debug` before
-  regenerating fixtures.
-- `make test_repl_core_examples` is the focused suite.
+- `make gen-golden` alone builds release; the fixtures need `BUILD=debug`.
+- `make test-repl-core-examples` is the focused suite.
 
 ## Config bridge
 
@@ -138,7 +137,7 @@ If the toggle earns a key: one `keymap.h` pair per action
 for case labels and initializers.
 
 ```bash
-make keymap-list          # current bindings + free slots
+make show-keymap          # current bindings + free slots
 make check-keymap-no-dup  # guard
 ```
 
@@ -148,7 +147,7 @@ the descriptor row, not in a switch.
 ## Verify
 
 ```bash
-make test_repl_core_examples
+make test-repl-core-examples
 make check-state-ownership   # includes check-palette, check-keymap-no-dup, …
 make test
 ```

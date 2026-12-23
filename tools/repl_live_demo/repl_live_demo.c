@@ -38,12 +38,12 @@
  * src/ui/app. check-repl-live-demo-no-editor enforces the editor exclusion.
  *
  * Run:
- *   make repl-live-demo && ./repl_live_demo            # default INI
+ *   make build-demo-repl-live && ./repl_live_demo            # default INI
  *   ./repl_live_demo path/to/config.ini                # explicit INI
  *   ./repl_live_demo scene_a.c scene_b.glr             # bypass the INI
  *   ./repl_live_demo examples/scenes/torus.glr         # edit a built-in example
  *   ./repl_live_demo --dump-code scene.glr             # round-trip to stdout
- *   make repl-live-demo USE_GL_STUBS=1                 # headless link/isolation
+ *   make build-demo-repl-live USE_GL_STUBS=1                 # headless link/isolation
  */
 #include "gl_includes.h"
 

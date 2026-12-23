@@ -90,15 +90,15 @@ by feature-UI in `src/ui/subsystems/` ([`replay_hud.c`](../ui/subsystems/replay_
 Three peers do have a standalone driver, and those are the ones whose host
 seam is a **narrow installable interface** rather than the snapshot:
 
-- **`make variable-panel-demo`** ([`tools/variable_panel_demo/`](../../tools/variable_panel_demo/)) -
+- **`make build-demo-variable-panel`** ([`tools/variable_panel_demo/`](../../tools/variable_panel_demo/)) -
   drives the peer over an in-memory `VariablePanelValueSource` and a
   hand-built `UiVariablePanelView`, so neither the REPL eval table nor
   [`UiRenderSnapshot`](../ui/app/snapshot.h#L108) is in the link set.
-- **`make color-picker-demo`** ([`tools/color_picker_demo/`](../../tools/color_picker_demo/)) -
+- **`make build-demo-color-picker`** ([`tools/color_picker_demo/`](../../tools/color_picker_demo/)) -
   drives the peer over a [`ColorPickerHostBridge`](color_picker/color_picker_state.h#L116)
   backed by a plain color array, standing in for the REPL document + commit
   pipeline the app wires up.
-- **`make assign-plot-demo`** ([`tools/assign_plot_demo/`](../../tools/assign_plot_demo/)) -
+- **`make build-demo-assign-plot`** ([`tools/assign_plot_demo/`](../../tools/assign_plot_demo/)) -
   drives the peer over an [`AssignPlotHostBridge`](assign_plot/assign_plot.h)
   backed by a trace the demo generates from its own three-row loop, so the
   flat program, [`GLCmd`](../repl/command.h#L127) and the assignment arg slots

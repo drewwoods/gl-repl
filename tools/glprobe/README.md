@@ -53,8 +53,8 @@ glprobe_diagnose(probe_torch, NULL, "drawTorch", &o, "torch.ply", stderr);
 Build it:
 
 ```bash
-make glprobe SAMPLE=flame-torch.c                     # native window
-make glprobe SAMPLE=flame-torch.c FREEGLUT_OSMESA=1   # headless
+make build-glprobe SAMPLE=flame-torch.c                     # native window
+make build-glprobe SAMPLE=flame-torch.c FREEGLUT_OSMESA=1   # headless
 ```
 
 The binary lands at `build/glprobe/<basename>` (`build/glprobe-osmesa/` for the headless build — the two must not share a path, since a native sample with an OSMesa preload library injected into it simply hangs). The headless form needs no
@@ -90,8 +90,8 @@ Everything above needs three lines added to the sample. The same probe also
 ships as an injectable library that needs **none**:
 
 ```bash
-make glprobe-preload                    # native
-make glprobe-preload FREEGLUT_OSMESA=1  # headless
+make build-glprobe-preload                    # native
+make build-glprobe-preload FREEGLUT_OSMESA=1  # headless
 
 # macOS
 DYLD_INSERT_LIBRARIES=build/glprobe/libglprobe_preload.dylib GLPROBE=1 ./sample
@@ -191,7 +191,7 @@ The probe modes above answer questions about a frame. Extraction takes the mesh
 instead — from an arbitrary binary, with no source access. One command:
 
 ```bash
-make extract SAMPLE=tourist.c     # → ./tourist.ply and ./tourist.glr
+make run-extract SAMPLE=tourist.c     # → ./tourist.ply and ./tourist.glr
 ```
 
 That builds the sample and the probe library headless, runs a single frame with

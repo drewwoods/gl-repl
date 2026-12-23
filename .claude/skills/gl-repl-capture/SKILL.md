@@ -157,7 +157,7 @@ each sorted by filename: the primary assets dir (`./assets`, overridden by
 `--assets` > `GLR_ASSETS_DIR`), the bundled `<exe>/../Resources/assets` (the
 `.app` case), and the per-user folder (`~/Library/Application Support/gl-repl/Music`
 on macOS, `$XDG_DATA_HOME/gl-repl/music` elsewhere; created on first run). Zero
-mp3s → fallback `assets/song.mp3`. `make fetch-music` pulls the pack.
+mp3s → fallback `assets/song.mp3`. `make install-music` pulls the pack.
 
 All of it lives in `glr_audio.c` statics; the `#ifdef` platform branches must
 stay C99/portable and localized.

@@ -23,7 +23,7 @@ Deep detail lives in the docs - consult them instead of guessing:
 - [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) - guard suite, how to extend
   the REPL.
 - [`docs/RELEASE.md`](docs/RELEASE.md) - `make release` orchestration (build
-  plan, SHA pinning, staging/upload) and `make app` bundle/signing detail.
+  plan, SHA pinning, staging/upload) and `make build-app` bundle/signing detail.
 - [`packaging/web/README.md`](packaging/web/README.md) - Emscripten/gl4es web
   build shims.
 
@@ -42,7 +42,7 @@ Local dev is macOS (`gcc` = Apple clang). Portability-sensitive changes
 ```bash
 ssh gracemont 'cd ~/code/openGL/samples/gen-ai/gl-repl && \
   git pull --ff-only origin main && \
-  make check-c99 && make test-stubs'
+  make check-c99 && make test'
 ```
 
 Two hosts, **same repo path** - no `src/` segment
@@ -59,30 +59,33 @@ unreachable, or when explicitly asked - it is the slower machine, and its
 much newer gcc is the reason to reach for it (newer diagnostics, forward
 portability), not a general substitute.
 
-`test-stubs` and `make test` use the headless GL stubs. Add `NO_SAN=0` for
-ASan + UBSan, as in native CI. Use `make debug-msan` for MemorySanitizer.
+`make test` uses the headless GL stubs. Add `NO_SAN=0` for
+ASan + UBSan, as in native CI. Use `make build-msan` for MemorySanitizer.
 
 ## Build
 
 ```bash
 make gl-repl          # Main binary (vendored static freeglut, macOS Cocoa)
-make glut             # Fallback: system GLUT (Apple framework)
-make test             # Build + run all headless tests and guards
-make test-stubs       # Tests against bundled no-op GL stubs (no GL libs needed)
+make build-gl-repl-glut  # Fallback: system GLUT (Apple framework)
+make test             # All headless tests and guards, against no-op GL stubs
 make test-web         # The same suite as wasm under node (needs emcc + node)
 make test-scenes      # Opt-in tests/scenes corpora (stress + general); in test-full
 make test-msan        # Stubbed tests under MemorySanitizer
-make debug-msan       # Everything under MSan (Clang/runtime permitting)
+make build-msan       # Everything under MSan (Clang/runtime permitting)
 make check-c99        # C99 ratchet (sample + demos + bench)
 make check-state-ownership  # Full boundary/contract guard suite
-make freeglut-clean   # Drop vendored freeglut CMake build (forces rebuild)
-make app              # (macOS) Bundle gl-repl.app - see docs/RELEASE.md
+make clean-freeglut   # Drop vendored freeglut CMake build (forces rebuild)
+make build-app        # (macOS) Bundle gl-repl.app - see docs/RELEASE.md
 make release          # Build macOS+Linux artifacts, confirm, upload - see docs/RELEASE.md
-make fetch-music      # Download music pack from GitHub release into ./assets
-make web              # Emscripten build (needs emcc; see below)
+make install-music    # Download music pack from GitHub release into ./assets
+make build-web        # Emscripten build (needs emcc; see below)
 make clean            # Remove binaries
-make help-<verb>      # One target family (help-check, help-bench); help-vars = variables
+make help-<word>      # Targets with that word (help-bench, help-web); help-vars = variables
 ```
+
+Target names are `<verb>-<subject>` (`make help-all` lists the verbs); only
+`all` and `gl-repl` stand alone. `check-make-target-grammar` enforces it with no
+exemption list, so a new artifact is `build-<artifact>`.
 
 Requires gcc (C99), OpenGL, GLUT/freeglut; macOS also needs **cmake** (first
 `make gl-repl` builds the vendored freeglut in `third_party/freeglut/build/`,
@@ -92,7 +95,7 @@ gitignored, survives `make clean`).
   backend, linked by archive path. Linux uses system `-lglut -lGL -lGLU`.
   Re-pin with `scripts/vendor-freeglut.sh [<ref>]` (SHA recorded in
   `VENDORED.txt`; `FREEGLUT_REPO=<url-or-path>` accepts a local fork), then
-  `make freeglut-clean`. The pinned tree carries the fork's OSMesa backend
+  `make clean-freeglut`. The pinned tree carries the fork's OSMesa backend
   *and* the SIGUSR1/record capture support on all backends - no re-vendor
   needed for capture work. `FREEGLUT_LIB_PATH=<libglut.a>` (+
   `FREEGLUT_INCLUDE_DIR=<dir>` when its headers differ) links an **external**
@@ -127,10 +130,10 @@ gitignored, survives `make clean`).
   fps/scale/colors/dither flags. Tours are completion-driven, so their length
   is not knowable from the file: over-record and trim at convert time.
   Full detail: `docs/ADVANCED_USAGE.md`.
-- **Web build**: `make web` needs `emcc` on `PATH` - per-shell
+- **Web build**: `make build-web` needs `emcc` on `PATH` - per-shell
   (`source <emsdk>/emsdk_env.sh`); `scripts/build-web.sh` is self-contained
   (sources emsdk itself; checkout via `EMSDK`, default `~/src/emsdk`).
-  `make web-serve` serves at `http://localhost:8000/`. gl4es → WebGL2;
+  `make run-web` serves at `http://localhost:8000/`. gl4es → WebGL2;
   deps fetched by `scripts/web-deps.sh` into gitignored `third_party/web/`.
   Release web links with `-g0` (`DEBUG_INFO_CFLAGS`) - DWARF in the `.wasm`
   costs 3x payload and blocks binaryen opts for no runtime gain.
@@ -139,7 +142,7 @@ gitignored, survives `make clean`).
   `make bench` alone mis-ranks web hot spots. CPU pipeline only - no GPU
   under node, so the GL rows (`fade_batches`, `overlay_outlines`) skip and
   the gl4es→WebGL2 draw cost is invisible. See `packaging/web/README.md`.
-  `make test-web` is the wasm twin of `make test-stubs` - `WEB=1
+  `make test-web` is the wasm twin of `make test` - `WEB=1
   USE_GL_STUBS=1`, so **emcc against the no-op GL stubs, no gl4es, no
   `web-deps.sh`, no browser**. 74 of the 76 test binaries run there; the 2 in
   `WEB_TEST_EXCLUDE` each assert behavior the web build deliberately does not
@@ -151,10 +154,10 @@ gitignored, survives `make clean`).
   every `#ifdef` plus wasm's 32-bit pointers; like `bench-web` it links no GL,
   so **the gl4es→WebGL2 draw path stays invisible**.
 - **Sanitizers**: debug builds support ASan + UBSan
-  (`-fno-sanitize-recover`). `make debug-msan`/`test-msan` = MSan + origin
+  (`-fno-sanitize-recover`). `make build-msan`/`test-msan` = MSan + origin
   tracking (Clang; test run sets `GLR_AUDIO_NO_DEVICE=1`). `NO_SAN=1`
   disables debug sanitizers and is the default for `make test` and
-  `make test-stubs`. Pass `NO_SAN=0` to enable them. `gl-repl`/`bench`/demos stay `BUILD=release`;
+  `make test`. Pass `NO_SAN=0` to enable them. `gl-repl`/`bench`/demos stay `BUILD=release`;
   an explicit `BUILD=...` variable always wins (`make test BUILD=coverage`, `make test BUILD=quick`, `make test BUILD=release`).
 
 ### C99 standard
@@ -192,10 +195,10 @@ Enforced by `make check-include-style` (tracks the ambiguous bare names
 
 `tests/gl-stubs/include/` ships no-op GL/GLU/GLUT headers so machines
 without GL dev packages can compile + run non-rendering tests
-(`make test-stubs`, `make gl-repl USE_GL_STUBS=1`; objects go to
+(`make test`, `make gl-repl USE_GL_STUBS=1`; objects go to
 `build/*-gl-stubs`). Stubs are compile-only - no window, no pixels. If the
 sample calls a new GL/GLU/GLUT symbol, extend the matching stub header;
-keep stubs minimal no-op. After touching stubs verify: `make test-stubs`,
+keep stubs minimal no-op. After touching stubs verify: `make test`,
 `make gl-repl USE_GL_STUBS=1`, `make gl-repl`.
 
 ## Run
@@ -223,10 +226,9 @@ always-on `[init +N.NNNs] <phase>` stderr trace runs in `main()`.
 
 ```bash
 make test                  # All headless tests and guards
-make test-eval             # Expression evaluator
-make test-format           # Indentation/formatting
+make test-eval             # Build + run ONE test (tests/test_<name>.c), sharing
+                           #  `make test`'s objdir; ARGS=... passes through
 make test-repl-core-parse test-repl-core-format test-repl-core-commit test-repl-core-io
-make test-one T=test_edit_overlays  # Build ONE binary in the test-stubs objdir and run it (ARGS=... passes through)
 ```
 
 The `make test` gate runs every guard and then the tests even when a guard is
@@ -237,7 +239,7 @@ do) - commit those repairs with your change. macOS `/usr/bin/make` is 3.81
 Makefile warns, `gmake` from `brew install make` avoids it.
 
 Test sources under `tests/`, shared helpers `tests/support/`; binaries land
-at the repo root (`./test_eval`, …).
+in `$(BINDIR)` (`build/debug-nosan-gl-stubs/` by default).
 
 **Scene corpora**: `examples/scenes` (the shipped catalog) always runs.
 `tests/scenes/{stress,general}` is **opt-in** - each scene costs an export
@@ -272,14 +274,14 @@ inventory (includes `check-c99`, `check-include-style`, `check-keymap-no-dup`,
 `check-palette`, …; see the Makefile). Outside that aggregate, two
 hard-failing guards: `check-duplicate-api-decls` and
 `check-trailing-whitespace` (commits since `origin/main`; also in
-`test-stubs` and the pre-push hook).
+`make test` and the pre-push hook).
 
 ### Agent note - output size
 
-`make test` / `test-stubs` / `test-full` / `web` / a cold `gl-repl` are the
-verbose targets: a warm `test-stubs` is already ~340 lines / 21 KB, and a cold
+`make test` / `test-full` / `build-web` / a cold `gl-repl` are the
+verbose targets: a warm `make test` is already ~340 lines / 21 KB, and a cold
 build multiplies that by the compile lines for 76 test binaries. **Redirect
-them to a file in the scratchpad and grep the file** - `make test-stubs
+them to a file in the scratchpad and grep the file** - `make test
 >/tmp/.../t.log 2>&1; grep -nE 'FAIL|Error|error:' t.log` - then read only the
 hits. Streaming a full build into the transcript buys nothing: the signal is a
 handful of lines and the exit status.
@@ -364,7 +366,7 @@ Load-bearing single-source-of-truth files: [`src/app/glr_defaults.h`](src/app/gl
 - **Keyboard bindings**: one [`keymap.h`](keymap.h) pair per action; call
   sites use `keymap_event_is(key, GLR_X)` and never spell out modifiers;
   `KM_KEY`/`KM_MODS` for case labels / initializers. Guard:
-  `make check-keymap-no-dup`; `make keymap-list` shows bindings + free
+  `make check-keymap-no-dup`; `make show-keymap` shows bindings + free
   slots. [`editor_handle_key()`](src/editor/input.h#L56) takes ASCII (Ctrl+X arrives as X & 0x1F),
   [`editor_handle_special()`](src/editor/input.h#L57) F-keys/arrows. Cross-subsystem routing (replay /
   save / config / audio / camera / tutorial-ack) lives in the
@@ -387,7 +389,7 @@ program if dirty → build [`Render3dRenderConfig`](src/render3d/render_types.h#
 scissor, clears no color/depth) → [`render3d_draw_scene()`](src/render3d/render.h#L139) (projection → user
 geometry callback → replay fades → grid/axes/backdrop → overlays → replay
 HUD) → 2D overlays. `render3d_demo` is the load-bearing proof that
-`src/render3d/` has no REPL dependency; `make render3d-hot` is its
+`src/render3d/` has no REPL dependency; `make build-demo-render3d-hot` is its
 dlopen-based live-reload variant (state lives in the host TU; a
 [`Render3dState`](src/render3d/render.h#L101) layout change still needs a relaunch).
 
@@ -774,7 +776,7 @@ setup scaffolds): see `src/repl/tutorials.{c,h}` headers and
 
 ## Key Controls
 
-`make keymap-list` prints the live bindings + free slots - it reads
+`make show-keymap` prints the live bindings + free slots - it reads
 [`keymap.h`](keymap.h), so it never goes stale. User-facing table:
 `docs/USER_GUIDE.md`.
 

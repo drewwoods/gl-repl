@@ -12,7 +12,7 @@
  * reconstructed camera easing, and application/camera tick suppression while
  * a multi-frame seek is active.
  *
- * Runs under GL stubs (make test-stubs) and links CORE_TEST_OBJS.
+ * Runs under GL stubs (make test) and links CORE_TEST_OBJS.
  */
 #include "app/glr_pointer_script.h"
 #include "app/glr_ctrl.h"

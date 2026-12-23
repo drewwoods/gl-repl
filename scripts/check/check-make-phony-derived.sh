@@ -9,9 +9,9 @@
 #
 # Universes: the documented set comes from the SOURCE text; the .PHONY set
 # comes from Make's EVALUATED database (`make -pnR`), which is the only place
-# the generated test-* / run-test-* aliases exist. The check runs one way --
+# the generated test-<name> targets exist. The check runs one way --
 # documented must be a subset of phony -- because the phony side legitimately
-# holds hundreds of generated names the source scraper cannot see.
+# holds the generated names the source scraper cannot see.
 #
 # Exempt: pattern rules (`help-%`). .PHONY has no effect on them at all, so
 # they carry a FORCE prerequisite instead; demanding they be phony would be

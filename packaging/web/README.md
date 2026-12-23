@@ -160,22 +160,22 @@ original `OpenGL-Vibe/emscripten/` prototyping tree (`git log -- packaging/web/*
 ## Building
 
 See the repo root `CLAUDE.md` "Web build (Emscripten)" section:
-`scripts/build-web.sh` (cold start, no emsdk in the shell) or `make web` /
-`make web-serve` (emsdk already activated).
+`scripts/build-web.sh` (cold start, no emsdk in the shell) or `make build-web` /
+`make run-web` (emsdk already activated).
 
 The release web link builds with `-g0` (`DEBUG_INFO_CFLAGS`, see
 `docs/ADVANCED_USAGE.md`), unlike every native build. emcc stores DWARF inside
 the `.wasm` and falls back to limited binaryen optimizations while it is
 there: 5.4 MB vs 1.8 MB of `index.wasm` for no measurable runtime difference,
 so it is purely a fetch-and-compile cost. Pass
-`make web DEBUG_INFO_CFLAGS=-g2` when a browser profile needs named frames.
+`make build-web DEBUG_INFO_CFLAGS=-g2` when a browser profile needs named frames.
 
-## freeglut's own demos (`make freeglut-demos-web`)
+## freeglut's own demos (`make build-freeglut-demos`)
 
 The same stack builds freeglut's `progs/demos` as standalone wasm pages, which
 is the cheapest way to reproduce a gl4es or JS-GLUT behaviour without gl-repl
-in the picture. `make freeglut-demos-web` writes one page per demo into
-`build/$(BUILD)-web-demos`; `make freeglut-demos-web-serve` serves that
+in the picture. `make build-freeglut-demos` writes one page per demo into
+`build/$(BUILD)-web-demos`; `make run-freeglut-demos` serves that
 directory (no index - pick a demo from the listing).
 
 Two inputs come from **outside** this tree, because
@@ -212,7 +212,7 @@ its fixed set (see above), which a demo can still hit at runtime.
 ## Build provenance
 
 The built page names the commit it came from, so a deployed `.wasm` can be
-identified. `scripts/web-stamp-build.sh` (run by `make web`) fills the
+identified. `scripts/web-stamp-build.sh` (run by `make build-web`) fills the
 `@GLR_BUILD_*@` placeholders in this shell:
 
 - `<meta name="gl-repl-build">` / `gl-repl-build-date` - readable with `curl`,
@@ -240,8 +240,8 @@ The build is published at <https://drewwoods.github.io/gl-repl/> by
 `.github/workflows/deploy-pages.yml`, which runs on every push to `main`.
 Pages is configured with `build_type: workflow`, so the Actions artifact *is*
 the site - there is no `gh-pages` branch and nothing is uploaded from a
-developer machine. `make web-deploy` dispatches that same workflow by hand and
-follows it; `make web-deploy-status` lists recent runs. Both need `gh`.
+developer machine. `make release-web` dispatches that same workflow by hand and
+follows it; `make show-web-deploys` lists recent runs. Both need `gh`.
 
 Deploying only through CI is deliberate: the runner pins Emscripten, builds
 gl4es/GLU from their recorded SHAs, and pulls the music pack from the
@@ -266,12 +266,12 @@ requests. Release assets cannot host them directly - they send no
 in about an hour.
 
 The shipping build uses `examples/catalog-emscripten.ini`. To compile a
-different catalog into the web app, pass `EXAMPLES_CATALOG` to `make web`; an
+different catalog into the web app, pass `EXAMPLES_CATALOG` to `make build-web`; an
 explicit override accepts the same flat-file and free-form-tag catalog shape
 as `--examples-dir`:
 
 ```bash
-make web EXAMPLES_CATALOG=tests/scenes/general/catalog.ini
+make build-web EXAMPLES_CATALOG=tests/scenes/general/catalog.ini
 ```
 
 ## Usage telemetry (off by default)
@@ -289,7 +289,7 @@ That reporting exists, and **ships disabled**. The switch is one repo variable:
 | Off (default) | `GLR_ANALYTICS_ENDPOINT` unset | The `gl-repl-analytics` meta ships empty; the shim makes **zero** network requests |
 | On | Set the repo variable (Settings → Secrets and variables → Actions → *Variables*) to a collector URL | The page fires pixel beacons to that URL |
 
-A local `make web`, a fork's CI, and any self-hosted copy of the artifact are
+A local `make build-web`, a fork's CI, and any self-hosted copy of the artifact are
 all in the "off" column - the endpoint only ever comes from the deploy
 environment, and `scripts/web-stamp-build.sh` substitutes an empty value when
 it is unset.
@@ -405,7 +405,7 @@ in `bench/bench_repl.c` before comparing web numbers against native ones.
 
 `make test-web` builds the ordinary test binaries with `WEB=1 USE_GL_STUBS=1`
 and runs them as wasm under node, through the same `scripts/run-tests.sh`
-runner and the same per-test arguments as `make test-stubs`.
+runner and the same per-test arguments as `make test`.
 
 The `WEB=1 USE_GL_STUBS=1` combination is the whole trick. `make test` is
 already a stubs build, so the wasm twin needs no GL stack at all: no gl4es, no
@@ -437,7 +437,7 @@ call goes anywhere - the same blind spot as `bench-web`, and the reason the
 recent gl4es polygon-line and vertex-label regressions would not have been
 caught here. That still needs a browser lane.
 
-For the gl4es draw path, `make bench-web-gl4es` builds browser-side coverage
+For the gl4es draw path, `make run-bench-gl4es` builds browser-side coverage
 oracles under `build/release-web/`, including
 `gl4es-line-width-cases.html`. The cases page exercises state transitions and
 compiled-list lifetimes that the ordinary wasm test lane cannot observe.
@@ -483,12 +483,12 @@ is not guaranteed. `pmset -g therm` can confirm recorded pressure warnings
 without a sampling trace, but neither it nor the AGX `ioreg` utilization
 counter substitutes for average GPU frequency. `powermetrics` requires root.
 
-### Real-GL oracles against gl4es (`make test-gl-web`)
+### Real-GL oracles against gl4es (`make test-web-gl`)
 
-`make gl-tests` holds the tests that need a real GL context: an oracle that
+`make test-gl` holds the tests that need a real GL context: an oracle that
 checks `attrib_bits.c` against what `glPushAttrib` actually saves, a
 differential check of the state inspector against `glGet*`, and three more.
-Natively they ask the desktop driver. `make test-gl-web` links the same test
+Natively they ask the desktop driver. `make test-web-gl` links the same test
 objects (their link inputs are the shared `GL_TEST_DEPS_*` in the Makefile)
 against gl4es as wasm pages under `build/release-web/gl-tests/`, and
 [`scripts/run-web-tests.mjs`](../../scripts/run-web-tests.mjs) runs them in
@@ -509,7 +509,7 @@ That is the A/B: the same oracles against two gl4es revisions, compared
 failure by failure. It relies on both trees having identical `include/`,
 because the app objects are compiled once.
 
-### A/B of two gl4es builds (`make test-gl4es-ab`)
+### A/B of two gl4es builds (`make test-web-gl4es-ab`)
 
 [`scripts/gl4es-ab.sh`](../../scripts/gl4es-ab.sh) runs gl-repl's web build
 against two gl4es trees and compares them. **A** is the gl4es a gl-repl
@@ -517,11 +517,11 @@ revision ships: its `GL4ES_SHA` plus its patches, built into
 `build/gl4es-ab/gl4es-A` (default `HEAD`). **B** is any built gl4es tree:
 by default the managed `third_party/web/gl4es`, or a PR branch checkout in a
 gl4es fork - which is how an upstream PR gets exercised in gl-repl before it
-is opened (`make test-gl4es-ab ARGS='--b <tree>'`). Three lanes:
+is opened (`make test-web-gl4es-ab ARGS='--b <tree>'`). Three lanes:
 
 | Lane | What runs | What counts |
 |---|---|---|
-| `oracles` | `make test-gl-web` against each tree | A failure only B has is a regression (non-zero exit). One only A has is a gap B closed: delete it from `gl4es-known-gaps.txt`. |
+| `oracles` | `make test-web-gl` against each tree | A failure only B has is a regression (non-zero exit). One only A has is a gap B closed: delete it from `gl4es-known-gaps.txt`. |
 | `render` | [`bench/bench_render.c`](../../bench/bench_render.c)'s fixed workloads, 7 alternating runs, a fresh Chrome each | Per-case median ms/frame; a delta counts past twice the run-to-run noise (median absolute deviation) and 3%. Pixel oracles per case. |
 | `catalog` | every web example at frame 300: `GLR_TIME=2.5`, `GLR_CFG=auto_time=0`, `GLR_TICK_PER_FRAME=1`, `GLR_FREEZE_AFTER_FRAMES=300` | Exact pixel diff (ImageMagick). A build diffed against itself is 0 px, so any diff is the gl4es change - which a fix *should* produce; the report shows A, B and the diff to judge. |
 

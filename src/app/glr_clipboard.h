@@ -12,7 +12,7 @@
  *     vendored freeglut is in play (GLUT_HAS_CLIPBOARD). Cocoa implements
  *     them today; the other backends report an empty clipboard until their
  *     implementation lands, which needs no change here.
- *   - pbcopy/pbpaste on the `make glut` fallback build, where GLUT is the
+ *   - pbcopy/pbpaste on the `make build-gl-repl-glut` fallback build, where GLUT is the
  *     Apple framework and has no clipboard entry points to call.
  *   - none on the web build, whose clipboard arrives through DOM events
  *     instead (src/app/glr_web_io.c) -- installing a bridge there would

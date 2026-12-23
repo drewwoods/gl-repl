@@ -16,7 +16,7 @@ make gl-repl && ./gl-repl
 ./gl-repl --example "Torus knot"              # F12 cycles all 43
 ```
 
-Also runs in the [browser](https://drewwoods.github.io/gl-repl/): with Emscripten's `emcc` on `PATH`, run `make web`.
+Also runs in the [browser](https://drewwoods.github.io/gl-repl/): with Emscripten's `emcc` on `PATH`, run `make build-web`.
 [Web setup →](packaging/web/README.md)
 
 **If you want the images**: the screenshots and GIFs under `docs/images/` live in

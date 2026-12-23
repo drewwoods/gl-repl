@@ -88,7 +88,7 @@ the quad-strip rule. Its batch-growth case checks errors and nonempty,
 matching fill coverage through the public API, since upstream omits the
 local patch's allocation-test hooks.
 
-Validation: `make web`, `make test` (89 binaries, 36,555 assertions), the C99,
+Validation: `make build-web`, `make test` (89 binaries, 36,555 assertions), the C99,
 ownership and doc-link guards, and the edge-flag / wide-line browser coverage
 oracles pass. A/B against the old pin plus eight patches finds no new GL
 oracle failures (including the same 119 unlisted inspector failures on both
@@ -108,13 +108,13 @@ catalog examples are pixel-identical at frame 300. Reports are in
 - `src/gl: Compute the fixed-function eye-space position in highp`, new to
   gl-repl. On drivers that run mediump as fp16 (NVIDIA, radeonsi, mobile),
   points more than 256 units from the eye got a NaN size. ANGLE runs mediump
-  at 32 bits, and PR06's `make test-gl4es-ab` catalog was 0 px on all 43
+  at 32 bits, and PR06's `make test-web-gl4es-ab` catalog was 0 px on all 43
   examples with it;
 - #523, from another contributor: `glBindRenderbuffer(target, 0)` unbinds
   instead of failing with `GL_INVALID_OPERATION`. Neither gl-repl nor the
   accum patches bind renderbuffers.
 
-The other eight patches apply unchanged. Gate: `make test-gl4es-ab`, old pin
+The other eight patches apply unchanged. Gate: `make test-web-gl4es-ab`, old pin
 plus ten vs new pin plus eight.
 
 ## 2026-10-04: re-pin to upstream `ec16bedd`; color-material retired
@@ -124,13 +124,13 @@ that had replaced `gl4es-color-material-face.patch`), so the pin moved from
 `a444cc94` to the merge, `ec16bedd`, and the patch file is gone. The other ten
 apply unchanged. The merge's tree is the PR branch's tip, and the new pin plus
 the ten patches is byte-identical source to the old pin plus eleven, so the
-web build's `libGL.a` does not change. Checked with `make test-gl-web`
+web build's `libGL.a` does not change. Checked with `make test-web-gl`
 (same results as before).
 
 Next to go (done 2026-10-15): `gl4es-point-smooth.patch` and
 `gl4es-point-size-batch.patch`, whose code was then open upstream as PR06 (`pr-06-points`, same code plus a
 comment commit and a highp fix that changes nothing on the web; its
-`make test-gl4es-ab` catalog lane was 0 px on all 43 examples).
+`make test-web-gl4es-ab` catalog lane was 0 px on all 43 examples).
 
 ## 2026-09-28: re-pin to upstream `a444cc94`; six patches retired
 
@@ -159,7 +159,7 @@ The rebase was mechanical except where the #519 getter rewrite removed the
 - `line-width-quads`: the same port for `glLineWidthx`, and `line.c` reads
   `glstate->line_width`.
 
-Gate, before the pin moved: `make test-gl4es-ab` (tested pin with its 17
+Gate, before the pin moved: `make test-web-gl4es-ab` (tested pin with its 17
 patches as A, this tree as B) - identical oracle failure sets, no significant
 render-bench delta, 0 of 43 examples with a differing pixel at frame 300.
 
@@ -200,7 +200,7 @@ gl-repl calls neither `glDrawPixels` nor `glWindowPos`, so the first two
 gaps are invisible in the app; the third shows up only in the state dump.
 Upstream gl4es carries a `TODO` at each of the three spots (from #517), and
 `../gl4es-known-gaps.txt` tracks the query gap as an expected failure of
-`make test-gl-web`.
+`make test-web-gl`.
 
 ## 2026-08-24: `glEdgeFlag` under polygon-mode lines
 
@@ -276,7 +276,7 @@ every vertex in the process.
 
 ### Oracle
 
-`make bench-web-gl4es` builds `gl4es-edge-flag.html`. Each case calibrates
+`make run-bench-gl4es` builds `gl4es-edge-flag.html`. Each case calibrates
 itself - every edge under test is first drawn alone as a `GL_LINES` segment -
 so the expectations come from the rasterizer rather than a hard-coded count,
 and the assertions are absolute rather than deltas.
@@ -539,7 +539,7 @@ Compiled `STAGE_GLCALL` `glLineWidth` already replays before geometry on the sam
 
 Known deviations, by design: fog and lighting are off for the expanded draw; a live clip plane skips emulation; tess `GL_LINE_LOOP` overlays stay unoffset.
 
-Coverage oracle: `make bench-web-gl4es` builds `gl4es-line-width.html`. After fixing the extra `* 0.5` on the NDC half-extent, headless Chrome/SwiftShader (640×480) reports `line-width w1 20480 w1.5 32768 w3 61440 w6 122880 loop 2672 strip 2104 zero 16`. w6 is exactly `40×512×6`. The w6 floor is now `N_SEGS * 512 * 6 * 0.8` so a half-width implementation fails; loop − strip must be about one edge. Details: `docs/plans/active/gl4es-line-width-emulation.md`.
+Coverage oracle: `make run-bench-gl4es` builds `gl4es-line-width.html`. After fixing the extra `* 0.5` on the NDC half-extent, headless Chrome/SwiftShader (640×480) reports `line-width w1 20480 w1.5 32768 w3 61440 w6 122880 loop 2672 strip 2104 zero 16`. w6 is exactly `40×512×6`. The w6 floor is now `N_SEGS * 512 * 6 * 0.8` so a half-width implementation fails; loop − strip must be about one edge. Details: `docs/plans/active/gl4es-line-width-emulation.md`.
 
 The same target also builds `gl4es-line-width-cases.html`, a state and
 compiled-list regression page. Its current browser result is recorded in the
@@ -890,7 +890,7 @@ scene appears.
 Two separate browser workloads verified the two lifetime strategies. The
 reproducible microbenchmarks live in
 [`../bench/gl4es_polygon_line.c`](../bench/gl4es_polygon_line.c) and build with
-`make bench-web-gl4es`. One binary emits 128 short-lived immediate renderlists
+`make run-bench-gl4es`. One binary emits 128 short-lived immediate renderlists
 per frame. The other warms a source display list, compiles a second list by
 calling it, deletes the source, and measures the surviving copy. Both read back
 their first frame and change the page title to `FAIL` below 1,000 covered
@@ -919,9 +919,9 @@ The implementation was verified with:
 ```sh
 . "$HOME/src/emsdk/emsdk_env.sh"
 emmake make -C third_party/web/gl4es/build_wasm -j4
-make web
-make bench-web-gl4es
-make web-serve
+make build-web
+make run-bench-gl4es
+make run-web
 ```
 
 The browser checks froze simulation time, reset `t` to zero, and exercised

@@ -13,7 +13,7 @@ module names mean what, and where new code should go.
 
 > [!IMPORTANT]
 > **This guide names no keyboard shortcuts.** Bindings live in exactly two
-> places: [`keymap.h`](../keymap.h) (the source of truth - `make keymap-list`
+> places: [`keymap.h`](../keymap.h) (the source of truth - `make show-keymap`
 > prints it) and [`USER_GUIDE.md`](USER_GUIDE.md) (the user-facing table).
 > Modules are described by the behavior they own, not by the key that reaches
 > them, so a rebind can't make this file wrong.
@@ -221,10 +221,10 @@ lists to make the layer boundaries observable.
 > not quietly import `glr_ctrl`, `glr_actions`, `glr_config`, or other app
 > composition code to make a boundary problem disappear.
 
-- **`make render3d-demo`** ([`tools/render3d_demo/render3d_demo.c`](../tools/render3d_demo/render3d_demo.c)) - drives
+- **`make build-demo-render3d`** ([`tools/render3d_demo/render3d_demo.c`](../tools/render3d_demo/render3d_demo.c)) - drives
   `src/render3d/` with a non-REPL geometry callback. Proves `render3d_*`
   has no hard dependency on the REPL editor / controller / UI.
-- **`make repl-demo`** ([`tools/repl_demo/repl_demo.c`](../tools/repl_demo/repl_demo.c)) - drives the
+- **`make build-demo-repl`** ([`tools/repl_demo/repl_demo.c`](../tools/repl_demo/repl_demo.c)) - drives the
   REPL pipeline from static text. The default samples cover
   parse → command store → flatten → execute; `./repl_demo --trace`
   drives the broader non-editor load transaction
@@ -248,7 +248,7 @@ lists to make the layer boundaries observable.
   `REPL_DEMO_DEP_SRCS` contains no `src/ui/` TU at all, so a pipeline TU that
   grew a dependency on (say) `ui/core/theme.c` fails this link while still
   passing `repl_live_demo`'s. Rendering belongs to `repl_live_demo` below.
-- **`make repl-live-demo`** ([`tools/repl_live_demo/repl_live_demo.c`](../tools/repl_live_demo/repl_live_demo.c)) - the
+- **`make build-demo-repl-live`** ([`tools/repl_live_demo/repl_live_demo.c`](../tools/repl_live_demo/repl_live_demo.c)) - the
   *composition* counterpart to `repl_demo`: a one-file host controller that
   wires the REPL pipeline **and** the variable-panel peer together under a real
   external-editor workflow. It imports scene `.c` files (edited in vim, watched
@@ -265,7 +265,7 @@ lists to make the layer boundaries observable.
   then write what the `e` key exports to stdout), so
   `--dump-code s.glr | diff - s.glr` checks a scene's import/export without a
   display.
-- **`make editor-demo`** (`tools/editor_demo/`) - a generic
+- **`make build-demo-editor`** (`tools/editor_demo/`) - a generic
   plain-text editor demo driven by its *own* input dispatcher
   ([`tools/editor_demo/input.c`](../tools/editor_demo/input.c)) and its *own* File menu
   ([`tools/editor_demo/menu.c`](../tools/editor_demo/menu.c)). [`src/editor/input.c`](../src/editor/input.c) is the **REPL editor's
@@ -292,9 +292,9 @@ lists to make the layer boundaries observable.
 The four boundary demos above all default to `USE_GL_STUBS=1`-friendly
 object lists. `tools/` also holds a set of smaller single-module demos
 that prove a renderer or helper links without its usual host -
-`make color-picker-demo`, `variable-panel-demo`, `assign-plot-demo`,
-`cpuprof-demo`,
-`memprof-demo` - plus `make render3d-hot`, the dlopen live-reload variant
+`make build-demo-color-picker`, `build-demo-variable-panel`, `build-demo-assign-plot`,
+`build-demo-cpuprof`,
+`build-demo-memprof` - plus `make build-demo-render3d-hot`, the dlopen live-reload variant
 of `render3d_demo` whose reloadable half lives in
 [`tools/render3d_asset_builder/`](../tools/render3d_asset_builder/README.md). Per-demo
 key/CLI detail belongs in the demo's own source header or `README.md`, not
@@ -476,7 +476,7 @@ The application shell bootstrap, event routing, frame/snapshot coordination, and
 | `src/app/glr_debug` | Diagnostic dump *formatters* for debug keystrokes and tests (`glr_debug_dump_*`). The `--dump-*` CLI dispatch that drives them lives in the boot band (`boot/glr_boot_dumps`) |
 | `src/app/glr_paths` | App-owned filesystem locations (per-user data, music, workspace root/default, and recovery state) plus canonical directory comparison, so lower layers receive explicit paths |
 | `src/app/glr_web_io` | Emscripten-only import/export bridge (inert in native builds): the exports the web shell calls to import dropped text and stage a scene in MEMFS for download |
-| `src/app/glr_clipboard` | The only TU that touches the *system* clipboard, and the installer of the [`EditorClipboardHostBridge`](../src/editor/clipboard.h#L88) the editor mirrors copy/cut through. Picks its backend at compile time: freeglut's `glutSetClipboardString`/`glutGetClipboardString` when `GLUT_HAS_CLIPBOARD` is visible (Cocoa implements them; other freeglut backends report an empty clipboard), `pbcopy`/`pbpaste` on the `make glut` Apple-framework build, none on web - where the DOM path in `glr_web_io` owns the clipboard instead. |
+| `src/app/glr_clipboard` | The only TU that touches the *system* clipboard, and the installer of the [`EditorClipboardHostBridge`](../src/editor/clipboard.h#L88) the editor mirrors copy/cut through. Picks its backend at compile time: freeglut's `glutSetClipboardString`/`glutGetClipboardString` when `GLUT_HAS_CLIPBOARD` is visible (Cocoa implements them; other freeglut backends report an empty clipboard), `pbcopy`/`pbpaste` on the `make build-gl-repl-glut` Apple-framework build, none on web - where the DOM path in `glr_web_io` owns the clipboard instead. |
 | `src/app/glr_source_document` | Full-app adapter binding the neutral `source_document` port (read view + insert/replace/load/clear/apply) to the [`EditorState`](../src/editor/state.h#L207) text buffer, so REPL pipeline TUs never reach into editor state directly |
 | `src/app/glr_state` | Storage + accessors for app-level presentation/render state, owned by the app layer rather than [`ReplRuntimeState`](../src/repl/state.h#L18); reached through the `glr_config` keyed bridge |
 | `src/app/glr_audio` | App-level playlist engine and persisted audio config (`glr_audio_*`) |
@@ -533,7 +533,7 @@ commands.
 | `src/repl/reformat` | Whole-document reindent pass over canonical text (the REPL half of `editor_reformat`) |
 | `src/repl/text_helpers` | Small shared string utilities for the pipeline TUs (no ownership, no state) |
 | `src/repl/time` | `repl_set_time` and the transient-`t` handling the animation-blur sub-step path relies on |
-| `src/repl/keymap_format` | Renders [`keymap.h`](../keymap.h) bindings as text for the help overlay and `make keymap-list`, so the binding table is never transcribed by hand |
+| `src/repl/keymap_format` | Renders [`keymap.h`](../keymap.h) bindings as text for the help overlay and `make show-keymap`, so the binding table is never transcribed by hand |
 
 [`GLCmd`](../src/repl/command.h#L127) is a parse-result record: type, args, flags, provenance. It does
 not carry source text. Per-line text belongs to [`EditorState`](../src/editor/state.h#L207).

@@ -28,8 +28,8 @@
  * emits only a raster-position token, not glyph geometry), so this asserts on
  * the ring line-loops and the HUD panel rect, not on text.
  *
- * In GL_TEST_BINS / `make gl-tests` (needs a real context; a display, or
- * FREEGLUT_OSMESA=1 headless) - NOT in `make test` / `make test-stubs`.
+ * In GL_TEST_BINS / `make test-gl` (needs a real context; a display, or
+ * FREEGLUT_OSMESA=1 headless) - NOT in `make test`.
  */
 #include "gl_includes.h"
 #include "app/glr_pointer_script.h"

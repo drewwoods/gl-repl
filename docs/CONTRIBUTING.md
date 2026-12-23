@@ -9,27 +9,26 @@ the one-page map of the source tree and who owns what - and skim
 ```bash
 make gl-repl          # main binary (macOS needs cmake for the vendored freeglut;
                       #  Linux: apt install freeglut3-dev)
-make test             # run the portable headless test gate (checks + GL stubs)
+make test             # the headless gate: every guard, then the suite against
+                      #  no-op GL headers - no GL dev packages needed
 make test-msan        # run stubbed tests with MemorySanitizer, if supported
-make debug-msan       # build everything with MemorySanitizer, if supported
-make test-stubs       # the suite against bundled no-op GL headers - no GL
-                      #  dev packages needed, works headless
+make build-msan       # build everything with MemorySanitizer, if supported
 make check-c99        # the C99 ratchet (gcc -std=c99 syntax check)
 make check-state-ownership   # the full ownership / contract guard suite
 ```
 
 Test binaries default to `BUILD=debug`; when enabled, its sanitizer mode is
 AddressSanitizer + UndefinedBehaviorSanitizer (UB aborts). The broad
-`make test` / `make test-stubs` suite defaults to `NO_SAN=1` to stay quick.
+`make test` suite defaults to `NO_SAN=1` to stay quick.
 `make test NO_SAN=0` enables ASan + UBSan for that stub suite. `make
-debug-msan` builds the full target set with MemorySanitizer and origin
+build-msan` builds the full target set with MemorySanitizer and origin
 tracking when the compiler/runtime support it; `make test-msan` runs the
 stubbed suite the same way, and is included by `make test-full`. The MSan
 targets default to `MSAN_CC=clang`; override that if your LLVM compiler
 has a versioned name. `test-msan` also sets `GLR_AUDIO_NO_DEVICE=1` so
 the audio tests exercise the engine without opening host audio backends.
 `make test BUILD=release` is the fast release-mode run. `make gl-repl` is the
-production OpenGL compile/link smoke check, while `make gl-tests` runs the
+production OpenGL compile/link smoke check, while `make test-gl` runs the
 small set of tests that require an actual GL context.
 
 ### Fidelity to OpenGL
@@ -39,7 +38,7 @@ itself, without asking the driver: the state inspector re-implements the
 parts of the GL state machine a program can reach - matrix composition, the
 lighting equation, `glPushAttrib` group semantics - and attribute scope
 decides which state each mask bit covers. Both are claims about the spec, so
-both are tested as claims rather than against fixtures. `make gl-tests` runs
+both are tested as claims rather than against fixtures. `make test-gl` runs
 them as **differential oracles against a live driver**:
 
 - `test_gl_state_inspector_gl` - one `GLCmd` program is driven through *both*
@@ -100,7 +99,7 @@ highlights the ones with their own `--help` - `test_export_trace_parity`,
 `test_repl_core_examples`, `test_eval` - which are debugging instruments, not
 just regression gates.
 
-`make web` (or `scripts/build-web.sh` for a cold start with no emsdk
+`make build-web` (or `scripts/build-web.sh` for a cold start with no emsdk
 sourced yet) builds the Emscripten/wasm browser target; see
 [`packaging/web/README.md`](../packaging/web/README.md).
 
@@ -137,10 +136,10 @@ green:
   keymap duplicate detection, and more. Run it before pushing; each
   failing guard prints what rule it enforces.
 - **No trailing whitespace** - enforced on commits since `origin/main`
-  (also wired into `test-stubs` and the pre-push hook).
+  (also wired into `make test` and the pre-push hook).
 
-`make test` / `make test-stubs` run the whole `make check` gate first, but a
-red guard does not stop them: every guard runs, the tests run anyway, and
+`make test` runs the whole `make check` gate first, but a red guard does
+not stop it: every guard runs, the tests run anyway, and
 the red guards are listed again after the test output. Doc-link `#L<n>`
 anchors that an unrelated edit shifted are repaired in place by that gate
 (`DOC_LINKS_FIX=1`, the default outside CI) - commit the repair with the
@@ -178,7 +177,7 @@ The most common contributions, recipe-style:
 4. Add a `g_command_type_specs[]` entry in [`src/repl/command_spec.c`](../src/repl/command_spec.c) with
    the right [`CmdSyntaxCategory`](../src/repl/command_spec.h#L152) for syntax highlighting.
 5. If it's a new GL/GLU/GLUT symbol, extend the matching stub header
-   under `tests/gl-stubs/include/` and verify both `make test-stubs` and
+   under `tests/gl-stubs/include/` and verify both `make test` and
    `make gl-repl`.
 6. If it affects **clearing** - the clear color, which channels a clear
    writes, or which clears execute - update cursor execution *once*, in
@@ -199,7 +198,7 @@ The most common contributions, recipe-style:
 descriptor to `g_cfg_items[]` in [`src/app/glr_actions.c`](../src/app/glr_actions.c)
 under the right `### ` section, including an explicit stable lowercase `.slug`.
 The count auto-computes and the item joins its section's flyout menu. Use
-`make config-list` to inspect slugs and `make check-config-slugs` to validate
+`make show-config` to inspect slugs and `make check-config-slugs` to validate
 scene headers.
 
 **A new built-in example** - add a scene under [`examples/scenes/`](../examples/scenes/)
@@ -210,7 +209,7 @@ optional leading `// @cfg` lines and a `// camera` block; display name, tags,
 and group live in the catalog. Literal colors (`glColor3f` / `glColor4f` /
 `glClearColor`) in covered scenes must be anchors of the active palette in
 [`accent_palette.h`](../accent_palette.h) (the repo-root single source of truth for the
-scene/brand accent family; `make palette-list` prints the anchors, `make
+scene/brand accent family; `make show-palette` prints the anchors, `make
 check-palette` enforces the contract - including the brand-mark vocabulary the
 logo scene and `docs/images/logo.svg` are held to). Mind the 8192 flat-command
 budget (hoist loop-invariant assignments out of loops), then run
@@ -236,7 +235,7 @@ state-driven steps. Step arrays terminate only on the pair-NULL sentinel
 real steps.
 
 **A new keyboard shortcut** - one `#define GLR_<ACTION> <key>, <mods>` pair
-in [`keymap.h`](../keymap.h); `make keymap-list` prints current bindings and free slots.
+in [`keymap.h`](../keymap.h); `make show-keymap` prints current bindings and free slots.
 
 ## Design notes
 

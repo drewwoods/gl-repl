@@ -16,7 +16,7 @@
  *   - **The web build is inert unless a collector was baked in at deploy
  *     time.** scripts/web-stamp-build.sh substitutes an empty endpoint by
  *     default, and the shim then drops every event without a network
- *     request. A local `make web`, a fork's build, and anyone serving the
+ *     request. A local `make build-web`, a fork's build, and anyone serving the
  *     artifact themselves therefore phone home to nobody.
  *
  * Event names are coarse, low-cardinality strings ("boot", "example/Torus").

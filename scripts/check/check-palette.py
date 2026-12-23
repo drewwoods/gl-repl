@@ -29,7 +29,7 @@ that exists in the header (guards a role pointing at a deleted anchor
 after a palette swap).
 
 `--list` prints the active anchors (floats + hex) and the role map — the
-reference for SVG/doc work (make palette-list).
+reference for SVG/doc work (make show-palette).
 """
 
 import argparse

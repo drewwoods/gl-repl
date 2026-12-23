@@ -2,7 +2,7 @@
  * tools/capacity_matrix.c - print state-scaling matrix for tunable
  * MAX_* / depth constants in the gl-repl tree.
  *
- * Run via `make capacity-matrix`. The output table shows, for each
+ * Run via `make show-capacity`. The output table shows, for each
  * tunable constant: its current compile-time value, the per-unit
  * memory cost (bytes added to total state when the constant grows
  * by 1), the total bytes contributed at the current setting, and

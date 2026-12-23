@@ -129,7 +129,7 @@ WARM_SPLASH=190  # currently SPLASH_TOTAL_FRAMES = 150 + 36
 # GIF_ASSETS and PNG_ASSETS are the two formats captured from the gl-repl
 # binary. DEMO_ASSETS is a third category rather than more PNGs because it is
 # captured from a DIFFERENT set of binaries — the standalone demos under
-# tools/ — so it needs its own build (`make render3d-demo` etc.) and must not
+# tools/ — so it needs its own build (`make build-demo-render3d` etc.) and must not
 # be dragged in by --pngs, which only ever needs `make gl-repl`.
 #
 # The two export-c-* PNGs are the exception inside PNG_ASSETS: they still need
@@ -220,8 +220,8 @@ Environment:
                      own (see the WARM_* block in the script).
 
 The demo-* assets need their own binaries:
-  make render3d-demo repl-live-demo editor-demo variable-panel-demo \
-       color-picker-demo cpuprof-demo memprof-demo
+  make build-demo-render3d build-demo-repl-live build-demo-editor build-demo-variable-panel \
+       build-demo-color-picker build-demo-cpuprof build-demo-memprof
 
 Examples:
   scripts/docs-assets.sh --gifs
@@ -1322,7 +1322,7 @@ EOF
 #   scale-origin  the same gizmo with all three factors off 1 (and one of them
 #                 below 1, so an inward arrow is in the montage too).
 #
-# Colors are active accent-palette anchors (make palette-list), one per tile so
+# Colors are active accent-palette anchors (make show-palette), one per tile so
 # a tile is identifiable at a glance; the guide derives its own color from the
 # command's vector, not from glColor3f.
 stage_xform_guide() {  # $1 = translate | rotate | scale | scale-origin

@@ -27,7 +27,7 @@
 /* Overridable because this is the multiplier on MAX_EDITOR_COMMANDS, not a
  * constant beside it: each slot is a whole document copy, and both rings are
  * full depth, so the undo history alone is 64 of them. A capacity-raised build
- * (`make gl-repl-unchained`) buys its larger documents by shortening this --
+ * (`make build-gl-repl-unchained`) buys its larger documents by shortening this --
  * trading undo history for command headroom is the only way to raise the cap
  * without the resident set growing with it. */
 #ifndef REPL_UNDO_DEPTH

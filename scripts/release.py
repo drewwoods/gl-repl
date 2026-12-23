@@ -254,7 +254,7 @@ def stage_music(dest: Path, src_rel: str):
     rel = dest.relative_to(ROOT) if dest.is_relative_to(ROOT) else dest
     say(f"staged {n} track(s) from {src_rel} -> {rel}")
     if n == 0:
-        warn(f"no .mp3 tracks in {src_rel} (run 'make fetch-music' first?)")
+        warn(f"no .mp3 tracks in {src_rel} (run 'make install-music' first?)")
 
 
 def ssh_capture(host, cmd):
@@ -324,8 +324,8 @@ def build_macos(cfg, dist: Path, tag, mdir, target):
         if sys.platform != "darwin":
             warn("macOS mode is local but not on macOS — skipping macOS.")
             return
-        say(f"building macOS app bundle locally (make app) @ {target[:12]}")
-        run(["make", "-C", str(ROOT), "app", f"MACOS_UNIVERSAL={macos_universal()}"])
+        say(f"building macOS app bundle locally (make build-app) @ {target[:12]}")
+        run(["make", "-C", str(ROOT), "build-app", f"MACOS_UNIVERSAL={macos_universal()}"])
         appdir = ROOT / "gl-repl.app"
     else:  # remote
         if not m["host"]:
@@ -333,7 +333,7 @@ def build_macos(cfg, dist: Path, tag, mdir, target):
         say(f"building macOS app bundle on {m['host']}:{m['path']}")
         remote_checkout(m["host"], m["path"], cfg["release"]["remote_branch"], target)
         run(["ssh", m["host"],
-             f"cd {m['path']} && make app MACOS_UNIVERSAL={macos_universal()}"])
+             f"cd {m['path']} && make build-app MACOS_UNIVERSAL={macos_universal()}"])
         shutil.rmtree(stage, ignore_errors=True)
         stage.mkdir(parents=True)
         say(f"copying gl-repl.app back from {m['host']}")
@@ -341,13 +341,13 @@ def build_macos(cfg, dist: Path, tag, mdir, target):
              str(stage / "gl-repl.app")])
         appdir = stage / "gl-repl.app"
 
-    # Replace the single sample.mp3 make app seeds with the full pack.
+    # Replace the single sample.mp3 make build-app seeds with the full pack.
     res = appdir / "Contents" / "Resources" / "assets"
     for old in res.glob("*.mp3"):
         old.unlink()
     stage_music(res, mdir)
 
-    # Editing Resources/ invalidated make app's ad-hoc signature, so re-sign as
+    # Editing Resources/ invalidated `make build-app`'s ad-hoc signature, so re-sign as
     # the last step. A valid ad-hoc signature turns the "damaged" Gatekeeper
     # block a downloader would otherwise hit into the ordinary "unidentified
     # developer" prompt (right-click -> Open). Needs a mac to run codesign.

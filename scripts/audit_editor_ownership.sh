@@ -6,7 +6,7 @@
 # Phase 5 (commit 17) once each phase has driven its signal to its target.
 #
 # Usage: scripts/audit_editor_ownership.sh
-#        make audit-editor-ownership
+#        make show-editor-ownership
 
 set -eu
 cd "$(git rev-parse --show-toplevel)"

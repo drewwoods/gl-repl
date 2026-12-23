@@ -35,7 +35,7 @@ build. The same scripts can drive an offline recording through
    make WEB=1 check-tours-catalog
    ```
 
-4. Run `make test-stubs` to exercise every compiled-in tour through the
+4. Run `make test` to exercise every compiled-in tour through the
    parser. To preview an interaction as a video, build the app and run, for
    example:
 
@@ -324,7 +324,7 @@ cfg polygon_highlight 1                      # integer state index
 To list all authoritative configuration slugs, labels, and state counts:
 
 ```bash
-make config-list
+make show-config
 # or:
 ./gl-repl --list-config
 ```

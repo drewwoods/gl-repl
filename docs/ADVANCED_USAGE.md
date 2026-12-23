@@ -209,24 +209,24 @@ never sees.
 | `CPPFLAGS` | Makefile compile rules. | Also honored, for toolchains that inject preprocessor flags through the environment (`emmake` forwards it into the web build). Prefer `CFLAGS` when passing defines by hand; this is a C project and the `CPP` reads as C++. |
 | `BUILD` | Makefile. | Build mode: `release`, `debug`, `coverage`, or `quick` (`-O0 -g0`, no sanitizers). Tests default to debug; app/bench/demo targets default to release. |
 | `V`, `VERBOSE` | Makefile. | `1` restores verbose compiler/linker commands and diagnostics; the default prints one timed line per compiled C file and per linked binary, plus a longest-build-step summary (compile and link steps both count - the per-binary link step is often the dominant cost across the ~80 test binaries). |
-| `DEBUG_INFO_CFLAGS` | Makefile. | Debug-info flags. Defaults to `-ggdb -g3` everywhere except the `WEB=1` release link, which defaults to `-g0`: emcc keeps DWARF inside the `.wasm` and drops to limited binaryen optimizations when it is present (5.4 MB vs 1.8 MB `index.wasm`, with no measurable runtime difference). Override to force either way, e.g. `make web DEBUG_INFO_CFLAGS=-g2` for named frames in a browser profile. |
-| `EXAMPLES_CATALOG` | Makefile. | Catalog compiled into the example table. `make web` defaults to `examples/catalog-emscripten.ini`; pass another catalog, e.g. `make web EXAMPLES_CATALOG=tests/scenes/general/catalog.ini`, to compile that catalog instead. Explicit overrides accept runtime-style flat scene paths and free-form tags. |
-| `SAN` | Makefile. | Debug sanitizer selector used by `make debug-msan` / `make test-msan`: `address` (default ASan+UBSan) or `memory` (MSan with origin tracking; uses `build/debug-msan*`). |
-| `MSAN_CC` | Makefile. | Compiler used by `make debug-msan` / `make test-msan`; defaults to `clang`, override for versioned LLVM binaries. |
+| `DEBUG_INFO_CFLAGS` | Makefile. | Debug-info flags. Defaults to `-ggdb -g3` everywhere except the `WEB=1` release link, which defaults to `-g0`: emcc keeps DWARF inside the `.wasm` and drops to limited binaryen optimizations when it is present (5.4 MB vs 1.8 MB `index.wasm`, with no measurable runtime difference). Override to force either way, e.g. `make build-web DEBUG_INFO_CFLAGS=-g2` for named frames in a browser profile. |
+| `EXAMPLES_CATALOG` | Makefile. | Catalog compiled into the example table. `make build-web` defaults to `examples/catalog-emscripten.ini`; pass another catalog, e.g. `make build-web EXAMPLES_CATALOG=tests/scenes/general/catalog.ini`, to compile that catalog instead. Explicit overrides accept runtime-style flat scene paths and free-form tags. |
+| `SAN` | Makefile. | Debug sanitizer selector used by `make build-msan` / `make test-msan`: `address` (default ASan+UBSan) or `memory` (MSan with origin tracking; uses `build/debug-msan*`). |
+| `MSAN_CC` | Makefile. | Compiler used by `make build-msan` / `make test-msan`; defaults to `clang`, override for versioned LLVM binaries. |
 | `NO_SAN`, `NOSAN` | Makefile. | Disable debug-build sanitizers. |
 | `ASAN` | Makefile. | Positive-polarity spelling of the sanitizer toggle: `ASAN=0` is equivalent to `NO_SAN=1`; `ASAN=1` is the explicit affirmative (also the default). |
 | `USE_GL_STUBS` | Makefile. | `1` builds against bundled no-op GL/GLU/GLUT headers for non-rendering tests. |
 | `GLR_AUDIO_NO_DEVICE` | Audio runtime, `make test-msan`. | Any non-empty value initializes miniaudio without opening a host audio device; `test-msan` sets this to avoid uninstrumented system audio backends. |
 | `FREEGLUT_OSMESA` | Makefile. | `1` builds vendored freeglut with the headless OSMesa backend. |
-| `FREEGLUT_VENDOR` | Makefile. | `0` skips the vendored freeglut static library, used by the `make glut` fallback. |
-| `APP_ICON_SVG` | Makefile `make app`. | Source SVG for the generated macOS `.icns`. |
+| `FREEGLUT_VENDOR` | Makefile. | `0` skips the vendored freeglut static library, used by the `make build-gl-repl-glut` fallback. |
+| `APP_ICON_SVG` | Makefile `make build-app`. | Source SVG for the generated macOS `.icns`. |
 | `SKIP_CHECKS` | Makefile. | `1` drops the `check` prerequisite from the test lanes: `make test SKIP_CHECKS=1` is the suite with no guard gate. |
-| `DOC_LINKS_FIX` | Makefile `check` (and so `test` / `test-stubs`). | `1` (default; `0` when `CI` is set) lets the gate repoint drifted doc-link line anchors in place (`check-doc-links.py --rewrite-paths --repoint`) instead of failing on them; `0` checks strictly, as the pre-push hook does. |
-| `T` | Makefile `test-one`. | Test binary to build in the `test-stubs` objdir (`build/debug-nosan-gl-stubs/`) and run: `make test-one T=test_edit_overlays`. The hyphenated spelling is accepted; `ARGS` passes through. |
+| `DOC_LINKS_FIX` | Makefile `check` (and so `make test`). | `1` (default; `0` when `CI` is set) lets the gate repoint drifted doc-link line anchors in place (`check-doc-links.py --rewrite-paths --repoint`) instead of failing on them; `0` checks strictly, as the pre-push hook does. |
+| `T` | Makefile `test`. | Runs one test instead of the gate: `make test T=edit_overlays` (`test_edit_overlays` and `test-edit-overlays` are accepted too). Same as `make test-edit-overlays`, which builds in the objdir `make test` uses (`build/debug-nosan-gl-stubs/`); `ARGS` passes through. |
 | `MAKE_VERSION_WARN` | Makefile. | `0` silences the warning printed when GNU make is older than 4. macOS's `/usr/bin/make` is 3.81, which compares whole-second mtimes, so an edit in the same second as a build can leave a stale binary; `brew install make` and run `gmake`. |
-| `FORMAT` | Makefile: `bench`, `bench-web`, `bench-render`. | Report shape: `human` (default) or `csv` - the lanes whose binaries implement `--csv`. Under `csv` the lane drops its progress echoes and command echo, so its own output is exactly the machine-readable rows (a *cold* build still prints compile lines first - build once, then pipe). The windowed benches (`bench-glut-bitmap*`, `bench-code-panel-*`, `bench-vertex-labels`) have no CSV mode and **refuse** `FORMAT=csv` rather than silently returning human output; the two build-only lanes (`bench-glut-bitmap-build`, `bench-web-gl4es`) take neither `FORMAT` nor `ARGS`. |
+| `FORMAT` | Makefile: `bench`, `bench-web`, `bench-render`. | Report shape: `human` (default) or `csv` - the lanes whose binaries implement `--csv`. Under `csv` the lane drops its progress echoes and command echo, so its own output is exactly the machine-readable rows (a *cold* build still prints compile lines first - build once, then pipe). The windowed benches (`bench-glut-bitmap*`, `bench-code-panel-*`, `bench-vertex-labels`) have no CSV mode and **refuse** `FORMAT=csv` rather than silently returning human output; `build-bench-glut-bitmap` (builds only) and `run-bench-gl4es` (serves pages) take neither `FORMAT` nor `ARGS`. |
 | `TEST_JOBS` | Makefile, `scripts/run-tests.sh`. | Limits parallel test binaries; empty/`0` means unbounded parallel runner behavior. |
-| `ARGS` | Makefile `run-test-*` and bench targets. | Extra arguments passed to the binaries run by the target, e.g. `make run-test-repl-core-examples ARGS='--show-mismatch'` or `make bench ARGS='--iters 20'`. |
+| `ARGS` | Makefile `test-<name>`, `run-*` and `bench-*` targets. | Extra arguments passed to the binaries run by the target, e.g. `make test-repl-core-examples ARGS='--show-mismatch'` or `make bench ARGS='--iters 20'`. |
 | `<BENCH>_BENCH_ARGS` | Makefile. | Per-bench default arguments (`GLUT_BITMAP_BENCH_ARGS`, `CODE_PANEL_TEXT_BENCH_ARGS`, `CODE_PANEL_STENCIL_BENCH_ARGS`, `VERTEX_LABEL_BENCH_ARGS`); `ARGS` is appended after them. |
 | `TEST_LOG_DIR` | `scripts/run-tests.sh`. | Directory for per-test logs; default `build/test-logs/run-<pid>`. |
 | `NO_COLOR` | Test runners. | Disables ANSI color output. |
@@ -269,7 +269,7 @@ These are `-D` defines passed through `CFLAGS` (or `CPPFLAGS`).
 For CI or any machine with no display, `make ... FREEGLUT_OSMESA=1` builds
 gl-repl against a software, off-screen **OSMesa** backend - it renders into
 memory with no window. The real-GL tests and `--export-ply` then run headless
-(`make gl-tests FREEGLUT_OSMESA=1`), and you can grab a **screenshot of a
+(`make test-gl FREEGLUT_OSMESA=1`), and you can grab a **screenshot of a
 running headless process** by sending it `SIGUSR1`:
 
 ```bash
@@ -301,7 +301,7 @@ The checks use coverage and color probes, not exact framebuffer hashes.
 The web-driven path is the regression lane for gl4es patches:
 
 ```bash
-make bench-web-gl4es
+make run-bench-gl4es
 python3 scripts/web-serve.py build/release-web
 ```
 
@@ -313,7 +313,7 @@ color-material selection. The page sets
 publishes per-case timing/coverage/probe data in `window.gl4esRenderBench`.
 The checks use feature invariants rather than exact pixels, since WebGL
 antialiasing and color output can differ between browsers and GPUs. The other
-pages built by `bench-web-gl4es` remain useful for narrower line/display-list
+pages built by `run-bench-gl4es` remain useful for narrower line/display-list
 investigations.
 
 The same vendored freeglut capture hook also works in native Cocoa/X11 builds:
@@ -532,8 +532,8 @@ scripts/docs-assets.sh --help       # full CLI reference
 The `demo-*` assets are the screenshots in [`tools/README.md`](../tools/README.md),
 captured from the standalone demo binaries rather than from `gl-repl` - they are
 their own category so `--pngs` still needs only `make gl-repl`. Build the demos
-first (`make render3d-demo repl-live-demo editor-demo variable-panel-demo
-color-picker-demo cpuprof-demo memprof-demo`); `DEMO_BIN_DIR` overrides where
+first (`make build-demo-render3d build-demo-repl-live build-demo-editor build-demo-variable-panel
+build-demo-color-picker build-demo-cpuprof build-demo-memprof`); `DEMO_BIN_DIR` overrides where
 the script looks for them. Demos with nothing on screen cold are staged through
 the `GLR_DEMO_*` hooks above.
 
@@ -647,10 +647,10 @@ make gl-repl \
 ```
 
 The path replaces the vendored archive everywhere it is used (the binary, the
-tests, the GL benches, `make render3d-hot`), and nothing under
+tests, the GL benches, `make build-demo-render3d-hot`), and nothing under
 `third_party/freeglut/` is built or consulted for it - if the file is missing,
 the build stops with that message rather than running CMake. `make
-freeglut-clean` still cleans the vendored build dir.
+clean-freeglut` still cleans the vendored build dir.
 
 **Headers do not follow the archive.** `FREEGLUT_INCLUDE_DIR` defaults to the
 vendored `third_party/freeglut/include`, so set it whenever the external
@@ -676,7 +676,7 @@ you want a newer fork commit:
 ```bash
 FREEGLUT_REPO=https://github.com/drewwoods/freeglut \
   scripts/vendor-freeglut.sh capture-windowed-backends
-make freeglut-clean
+make clean-freeglut
 ```
 
 The resolved source/ref/SHA are pinned in `third_party/freeglut/VENDORED.txt`.
@@ -689,11 +689,11 @@ the vendored freeglut backend itself, the lower-level backend notes live in
 
 ## macOS app bundle
 
-`make app` packages the binary as `gl-repl.app` with a Finder/Dock icon and a
+`make build-app` packages the binary as `gl-repl.app` with a Finder/Dock icon and a
 bundled sample track:
 
 ```bash
-make app
+make build-app
 open gl-repl.app
 ```
 
@@ -732,8 +732,8 @@ radius scales with the scene bounds. See *Mesh Export (PLY via GL_FEEDBACK)* in
 ## `gl-repl-unchained` — raised capacity, experimentation only
 
 ```bash
-make gl-repl-unchained                    # ./gl-repl-unchained
-make gl-repl-unchained FREEGLUT_OSMESA=1  # headless variant
+make build-gl-repl-unchained                    # ./gl-repl-unchained
+make build-gl-repl-unchained FREEGLUT_OSMESA=1  # headless variant
 ```
 
 The same application with the document ceilings lifted, for machine-generated
@@ -1065,7 +1065,7 @@ A scene file (and a built-in example) carries one `// @cfg <slug> = <value>`
 line per scene-presentation setting it overrides. Slugs are explicit stable
 fields on the Config-menu descriptors; they are not generated from labels, so
 a UI relabel does not rewrite saved scenes. `./gl-repl --list-config` (or
-`make config-list`) prints the authoritative tab-separated slug/label/state
+`make show-config`) prints the authoritative tab-separated slug/label/state
 table. `make check-config-slugs` consumes that table and checks every `.glr`
 under `examples/scenes/` and `tests/scenes/` for unknown slugs. Settings outside
 this scene subset (accumulation/MSAA, profiling panels, code layout, syntax
@@ -1341,7 +1341,7 @@ order, from three combined sources:
 
 1. **`./assets`** next to where you run it - overridden by `--assets <dir>`
    or `GLR_ASSETS_DIR` (flag beats env).
-2. **Bundled with the app** - the macOS `gl-repl.app` (from `make app`)
+2. **Bundled with the app** - the macOS `gl-repl.app` (from `make build-app`)
    ships a sample track inside the bundle.
 3. **Your music folder** - `~/Library/Application Support/gl-repl/Music` on
    macOS, `$XDG_DATA_HOME/gl-repl/music` on Linux. Created on first run;
@@ -1354,8 +1354,8 @@ it into your per-user music folder with:
 ```bash
 scripts/fetch-music.sh             # downloads the pack into the user music folder
 scripts/fetch-music.sh --dir ./assets   # or anywhere else
-make fetch-music                   # the same, into MUSIC_DEST (default ./assets)
-make fetch-music MUSIC_TAG=assets-v2    # a different release
+make install-music                   # the same, into MUSIC_DEST (default ./assets)
+make install-music MUSIC_TAG=assets-v2    # a different release
 ```
 
 ### The build-time prompt
@@ -1376,7 +1376,7 @@ fail a build:
 | Pack already installed for that tag | Skipped without touching the network |
 | Any standard stream is not a terminal, or the build is not the foreground terminal job (CI, Bear/another wrapper, redirection) | Skipped with a one-line note on stderr, and *not* remembered - a later ordinary interactive build still asks |
 | `NO_MUSIC=1` | Skipped, no prompt, and *not* remembered - the next ordinary build asks again |
-| A `make test*` / `gl-tests` target | `NO_MUSIC=1` is exported for the run, so a suite that links `gl-repl` cannot block on the question; pass `NO_MUSIC=0` to re-enable it there |
+| A `make test*` target | `NO_MUSIC=1` is exported for the run, so a suite that links `gl-repl` cannot block on the question; pass `NO_MUSIC=0` to re-enable it there |
 | Download fails (offline, rate-limited) | Warns and continues; the build still succeeds |
 
 The answer and the identity of the installed pack live in `.music.ini` at the
@@ -1405,10 +1405,10 @@ what it gives up:
 To force a re-check either way, change the tag or drop the cache:
 
 ```bash
-make music-forget                  # or: scripts/fetch-music.sh --forget
+make clean-music-answer                  # or: scripts/fetch-music.sh --forget
 ```
 
-`make fetch-music` ignores all of this - it always contacts the release, and
+`make install-music` ignores all of this - it always contacts the release, and
 a failure there is a real error.
 
 `./gl-repl --no-audio` starts silent. See *Music Asset Resolution* in

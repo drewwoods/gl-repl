@@ -52,7 +52,7 @@ callgrind.out*
 my_scene.c
 recovery.c
 
-# macOS app-bundle build products (regenerate via `make app`)
+# macOS app-bundle build products (regenerate via `make build-app`)
 /gl-repl.app/
 /packaging/macos/gl-repl.icns
 /packaging/macos/gl-repl.iconset/

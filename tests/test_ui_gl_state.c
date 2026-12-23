@@ -8,7 +8,7 @@
  * GL state it touches: current color, GL_DEPTH_TEST, GL_LIGHTING.
  *
  * Needs a real GL context, so this is NOT part of `make test` / CI. Run via
- * `make gl-tests` with a display or `make gl-tests FREEGLUT_OSMESA=1`
+ * `make test-gl` with a display or `make test-gl FREEGLUT_OSMESA=1`
  * headlessly.
  */
 #include "gl_includes.h"

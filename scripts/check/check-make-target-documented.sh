@@ -2,12 +2,11 @@
 # Hard guard: every source-declared Make target carries a `## ` help doc.
 #
 # Universe: SOURCE declarations -- names literally written in the Makefile
-# text, which is all an awk scraper can see. The `built_test_binary` /
-# RUN_TEST_TARGETS machinery generates a few hundred further test-* /
-# run-test-* aliases through $(eval); those are invisible here by design and
-# are documented collectively, not one by one.
+# text, which is all an awk scraper can see. The test-<name> targets are
+# generated from TEST_BINS; those are invisible here by design and are
+# documented collectively, not one by one.
 #
-# This is the guard that lets `make help-details` be generated rather than
+# This is the guard that lets `make help-all` be generated rather than
 # hand-maintained: a target with no `## ` would simply vanish from help.
 #
 # Exempt: internal-* (implementation detail, never typed by a human), FORCE

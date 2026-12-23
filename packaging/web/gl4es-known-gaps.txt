@@ -1,6 +1,6 @@
-# gl4es known gaps - expected failures of `make test-gl-web`
+# gl4es known gaps - expected failures of `make test-web-gl`
 #
-# The real-GL oracles (`make gl-tests`) were written against desktop drivers.
+# The real-GL oracles (`make test-gl`) were written against desktop drivers.
 # Run against gl4es -> WebGL2 they find behavior gl4es does not implement yet.
 # This file lists those gaps, grouped by what is missing, and does two jobs:
 #

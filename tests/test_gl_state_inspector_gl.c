@@ -40,8 +40,8 @@
  * transformed into eye coordinates at call time, so the row is compared through
  * that transform rather than for equality. See diff_clip_plane_row.
  *
- * In GL_TEST_BINS / `make gl-tests` (needs a real context; a display, or
- * FREEGLUT_OSMESA=1 headless) - NOT in `make test` / `make test-stubs`.
+ * In GL_TEST_BINS / `make test-gl` (needs a real context; a display, or
+ * FREEGLUT_OSMESA=1 headless) - NOT in `make test`.
  */
 #include "gl_includes.h"
 #include "repl/gl_state_inspector.h"

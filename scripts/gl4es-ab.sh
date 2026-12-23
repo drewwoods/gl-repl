@@ -15,7 +15,7 @@
 # gl-repl's web objects are compiled once and linked twice, so the two trees
 # must ship identical include/ (checked below). Three lanes, each A vs B:
 #
-#   oracles  `make test-gl-web` against each tree; failures compared one by
+#   oracles  `make test-web-gl` against each tree; failures compared one by
 #            one. A failure only B has is a REGRESSION (non-zero exit); one
 #            only A has is a gap B closed - drop it from
 #            packaging/web/gl4es-known-gaps.txt.
@@ -136,7 +136,7 @@ if lane oracles; then
 	for side in A B; do
 		dir="$A_DIR"; [ "$side" = B ] && dir="$B_DIR"
 		log "oracles: $side"
-		make --no-print-directory test-gl-web GL4ES_DIR="$dir" \
+		make --no-print-directory test-web-gl GL4ES_DIR="$dir" \
 			GL_TESTS_WEB_BINDIR="$OUT/$side-gl-tests" GL_TESTS_WEB_JSON="$OUT/oracles-$side.json" \
 			>"$OUT/oracles-$side.log" 2>&1 || true
 		[ -f "$OUT/oracles-$side.json" ] || { echo "gl4es-ab: oracle run $side failed, see $OUT/oracles-$side.log" >&2; exit 1; }
@@ -191,7 +191,7 @@ fi
 	lane render && echo '<li><a href="render/report.html">render bench (time + pixel oracles)</a></li>'
 	echo '</ul>'
 	if [ -f "$OUT/oracles.txt" ]; then
-		echo '<h2>oracles (make test-gl-web)</h2><pre>'
+		echo '<h2>oracles (make test-web-gl)</h2><pre>'
 		sed 's/&/\&amp;/g; s/</\&lt;/g' "$OUT/oracles.txt"
 		echo '</pre>'
 	fi

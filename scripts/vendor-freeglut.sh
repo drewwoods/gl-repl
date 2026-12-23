@@ -31,7 +31,7 @@
 #
 # After vendoring, the next `make` rebuilds the static library automatically:
 # the Makefile's libglut.a rule depends on VENDORED.txt (rewritten below), so a
-# re-vendor marks the lib stale and relinks its consumers. `make freeglut-clean`
+# re-vendor marks the lib stale and relinks its consumers. `make clean-freeglut`
 # forces a full from-scratch rebuild. Also update the pinned SHA noted in
 # docs/THIRD_PARTY_LICENSES.md.
 
@@ -78,7 +78,7 @@ NOTES
   third_party/freeglut/VENDORED.txt for reproducibility.
 
   The next `make` after re-vendoring rebuilds libglut.a and relinks
-  automatically (VENDORED.txt is a Makefile prerequisite); `make freeglut-clean`
+  automatically (VENDORED.txt is a Makefile prerequisite); `make clean-freeglut`
   forces a full from-scratch rebuild. Also update the pinned SHA in
   docs/THIRD_PARTY_LICENSES.md.
 HELPTEXT
@@ -150,7 +150,7 @@ Produced by:
 Do NOT edit the vendored tree by hand; re-run the command above (with a
 different <ref>, or FREEGLUT_REPO, to update) instead. The Makefile's
 libglut.a rule depends on this file, so the next \`make\` rebuilds the
-static library from the new source and relinks; \`make freeglut-clean\`
+static library from the new source and relinks; \`make clean-freeglut\`
 forces a full from-scratch rebuild.
 EOF
 
@@ -158,5 +158,5 @@ echo
 echo "Vendored freeglut -> third_party/freeglut (sha $SHA)"
 echo "Reminders:"
 echo "  - the next 'make' auto-rebuilds libglut.a and relinks (VENDORED.txt is"
-echo "    a prereq); 'make freeglut-clean' forces a full from-scratch rebuild"
+echo "    a prereq); 'make clean-freeglut' forces a full from-scratch rebuild"
 echo "  - update the pinned SHA in docs/THIRD_PARTY_LICENSES.md"

@@ -1041,7 +1041,7 @@ static void extract_frame(void) {
         feedback_to_world(buf, n, fit, g_view_mat);
 
     /* A path with no recognized extension means "both", which is what the
-     * `make extract` target uses: one capture, two files, guaranteed to
+     * `make run-extract` target uses: one capture, two files, guaranteed to
      * describe the same frame. Running the app twice would not be -- anything
      * animated moves between them. */
     int want_ply = path_ends_with(g_extract_path, ".ply");
@@ -1134,7 +1134,7 @@ static void extract_write(FILE *log, const char *path, const float *buf, int n,
                         "MAX_EDITOR_COMMANDS (1024), and auto_normals\n"
                         "!! expands it further at load (measured 1.1x-2.0x, "
                         "worse for independent quads).\n"
-                        "!! Either build `make gl-repl-unchained` (32768), or "
+                        "!! Either build `make build-gl-repl-unchained` (32768), or "
                         "narrow the capture with\n"
                         "!! GLPROBE_BATCH=<n> (one object) / "
                         "GLPROBE_MAX_TRIS=<n>.\n", es.lines_written);

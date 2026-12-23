@@ -6,7 +6,7 @@
  * GLUT/glut.h) does not. Include it here so every TU that uses this shim
  * sees NULL on both paths; otherwise a render3d TU that includes only
  * <math.h> compiles under the default freeglut build yet fails the
- * `make glut` framework build (axes.c / grid.c / postprocess_filter.c). */
+ * `make build-gl-repl-glut` framework build (axes.c / grid.c / postprocess_filter.c). */
 #include <stddef.h>
 
 #if defined(__APPLE__)
@@ -31,7 +31,7 @@
 /* macOS Cmd-key modifier bit. freeglut's Cocoa backend (the vendored
  * third_party/freeglut we build on macOS) sets GLUT_ACTIVE_SUPER when Cmd is
  * held and declares it in <GL/freeglut_ext.h>. The Apple GLUT framework
- * (`make glut`), X11/Linux and the GL stubs don't ship the constant, so
+ * (`make build-gl-repl-glut`), X11/Linux and the GL stubs don't ship the constant, so
  * mirror freeglut's own value here rather than defining it away: one bit
  * number project-wide means a scripted or test modifier mask spells Cmd the
  * same on every build, and the SUPER -> Ctrl aliasing in
@@ -46,7 +46,7 @@
 /* High-resolution stroke font constants. Vendored freeglut defines
  * GLUT_STROKE_ROMAN_HI and GLUT_STROKE_MONO_ROMAN_HI in <GL/freeglut_std.h>
  * for Catmull-Rom spline stroke rendering. When building against Apple GLUT
- * (`make glut`) or a system freeglut lacking these extensions, fall back to the
+ * (`make build-gl-repl-glut`) or a system freeglut lacking these extensions, fall back to the
  * standard stroke font pointers so code paths referencing the hi-res variants
  * compile and run without modification. */
 #ifndef GLUT_STROKE_ROMAN_HI

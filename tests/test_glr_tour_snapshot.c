@@ -8,7 +8,7 @@
  * program is left dirty and rebuilds to a non-empty program, and that a NULL
  * restore is a safe no-op.
  *
- * Runs under GL stubs (make test-stubs) and links CORE_TEST_OBJS.
+ * Runs under GL stubs (make test) and links CORE_TEST_OBJS.
  */
 #include "app/glr_tour_snapshot.h"
 #include "app/glr_ctrl.h"

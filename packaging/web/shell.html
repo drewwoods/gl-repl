@@ -528,7 +528,7 @@
       // Off unless deliberately switched on. The endpoint arrives from the
       // meta above, which scripts/web-stamp-build.sh fills from
       // GLR_ANALYTICS_ENDPOINT and leaves EMPTY by default. A local
-      // `make web`, a fork's CI, and anyone self-hosting the artifact
+      // `make build-web`, a fork's CI, and anyone self-hosting the artifact
       // therefore make no requests whatsoever - the object below still
       // exists (so callers need no guard) and drops everything.
       //

@@ -14,26 +14,26 @@ hand when something breaks*.
 
 ```bash
 make test                      # the gate: checks + whole suite vs GL stubs
-make test-stubs                # same suite, skipping nothing, NO_SAN=1 default
+make test SKIP_CHECKS=1        # just the suite
 make test NO_SAN=0             # ...with ASan + UBSan
 make test-msan                 # MemorySanitizer (Linux/Clang)
 make test-scenes               # opt-in tests/scenes corpora (export + cc each)
 make test-web                  # the same binaries as wasm under node
-make gl-tests                  # the five tests that need a real GL context
+make test-gl                   # the five tests that need a real GL context
 make test-full                 # all of the above plus demos and benchmarks
 ```
 
-One binary at a time — every test has a `run-` target with dashes for
-underscores, and `ARGS` passes flags through:
+One test at a time — `make test-<name>` builds and runs `tests/test_<name>.c`
+(dashes for underscores), and `ARGS` passes flags through:
 
 ```bash
-make run-test-repl-core-parse
-make run-test-repl-core-examples ARGS='--dump-index 2'
-make run-test-export-trace-parity ARGS='--full --keep-traces'
+make test-repl-core-parse
+make test-repl-core-examples ARGS='--dump-index 2'
+make test-export-trace-parity ARGS='--full --keep-traces'
 ```
 
 Other knobs: `TEST_JOBS=N` caps runner parallelism (default: all at once),
-`TEST_VERBOSE=1` (or `make test-detailed`) turns on per-example export/compile
+`TEST_VERBOSE=1` turns on per-example export/compile
 logging, `TEST_LOG_DIR` relocates the per-binary logs (default
 `build/test-logs/run-$$`), `NO_COLOR` drops ANSI output. Binaries land in
 `$(BINDIR)`; the runner is [`scripts/run-tests.sh`](../scripts/run-tests.sh).
@@ -55,10 +55,10 @@ trace lines, and a unified `diff(1)` of the two traces so you can see *when in
 time* the divergence started.
 
 ```bash
-make run-test-export-trace-parity ARGS='--help'
-make run-test-export-trace-parity ARGS='--full'            # every built-in example
-make run-test-export-trace-parity ARGS='--scenes-dir tests/scenes/general'
-make run-test-export-trace-parity ARGS='--keep-traces'     # keep .repl.tr / .child.tr on FAIL
+make test-export-trace-parity ARGS='--help'
+make test-export-trace-parity ARGS='--full'            # every built-in example
+make test-export-trace-parity ARGS='--scenes-dir tests/scenes/general'
+make test-export-trace-parity ARGS='--keep-traces'     # keep .repl.tr / .child.tr on FAIL
 ```
 
 Buckets are `PASS` / `FAIL` / `XFAIL` / `XPASS`; the expected-failure list is
@@ -90,13 +90,13 @@ announced by a `--- … ---` banner:
    built-in one.
 
 ```bash
-make run-test-repl-core-examples ARGS='--help'
-make run-test-repl-core-examples ARGS='--show-mismatch'   # context diff around a text mismatch
-make run-test-repl-core-examples ARGS='--dump-index 7'    # one example's panel text to stdout
-make run-test-repl-core-examples ARGS='--keep-temp'       # leave the exported .c files behind
-make run-test-repl-core-examples ARGS='--scenes-dir tests/scenes/general'
-REPL_SCENE_CORPUS=1 make run-test-repl-core-examples            # the standard corpora
-make rebuild-golden                                            # = --update-golden, all fixtures
+make test-repl-core-examples ARGS='--help'
+make test-repl-core-examples ARGS='--show-mismatch'   # context diff around a text mismatch
+make test-repl-core-examples ARGS='--dump-index 7'    # one example's panel text to stdout
+make test-repl-core-examples ARGS='--keep-temp'       # leave the exported .c files behind
+make test-repl-core-examples ARGS='--scenes-dir tests/scenes/general'
+REPL_SCENE_CORPUS=1 make test-repl-core-examples        # the standard corpora
+make gen-golden                                        # = --update-golden, all fixtures
 ```
 
 The banners and progress lines print unconditionally — before they existed the
@@ -110,9 +110,8 @@ quiet about it.
 
 Environment: `REPL_SCENE_CORPUS=1`, `REPL_EXPORT_VERBOSE=1`,
 `REPL_EXPORT_KEEP_TEMP=1`, `REPL_EXPORT_CC`, `REPL_EXPORT_COMPILE_CFLAGS`,
-`NO_COLOR`. Regenerating goldens needs a **debug** build
-(`make test_repl_core_examples BUILD=debug` first) — the `run-` targets
-otherwise give you release.
+`NO_COLOR`. Regenerating goldens needs a **debug** build:
+`make gen-golden BUILD=debug`.
 
 A corpus scene is walked only if `catalog.ini` lists it; an unlisted `.glr`
 in the directory is silently ignored, so check the scene count if a new
@@ -157,7 +156,7 @@ differential oracles** — `test_attrib_bits_gl` (does `attrib_bits.c`'s cell→
 table match what `glPushAttrib`/`glPopAttrib` really saves?) and
 `test_gl_state_inspector_gl` (does the pure state fold model the driver?) —
 answer "is our model of GL wrong?" rather than "did we regress?". Both need
-`make gl-tests` (a display, or `FREEGLUT_OSMESA=1`).
+`make test-gl` (a display, or `FREEGLUT_OSMESA=1`).
 
 ## Layout
 
@@ -338,7 +337,7 @@ explicit flag replaces the `REPL_SCENE_CORPUS` set rather than adding to it.
 3. If it needs a real GL context, put it in `GL_TEST_BINS` instead, and name it
    `*_gl.c`.
 4. If it calls a GL/GLU/GLUT symbol the stubs lack, extend the matching header
-   under `gl-stubs/include/`, then verify `make test-stubs`,
+   under `gl-stubs/include/`, then verify `make test`,
    `make gl-repl USE_GL_STUBS=1`, and `make gl-repl`.
 5. Never call `repl_save_default_output()` — it writes `./output.c` into the
    repo root, and `check-no-test-default-output` fails the build for it.

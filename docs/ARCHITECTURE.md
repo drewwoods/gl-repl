@@ -1901,7 +1901,7 @@ becomes input text when an input selection or insert mode can receive it.
 Backend selection is compile-time, in [`glr_clipboard.c`](../src/app/glr_clipboard.c) alone: freeglut's
 `glutSetClipboardString`/`glutGetClipboardString` under `GLUT_HAS_CLIPBOARD`
 (implemented on the vendored fork's Cocoa backend; the others return an empty
-clipboard until theirs lands), `pbcopy`/`pbpaste` on the `make glut`
+clipboard until theirs lands), `pbcopy`/`pbpaste` on the `make build-gl-repl-glut`
 Apple-framework build, and none on web - where the clipboard arrives as DOM
 events through [`glr_web_io.c`](../src/app/glr_web_io.c) and no bridge is installed at all.
 
@@ -2502,7 +2502,7 @@ section retains the ownership decisions and implementation constraints.
 renders into a CPU buffer with no window system at all (no Cocoa/GLX/X11) - a
 software (llvmpipe/swrast) **compatibility** context, so fixed-function GL, the
 GLUT solids, GLU tessellation, and `glRenderMode(GL_FEEDBACK)` all work. This is
-the load-bearing path for headless CI: the real-GL tests (`make gl-tests`) and
+the load-bearing path for headless CI: the real-GL tests (`make test-gl`) and
 `--export-ply` run with no display, and pixel readback is byte-identical to a
 native render.
 
@@ -2641,7 +2641,7 @@ every source keeps its own filename order:
 2. **Bundled-beside-the-executable.** `<exe>/../Resources/assets`, with
    the executable path from `executable_dir()` (`_NSGetExecutablePath` on
    macOS, `/proc/self/exe` on Linux). This is the macOS `.app` case:
-   `make app` copies `assets/sample.mp3` into `Contents/Resources/assets/`,
+   `make build-app` copies `assets/sample.mp3` into `Contents/Resources/assets/`,
    so a Finder-launched bundle (cwd `/`, where source 1 finds nothing)
    still has music. The bundle subfolder name is fixed; the
    override does not change it.
@@ -3051,7 +3051,7 @@ When emitting a custom helper (`label`, `rand2`, scratch arrays, tess):
 
 ```bash
 make gl-repl           # must be clean (no new warnings)
-make test-stubs       # all tests must pass
+make test       # all tests must pass
 make gl-repl USE_GL_STUBS=1   # verify stub build still links if step 6 changed
 
 # Spot-check the new command end-to-end:

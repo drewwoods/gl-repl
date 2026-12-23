@@ -68,7 +68,7 @@ this module with a **non-REPL** geometry callback - a single
 `glutSolidTeapot` - wrapped in a small interactive shell.
 
 ```bash
-make render3d-demo     # opens a window: "render3d teapot demo"
+make build-demo-render3d     # opens a window: "render3d teapot demo"
 ./render3d_demo        # drag = orbit/pan, wheel = zoom, ? = on-screen controls
 ```
 
@@ -85,17 +85,17 @@ contract by example - `build_config()` shows exactly which [`Render3dRenderConfi
 fields must be set (e.g. the grid step tables, or the renderer's grid loop
 never terminates).
 
-### Hot reload: `make render3d-hot`
+### Hot reload: `make build-demo-render3d-hot`
 
 ```bash
-make render3d-hot      # builds render3d_hot_demo + the reloadable library
+make build-demo-render3d-hot      # builds render3d_hot_demo + the reloadable library
 ./render3d_hot_demo    # then edit any src/render3d/*.c and save - it reloads live
 ```
 
 Same teapot harness, but the `src/render3d` subtree is compiled into a shared
 library the host `dlopen()`s instead of static-linking. The running host polls
 the source tree; on a save it rebuilds just that library (`make
-render3d-hot-lib`) and re-`dlopen()`s a fresh copy, so `grid.c` / `backdrop.c`
+internal-render3d-hot-lib`) and re-`dlopen()`s a fresh copy, so `grid.c` / `backdrop.c`
 / [`lights.c`](lights.c) / [`render.c`](render.c) can be tweaked and seen **without relaunching**. The
 HUD shows a `Hot  reloads=N  last build=ok/FAILED` line; a build error keeps the
 last good module loaded.

@@ -32,7 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* --- Hot reload (opt-in, RENDER3D_HOT_RELOAD=1 via `make render3d-hot`) --
+/* --- Hot reload (opt-in, RENDER3D_HOT_RELOAD=1 via `make build-demo-render3d-hot`) --
  *
  * When enabled, the src/render3d subtree is not linked into this binary; it
  * lives in a shared library the host dlopen()s. The host watches the render3d
@@ -40,7 +40,7 @@
  * so the module can be tweaked live. Every render3d_* call site below routes
  * through a function pointer resolved from the library (the macros further
  * down), while all demo state (camera/view/grid/lights/backdrop) stays in this
- * TU and survives the reload untouched. See the render3d-hot Makefile block. */
+ * TU and survives the reload untouched. See the build-demo-render3d-hot Makefile block. */
 #if RENDER3D_HOT_RELOAD
 #include <dlfcn.h>
 #include <dirent.h>
@@ -806,7 +806,7 @@ int main(int argc, char **argv) {
      * arm the watcher against the current source state so we only rebuild on
      * an actual edit. */
     if (!hot_load()) {
-        fprintf(stderr, "[hot] initial load of %s failed - run `make render3d-hot` first\n",
+        fprintf(stderr, "[hot] initial load of %s failed - run `make build-demo-render3d-hot` first\n",
                 RENDER3D_HOT_LIB_PATH);
         return 1;
     }

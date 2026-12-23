@@ -25,7 +25,7 @@
 #include "support/cpuprof.h"   /* PROF_FLATTEN_* sub-phase timing */
 #include "config.h"        /* REPL_STATUS_TEXT_MAX */
 
-/* Overridable so a capacity-raised build (`make gl-repl-unchained`) does not
+/* Overridable so a capacity-raised build (`make build-gl-repl-unchained`) does not
  * simply trade the MAX_EDITOR_COMMANDS ceiling for this one: a document large
  * enough to need that target can exhaust the default budget on straight-line
  * geometry alone. Pure work counter, no storage -- raising it costs nothing

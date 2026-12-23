@@ -8,7 +8,7 @@ This project includes tools to automatically generate visual call graphs of the 
 
 ```bash
 # Interactive, searchable, zoomable - handles unlimited edges
-make callgraph-html ENTRY=imrepl_ctrl_display_frame
+make gen-callgraph-html ENTRY=imrepl_ctrl_display_frame
 open callgraph-imrepl_ctrl_display_frame.html
 ```
 
@@ -23,7 +23,7 @@ open callgraph-imrepl_ctrl_display_frame.html
 
 ```bash
 # Generate DOT format, render to SVG/PNG with Graphviz
-make callgraph-graphviz ENTRY=imrepl_ctrl_display_frame
+make gen-callgraph-graphviz ENTRY=imrepl_ctrl_display_frame
 
 # Render to SVG (better for complex graphs than Mermaid)
 dot -Tsvg callgraph-imrepl_ctrl_display_frame.dot -o callgraph.svg
@@ -43,7 +43,7 @@ sfdp -Tsvg callgraph-imrepl_ctrl_display_frame.dot -o callgraph.svg    # scalabl
 
 ```bash
 # Generate Mermaid diagram for specific entry point
-make callgraph-static-entry ENTRY=render3d_draw_scene
+make gen-callgraph-entry ENTRY=render3d_draw_scene
 ```
 
 **Why choose this:**
@@ -56,10 +56,10 @@ make callgraph-static-entry ENTRY=render3d_draw_scene
 
 ```bash
 # Collapse function calls to file -> file edges
-make callgraph-files
+make gen-callgraph-files
 
 # Or focus on one entry path
-make callgraph-files ENTRY=imrepl_ctrl_display_frame
+make gen-callgraph-files ENTRY=imrepl_ctrl_display_frame
 ```
 
 **Why choose this:**
@@ -73,7 +73,7 @@ make callgraph-files ENTRY=imrepl_ctrl_display_frame
 
 ```bash
 # Profile execution and generate call graph
-make callgraph-profile PROG="./gl-repl output.c"
+make gen-callgraph-profile PROG="./gl-repl output.c"
 ```
 
 **Why choose this:**
@@ -87,15 +87,15 @@ If you hit `Maximum text size in diagram exceeded`:
 
 ```bash
 # Option 1: Use interactive HTML (NO limits)
-make callgraph-html ENTRY=repl_eval_expr
+make gen-callgraph-html ENTRY=repl_eval_expr
 open callgraph-repl_eval_expr.html
 
 # Option 2: Use Graphviz (better scaling)
-make callgraph-graphviz
+make gen-callgraph-graphviz
 sfdp -Tsvg callgraph-full.dot -o callgraph.svg
 
 # Option 3: Focus on smaller entry points
-make callgraph-static-entry ENTRY=flatten_range
+make gen-callgraph-entry ENTRY=flatten_range
 ```
 
 ## Output Formats Comparison
@@ -112,7 +112,7 @@ make callgraph-static-entry ENTRY=flatten_range
 
 ### Interactive HTML (Recommended)
 ```bash
-make callgraph-html ENTRY=imrepl_ctrl_display_frame
+make gen-callgraph-html ENTRY=imrepl_ctrl_display_frame
 open callgraph-imrepl_ctrl_display_frame.html
 ```
 - Click nodes to highlight connections
@@ -124,7 +124,7 @@ open callgraph-imrepl_ctrl_display_frame.html
 ### Graphviz to SVG/PNG
 ```bash
 # Generate DOT
-make callgraph-graphviz ENTRY=imrepl_ctrl_display_frame
+make gen-callgraph-graphviz ENTRY=imrepl_ctrl_display_frame
 
 # Render to SVG (recommended for large graphs)
 sfdp -Tsvg callgraph-imrepl_ctrl_display_frame.dot -o graph.svg
@@ -138,20 +138,20 @@ neato -Tsvg callgraph-imrepl_ctrl_display_frame.dot -o graph.svg   # spring layo
 ```
 
 ### Mermaid Online
-1. Generate: `make callgraph-static-entry ENTRY=render3d_draw_scene`
+1. Generate: `make gen-callgraph-entry ENTRY=render3d_draw_scene`
 2. Go to [https://mermaid.live](https://mermaid.live)
 3. Paste contents of `.mmd` file
 4. (Only works for graphs with < 500 edges)
 
 ## Understanding the Output
 
-### Static Call Graphs (`callgraph-static*`)
+### Static Call Graphs (`gen-callgraph-static`, `gen-callgraph-entry`)
 - **Nodes** = Functions in the code
 - **Edges** = Direct function calls
 - **Nodes include**: library functions (strlen, printf, etc.), GL calls, internal functions
 - **Useful for**: Understanding overall architecture, finding call chains, documentation
 
-### Profile-Based Call Graphs (`callgraph-profile`)
+### Profile-Based Call Graphs (`gen-callgraph-profile`)
 - **Shows actual execution**: Only includes functions that were called during the run
 - **Timing data available**: Can see hot paths (frequently called functions)
 - **Smaller graphs**: Easier to understand what *actually* executes vs what *could* execute
@@ -162,7 +162,7 @@ neato -Tsvg callgraph-imrepl_ctrl_display_frame.dot -o graph.svg   # spring layo
 ### Example 1: Explore Large Program Interactively
 ```bash
 # Generate interactive HTML for the entire program (all 400+ functions)
-make callgraph-html
+make gen-callgraph-html
 
 # Open in browser - click nodes to highlight, search for functions
 open callgraph-full.html
@@ -171,7 +171,7 @@ open callgraph-full.html
 ### Example 2: Understand a Large Entry Point
 ```bash
 # Main display loop - huge graph with 200+ edges
-make callgraph-graphviz ENTRY=imrepl_ctrl_display_frame
+make gen-callgraph-graphviz ENTRY=imrepl_ctrl_display_frame
 
 # Render with good layout algorithm for large graphs
 sfdp -Tsvg callgraph-imrepl_ctrl_display_frame.dot -o display-frame.svg
@@ -180,7 +180,7 @@ sfdp -Tsvg callgraph-imrepl_ctrl_display_frame.dot -o display-frame.svg
 ### Example 3: Focus on Core Rendering
 ```bash
 # Render3d rendering pipeline
-make callgraph-static-entry ENTRY=render3d_draw_scene
+make gen-callgraph-entry ENTRY=render3d_draw_scene
 
 # This has ~50 edges, works fine in Mermaid
 cat callgraph-render3d_draw_scene.mmd
@@ -190,16 +190,16 @@ cat callgraph-render3d_draw_scene.mmd
 ### Example 3b: Match the Module Guide More Closely
 ```bash
 # File-level architecture from the main frame controller
-make callgraph-files ENTRY=imrepl_ctrl_display_frame
+make gen-callgraph-files ENTRY=imrepl_ctrl_display_frame
 
 # Or the broader reachable file graph
-make callgraph-files
+make gen-callgraph-files
 ```
 
 ### Example 3c: Try a Different Subgraph Layout
 ```bash
 # Override the default MODULES.md-oriented grouping
-make callgraph-files \
+make gen-callgraph-files \
   CALLGRAPH_FILES_GROUP_CONFIG=path/to/your-groups.json
 ```
 
@@ -208,18 +208,18 @@ The default subgraph config lives at `scripts/callgraph_file_groups.json`.
 ### Example 4: Parser Deep-Dive
 ```bash
 # Expression evaluator (focused, manageable size)
-make callgraph-html ENTRY=repl_eval_expr
+make gen-callgraph-html ENTRY=repl_eval_expr
 open callgraph-repl_eval_expr.html
 
 # Or render to publication-quality SVG
-make callgraph-graphviz ENTRY=repl_eval_expr
+make gen-callgraph-graphviz ENTRY=repl_eval_expr
 neato -Tsvg callgraph-repl_eval_expr.dot -o expr-eval.svg
 ```
 
 ### Example 5: Performance Analysis
 ```bash
 # Profile actual execution with a specific test
-make callgraph-profile PROG="./test_render3d_render"
+make gen-callgraph-profile PROG="./test_render3d_render"
 
 # Shows only what actually ran (smaller than static analysis)
 ```
@@ -227,7 +227,7 @@ make callgraph-profile PROG="./test_render3d_render"
 ### Example 6: Remove Noise for Documentation
 ```bash
 # Full graph, no stdlib/GL functions
-make callgraph-graphviz
+make gen-callgraph-graphviz
 
 # Generate SVG with filtering applied
 cflow $(SRCS) | python3 scripts/cflow_to_graphviz.py --no-stdlib --no-gl > clean.dot
@@ -239,7 +239,7 @@ sfdp -Tsvg clean.dot -o callgraph-clean.svg
 ### Required
 - **cflow** - Parses C source code for function calls
   - Install: `brew install cflow` (macOS) or `apt-get install cflow` (Linux)
-  - Needed for: `callgraph-static*`, `callgraph-graphviz`, `callgraph-html`
+  - Needed for: `gen-callgraph-static`, `gen-callgraph-entry`, `gen-callgraph-graphviz`, `gen-callgraph-html`
 
 ### Optional but Recommended
 - **Graphviz** - Graph rendering engine
@@ -250,7 +250,7 @@ sfdp -Tsvg clean.dot -o callgraph-clean.svg
 ### For Runtime Profiling  
 - **Valgrind** with callgrind tool
   - Install: `brew install valgrind` (macOS) or `apt-get install valgrind` (Linux)
-  - Needed for: `callgraph-profile`
+  - Needed for: `gen-callgraph-profile`
 
 ### For Visualization
 - **Browser** (for interactive HTML) - no install needed
@@ -319,7 +319,7 @@ brew install graphviz        # macOS
 apt-get install graphviz     # Linux
 ```
 
-### "valgrind not found" (for `make callgraph-profile`)
+### "valgrind not found" (for `make gen-callgraph-profile`)
 ```bash
 brew install valgrind        # macOS
 apt-get install valgrind     # Linux
@@ -328,13 +328,13 @@ apt-get install valgrind     # Linux
 ### "Maximum text size in diagram exceeded" with Mermaid
 **Solution:** Use interactive HTML instead - it has no size limits:
 ```bash
-make callgraph-html ENTRY=your_function
+make gen-callgraph-html ENTRY=your_function
 open callgraph-*.html
 ```
 
 Or use Graphviz for high-quality rendering:
 ```bash
-make callgraph-graphviz ENTRY=your_function
+make gen-callgraph-graphviz ENTRY=your_function
 sfdp -Tsvg callgraph-*.dot -o graph.svg
 ```
 
@@ -354,7 +354,7 @@ sfdp -Tsvg ...   # scalable force-directed, best for large graphs
 
 ### HTML file is slow to load/interact
 The HTML file has all ~400+ nodes cached. If it's slow:
-- Use a specific entry point instead of the full graph: `make callgraph-html ENTRY=func_name`
+- Use a specific entry point instead of the full graph: `make gen-callgraph-html ENTRY=func_name`
 - Or use a filtered DOT: `cflow *.c | python3 scripts/cflow_to_graphviz.py --no-stdlib > small.dot`
 
 ### Graph visualization changes layout every time
@@ -369,28 +369,28 @@ neato -Tsvg -Gseed=42 callgraph.dot -o graph.svg
 ### Architecture Documentation
 Generate call graphs of key entry points to document module interactions:
 ```bash
-make callgraph-static-entry ENTRY=repl_parse_and_normalize  # Parser pipeline
-make callgraph-static-entry ENTRY=flatten_commands          # Flatten/expand
-make callgraph-static-entry ENTRY=repl_execute_program      # Execution engine
+make gen-callgraph-entry ENTRY=repl_parse_and_normalize  # Parser pipeline
+make gen-callgraph-entry ENTRY=flatten_commands          # Flatten/expand
+make gen-callgraph-entry ENTRY=repl_execute_program      # Execution engine
 ```
 
 ### Performance Analysis
 Profile a specific scenario to find hot paths:
 ```bash
-make callgraph-profile PROG="./gl-repl examples/animated_ring.c"
+make gen-callgraph-profile PROG="./gl-repl examples/animated_ring.c"
 ```
 
 ### Code Review
 Understand what a change affects:
 ```bash
 # Before refactoring render3d_draw_scene
-make callgraph-static-entry ENTRY=render3d_draw_scene
+make gen-callgraph-entry ENTRY=render3d_draw_scene
 ```
 
 ### Module Testing
 Trace which functions are actually exercised by tests:
 ```bash
-make callgraph-profile PROG="./test_render3d_render"
+make gen-callgraph-profile PROG="./test_render3d_render"
 ```
 
 ## Integration with MODULES.md

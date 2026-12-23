@@ -24,7 +24,7 @@ editor exclusion).
 ## Build & run
 
 ```bash
-make repl-live-demo            # real GL
+make build-demo-repl-live            # real GL
 ./repl_live_demo               # default INI (repl_live_demo.ini, or the bundled
                                # tools/repl_live_demo/repl_live_demo.ini)
 ./repl_live_demo my.ini        # explicit INI
@@ -34,7 +34,7 @@ make repl-live-demo            # real GL
 ./repl_live_demo --dump-code s.glr        # round-trip the scene to stdout, exit
 ./repl_live_demo --dump-code s.glr | diff - s.glr    # ...and check the diff
 
-make repl-live-demo USE_GL_STUBS=1   # headless build; runs the import path in
+make build-demo-repl-live USE_GL_STUBS=1   # headless build; runs the import path in
                                      # main() and prints diagnostics, then exits
                                      # (handy as a scene "does it parse?" check)
 ```

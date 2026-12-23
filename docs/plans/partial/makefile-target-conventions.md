@@ -3,12 +3,38 @@
 **Status: partial.** Steps 1-4 of the sequencing in §6 landed 2026-08-19
 (commits `build: one help doc per Make target, guarded`, `build: generate make
 help from the Makefile itself`, `build: derive .PHONY from the target docs`,
-`build: make report shape and check-skipping axes, not targets`). Steps 5-6 --
-the `PLATFORM`/`GL_BACKEND` sugar and the verb renames with their grammar
-guard -- are **deferred on purpose**: the plan itself calls them optional, and
-they carry the ~150-file reference blast radius that steps 1-4 do not. The
-text below §1 is the original proposal, unedited; this section records what
-landed and where the implementation deviated from it.
+`build: make report shape and check-skipping axes, not targets`). Step 6, the verb
+renames, landed 2026-12-23 in the wider form described next. Step 5, the
+`PLATFORM`/`GL_BACKEND` sugar, is still **deferred on purpose**. The text below
+§1 is the original proposal, unedited; this section records what landed and
+where the implementation deviated from it.
+
+### The renames (step 6, landed 2026-12-23)
+
+The ratchet held the line but did not fix the problem it was built around. By
+December it exempted 27 `ROOT_TARGETS` and 28 `LEGACY_TARGETS`, and
+`help-details` printed 56 of the 101 non-guard targets under "general". The
+cause was one missing verb: nothing in the grammar meant "build this", so every
+artifact had to be an exception.
+
+- **`build-` is a verb**, and there is no exemption list. `all` and `gl-repl`
+  stand alone (`UNPREFIXED_TARGETS`); `ROOT_TARGETS`, `LEGACY_TARGETS` and
+  `DEPRECATED_ALIASES` are gone.
+- **This reverses two decisions below.** §7 dropped the demo rename because a
+  `demo-` verb would have to launch windows; `build-demo-*` says exactly what
+  the targets do. §2 called the artifact roots permanent.
+- **`make help-<word>` matches any segment**, not just the first. That is the
+  answer to verb-first's weakness: `make help-web` lists the web targets of
+  every verb.
+- **`test-<name>` builds and runs the test.** It used to only link it, and
+  `run-test-<name>` / `run-test_<name>` ran it. `bench-repl` and
+  `bench-extedit` run for the same reason. `test-stubs` was what `test`
+  forwarded to, so it folded into `test`.
+- **Old names fail with the new one** ([`scripts/make-renamed.mk`](../../../scripts/make-renamed.mk))
+  instead of forwarding, which replaces the three alias buckets of §2. The file
+  is temporary; delete it with its `include`.
+- §2's `KIND=` and `ICON=` operands were not adopted: `gen-callgraph-html`
+  tab-completes and shows up in help, `gen-callgraph KIND=html` does neither.
 
 ### What landed
 

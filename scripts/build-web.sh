@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # build-web.sh - cold-start entry point for the Emscripten/wasm web build:
 # sources emsdk, fetches/builds gl4es + GLU (scripts/web-deps.sh), then
-# builds via `make web`. If emsdk is already activated in your shell, you
-# can skip this and just run `make web` / `make web-serve` directly.
+# builds via `make build-web`. If emsdk is already activated in your shell, you
+# can skip this and just run `make build-web` / `make run-web` directly.
 #
 #   scripts/build-web.sh [--serve]
 #
-# --serve   Run `make web-serve` after a successful build (opt-in; a plain
+# --serve   Run `make run-web` after a successful build (opt-in; a plain
 #           build never blocks on a server).
 set -euo pipefail
 
@@ -20,7 +20,7 @@ for arg in "$@"; do
 		--serve) SERVE=1 ;;
 		-h|--help)
 			echo "Usage: $(basename "$0") [--serve]"
-			echo "  --serve   Run 'make web-serve' after a successful build."
+			echo "  --serve   Run 'make run-web' after a successful build."
 			exit 0
 			;;
 		*)
@@ -48,8 +48,8 @@ fi
 
 cd "${ROOT_DIR}"
 "${SCRIPT_DIR}/web-deps.sh"
-emmake make web
+emmake make build-web
 
 if [[ "${SERVE}" -eq 1 ]]; then
-	make web-serve
+	make run-web
 fi

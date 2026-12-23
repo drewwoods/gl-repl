@@ -31,7 +31,7 @@
  * are held on-palette by scripts/check/check-palette.py (file-level
  * ratchet baseline in scripts/baselines/palette-coverage.txt), which
  * also cross-checks the examples/README.md table against this header.
- * `make palette-list` prints the anchors as floats + hex for SVG/doc
+ * `make show-palette` prints the anchors as floats + hex for SVG/doc
  * work.
  *
  * Deliberately NOT here: the 2D UI chrome theme (src/ui/core/theme.h,

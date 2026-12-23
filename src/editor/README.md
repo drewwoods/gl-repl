@@ -43,8 +43,8 @@ code-panel adapter, menu bar, [`UiRenderSnapshot`](../ui/app/snapshot.h#L108), [
 part of the full app composition, not the generic editor proof.
 
 ```bash
-make editor-demo                # real GL: opens a minimal text-editor window
-make editor-demo USE_GL_STUBS=1 # headless link-only smoke test (no GL dev libs)
+make build-demo-editor                # real GL: opens a minimal text-editor window
+make build-demo-editor USE_GL_STUBS=1 # headless link-only smoke test (no GL dev libs)
 ```
 
 In the real-GL window: typing inserts characters via `edit_op_type_char`,

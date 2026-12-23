@@ -83,7 +83,7 @@ void glr_clipboard_write_text(const char *text) {
 
 #elif defined(GLR_CLIPBOARD_BACKEND_PB)
 
-/* `make glut` links the Apple GLUT framework, which has no clipboard API --
+/* `make build-gl-repl-glut` links the Apple GLUT framework, which has no clipboard API --
  * shell out the way this file's caller used to before freeglut grew one. */
 
 char *glr_clipboard_read_text(char *err, int err_sz) {

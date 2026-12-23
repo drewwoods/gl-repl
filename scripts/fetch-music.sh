@@ -13,7 +13,7 @@
 #
 # Two modes:
 #   explicit (default)  Always contacts the release; a failure is an error.
-#                       This is what `make fetch-music` runs.
+#                       This is what `make install-music` runs.
 #   --auto              The build hook (`make gl-repl`). Asks once, remembers
 #                       the answer, re-downloads nothing that is already here,
 #                       and never exits non-zero - a music pack is optional and
@@ -133,7 +133,7 @@ if [ "$AUTO" = "1" ]; then
         fi
         if [ -z "$process_group" ] \
            || [ "$process_group" != "$foreground_group" ]; then
-            echo "fetch-music: skipping music download (non-interactive build; run 'make fetch-music')" >&2
+            echo "fetch-music: skipping music download (non-interactive build; run 'make install-music')" >&2
             exit 0
         fi
         printf 'Download the optional gl-repl music pack (~94 MB) from release %s? [Y/n] ' "$TAG" >&2
@@ -148,7 +148,7 @@ if [ "$AUTO" = "1" ]; then
         case "$reply" in
             [Nn]*)
                 state_put no "$(manifest_of "$DEST")" "$(track_count "$DEST")"
-                echo "fetch-music: skipped and remembered — 'make fetch-music' pulls it later." >&2
+                echo "fetch-music: skipped and remembered — 'make install-music' pulls it later." >&2
                 exit 0
                 ;;
         esac
@@ -197,7 +197,7 @@ if ! download; then
         # Offline, rate-limited, no such release: all fine. The app runs
         # without music, and the build must not care.
         echo "fetch-music: download failed — continuing without the music pack." >&2
-        echo "fetch-music: run 'make fetch-music' to retry." >&2
+        echo "fetch-music: run 'make install-music' to retry." >&2
         exit 0
     fi
     echo "fetch-music: download failed." >&2

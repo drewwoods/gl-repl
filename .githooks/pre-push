@@ -3,7 +3,7 @@
 # off to git-lfs so the doc-media objects actually travel with the push.
 #
 # Catches the class of bug where a commit lands on origin without ever
-# having `make test-stubs` exercised locally. The quick build uses the
+# having `make test` exercised locally. The quick build uses the
 # bundled GL stubs, so no system GL dev libs are required.
 #
 # The git-lfs tail is not redundant: `git lfs install` writes its uploader
@@ -24,7 +24,7 @@ make --no-print-directory check-trailing-whitespace
 # DOC_LINKS_FIX=0: check doc anchors strictly. The developer gate repoints
 # drifted anchors in place, but a push must verify what it publishes, never
 # rewrite the working tree it is pushing from.
-make --no-print-directory test-stubs BUILD=quick TEST_JOBS=6 DOC_LINKS_FIX=0
+make --no-print-directory test BUILD=quick TEST_JOBS=6 DOC_LINKS_FIX=0
 
 # No git-lfs on this machine means no LFS filters either, so the clone has
 # no pointers to back — warn rather than block an otherwise fine push.

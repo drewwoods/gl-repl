@@ -23,8 +23,8 @@
  * File menu to load, save, or quit.
  *
  * Run:
- *   make editor-demo USE_GL_STUBS=1   # link check only (no GL needed)
- *   make editor-demo                  # real GL build; opens a window
+ *   make build-demo-editor USE_GL_STUBS=1   # link check only (no GL needed)
+ *   make build-demo-editor                  # real GL build; opens a window
  *   ./editor_demo
  */
 

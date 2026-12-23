@@ -42,7 +42,7 @@
  * table is fully reachable at the 8-arg shape this was built for. Empty
  * frames are LIFO-reclaimed at the end of flatten_call, which keeps the
  * bound out of reach for wrapper/predicate calls that emit nothing.
- * `make gl-repl-unchained` overrides this (8x, matching the flat-command
+ * `make build-gl-repl-unchained` overrides this (8x, matching the flat-command
  * raise) so a capacity-raised build does not just trade one ceiling for
  * another; the arena is MAX_CALL_FRAMES * 8 and follows. */
 #ifndef MAX_CALL_FRAMES

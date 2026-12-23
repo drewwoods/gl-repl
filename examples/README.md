@@ -144,7 +144,7 @@ palette swatch row - bind to instead of literals. Scene files cannot
 (also part of `make check-state-ownership`) cross-checks the table above
 and every covered scene against the header. Scenes not yet migrated are
 listed in `scripts/baselines/palette-coverage.txt` - a remove-only
-ratchet; never add new scenes to it. `make palette-list` prints the
+ratchet; never add new scenes to it. `make show-palette` prints the
 anchors as floats + hex for SVG and doc work. To retune a role (say,
 move the warm key from CORAL to MAGENTA) edit its one `PAL_ROLE_*` line; to
 swap the whole palette, add a new anchor list, repoint

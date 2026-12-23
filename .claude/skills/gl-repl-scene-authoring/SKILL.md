@@ -182,7 +182,7 @@ never edit it. Adding or renaming one means touching all of:
 - `examples/catalog-emscripten.ini` - the **separate, trimmed** web catalog
   (`WEB=1` swaps `EXAMPLES_CATALOG` to it in the Makefile). Nothing
   cross-checks the two, so a scene added only to `catalog.ini` silently never
-  ships in `make web`. Omit a scene here on purpose only if it is too heavy or
+  ships in `make build-web`. Omit a scene here on purpose only if it is too heavy or
   unsupported in the browser - and say so.
 - `tests/testdata/repl_examples_ui/NN.golden.txt` - the 0-based index golden
 - `docs/USER_GUIDE.md` - the numbered example list *and* the count claim
@@ -202,11 +202,11 @@ Details in `examples/README.md`. Checks and regeneration:
 ```bash
 make check-examples-catalog        # catalog/scene structure
 make check-user-guide-examples     # count + name drift across docs + showcase
-make rebuild-golden                # regen ALL goldens (correct, ordinary path)
-make test_repl_core_examples       # focused suite (load, export, reimport)
+make gen-golden                    # regen ALL goldens (correct, ordinary path)
+make test-repl-core-examples       # focused suite (load, export, reimport)
 ```
 
-**Use `make rebuild-golden`** - it enters the stubbed build before resolving
+**Use `make gen-golden`** - it enters the stubbed build before resolving
 `BINDIR`, so the binary that regenerates is the binary that validates. Hand-
 rolling `<bindir>/test_repl_core_examples --dump-index N > ...NN.golden.txt`
 regenerates one fixture but silently picks the wrong build config (a stale or

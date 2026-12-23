@@ -14,8 +14,8 @@ Usage:
     OUTFILE  basename written under packaging/macos/. Default gl-repl-soft-cube.svg.
 
 Shipped SVGs:
-    make icon-cube         -> gl-repl-soft-cube.svg        (DIST 8, subtle; used by `make app`)
-    make icon-cube-strong  -> gl-repl-soft-cube-strong.svg (DIST 5.5, strong)
+    make gen-icon-cube         -> gl-repl-soft-cube.svg        (DIST 8, subtle; used by `make build-app`)
+    make gen-icon-cube-strong  -> gl-repl-soft-cube-strong.svg (DIST 5.5, strong)
 """
 import math, os, sys
 

@@ -16,7 +16,7 @@ Usage:
     TY      front-face baseline y. Default 624.
     SHRINK  how small the deepest layer gets (0..1). Default 0.52.
 
-Re-run after editing to refresh the SVG, then `make app` to rebake the
+Re-run after editing to refresh the SVG, then `make build-app` to rebake the
 .icns / app bundle. The emitted SVG is the source of truth committed to
 the repo; this script just makes it reproducible.
 """

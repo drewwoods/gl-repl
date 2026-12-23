@@ -8,7 +8,7 @@
  * cannot be built against the vendored OSMesa freeglut, because on macOS that
  * block picks the Apple framework unconditionally -- and the Apple framework
  * has no headless backend. Swapping that block for this header is the only
- * source change a sample needs to gain `make glprobe ... FREEGLUT_OSMESA=1`.
+ * source change a sample needs to gain `make build-glprobe ... FREEGLUT_OSMESA=1`.
  *
  * This is deliberately NOT include/gl_includes.h: that one is the app's shim
  * (it forces freeglut on macOS, pulls in glext for the GPU profiler, and
