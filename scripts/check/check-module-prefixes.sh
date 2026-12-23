@@ -61,4 +61,4 @@ if [ -n "$stale_scene_hits" ]; then
     exit 1
 fi
 
-echo "module-prefixes OK"
+echo "check-code-module-prefixes OK"

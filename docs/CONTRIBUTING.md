@@ -13,8 +13,9 @@ make test             # the headless gate: every guard, then the suite against
                       #  no-op GL headers - no GL dev packages needed
 make test-msan        # run stubbed tests with MemorySanitizer, if supported
 make build-msan       # build everything with MemorySanitizer, if supported
-make check-c99        # the C99 ratchet (gcc -std=c99 syntax check)
-make check-state-ownership   # the full ownership / contract guard suite
+make check-code-c99   # the C99 ratchet (gcc -std=c99 syntax check)
+make check-ownership  # the full ownership / contract guard suite
+make check-repl       # the guards of one area; make help-check lists them
 ```
 
 Test binaries default to `BUILD=debug`; when enabled, its sanitizer mode is
@@ -127,10 +128,10 @@ sourced yet) builds the Emscripten/wasm browser target; see
 CI-grade checks live in the Makefile, and a PR is expected to keep them
 green:
 
-- **`make check-c99`** - the whole project compiles `-std=c99`,
+- **`make check-code-c99`** - the whole project compiles `-std=c99`,
   project-wide, no exceptions. The target is old machines and old GCC;
   GNU extensions GCC accepts under `-std=c99` are fine.
-- **`make check-state-ownership`** - an inventory of boundary guards:
+- **`make check-ownership`** - an inventory of boundary guards:
   module isolation, mutator placement, UI purity, include style
   (project-local headers use `"quotes"`, system/vendored use `<angle>`),
   keymap duplicate detection, and more. Run it before pushing; each
@@ -145,7 +146,7 @@ anchors that an unrelated edit shifted are repaired in place by that gate
 (`DOC_LINKS_FIX=1`, the default outside CI) - commit the repair with the
 change that caused it. CI and the pre-push hook check strictly
 (`DOC_LINKS_FIX=0`); links whose label is gone still need
-`make fix-doc-links`.
+`make fix-docs-links`.
 
 Portability conventions the guards can't fully machine-check: use
 `STATIC_ASSERT(expr, msg)` from [`include/c_compat.h`](../include/c_compat.h) (never raw
@@ -198,7 +199,7 @@ The most common contributions, recipe-style:
 descriptor to `g_cfg_items[]` in [`src/app/glr_actions.c`](../src/app/glr_actions.c)
 under the right `### ` section, including an explicit stable lowercase `.slug`.
 The count auto-computes and the item joins its section's flyout menu. Use
-`make show-config` to inspect slugs and `make check-config-slugs` to validate
+`make show-config` to inspect slugs and `make check-scenes-config-slugs` to validate
 scene headers.
 
 **A new built-in example** - add a scene under [`examples/scenes/`](../examples/scenes/)
@@ -210,10 +211,10 @@ and group live in the catalog. Literal colors (`glColor3f` / `glColor4f` /
 `glClearColor`) in covered scenes must be anchors of the active palette in
 [`accent_palette.h`](../accent_palette.h) (the repo-root single source of truth for the
 scene/brand accent family; `make show-palette` prints the anchors, `make
-check-palette` enforces the contract - including the brand-mark vocabulary the
+check-scenes-palette` enforces the contract - including the brand-mark vocabulary the
 logo scene and `docs/images/logo.svg` are held to). Mind the 8192 flat-command
 budget (hoist loop-invariant assignments out of loops), then run
-`make check-examples-catalog`.
+`make check-scenes-examples`.
 Use `./gl-repl --examples-dir examples --example <name-or-idx>` to test catalog
 edits without rebuilding.
 
@@ -246,7 +247,7 @@ the plan provides.
 
 ## Pull requests
 
-- Keep `make test`, `make check-c99`, and `make check-state-ownership`
+- Keep `make test`, `make check-code-c99`, and `make check-ownership`
   green.
 - New behavior gets a test next to its peers under `tests/`.
 - Match the surrounding code's style; the guards enforce the load-bearing

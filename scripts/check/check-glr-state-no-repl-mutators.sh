@@ -11,7 +11,7 @@ cd "$(git rev-parse --show-toplevel)"
 violations=$(grep -nE '\brepl_state_[a-z_]+_(mut|reset|set)\b' src/app/glr_state.c 2>/dev/null || true)
 
 if [ -z "$violations" ]; then
-    echo "glr-state-no-repl-mutators OK"
+    echo "check-app-state-no-repl-mutators OK"
     exit 0
 fi
 

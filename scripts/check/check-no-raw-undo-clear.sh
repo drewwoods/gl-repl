@@ -34,4 +34,4 @@ if [ -n "$violations" ]; then
     exit 1
 fi
 
-echo "no-raw-undo-clear OK"
+echo "check-editor-no-raw-undo-clear OK"

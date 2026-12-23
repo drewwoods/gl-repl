@@ -37,4 +37,4 @@ if [ -n "$violations" ]; then
     exit 1
 fi
 
-echo "edit-ops-pure OK"
+echo "check-editor-ops-pure OK"

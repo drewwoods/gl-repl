@@ -11,7 +11,7 @@
  * UI palette and NOT a multi-row theme matrix: 3D-semantic tokens, one
  * fixed scheme. Header-only (mirrors ui/theme.h and gl_2d.h): every
  * render3d TUs already reach sibling renderer headers, app/controller code
- * reaches it through the render3d contract, and `make check-c99` syntax-checks
+ * reaches it through the render3d contract, and `make check-code-c99` syntax-checks
  * this transitively through $(SRCS).
  *
  * Reuses the established scene color value type Render3dRgba

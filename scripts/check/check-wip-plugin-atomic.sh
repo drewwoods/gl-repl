@@ -63,4 +63,4 @@ if ! grep -q "l:tmp = printf('%s\." "$plugin"; then
 fi
 
 [ "$fail" -eq 0 ] || exit 1
-echo "wip-plugin-atomic OK (sidecar published via sibling temp + rename)"
+echo "check-app-wip-plugin-atomic OK (sidecar published via sibling temp + rename)"

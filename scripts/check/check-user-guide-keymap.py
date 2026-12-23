@@ -194,7 +194,7 @@ def main() -> int:
             print(f"  - {failure}", file=sys.stderr)
         return 1
 
-    print("user-guide-keymap OK")
+    print("check-docs-guide-keymap OK")
     return 0
 
 

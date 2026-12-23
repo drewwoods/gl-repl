@@ -54,7 +54,7 @@ violations=$(grep -nE '\beditor_load_line_to_input\s*\(' "${files[@]}" 2>/dev/nu
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(\*|//)' || true)
 
 if [ -z "$violations" ]; then
-    echo "no-load-line-to-input-in-pipeline OK"
+    echo "check-repl-no-load-line-to-input OK"
     exit 0
 fi
 

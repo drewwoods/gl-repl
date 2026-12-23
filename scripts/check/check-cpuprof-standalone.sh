@@ -34,4 +34,4 @@ if ! err=$("$CC" -std=c99 -Isrc -Iinclude -I. -fsyntax-only \
     exit 1
 fi
 
-echo "cpuprof-standalone OK (generic timer compiles with no section catalog)"
+echo "check-prof-standalone OK (generic timer compiles with no section catalog)"

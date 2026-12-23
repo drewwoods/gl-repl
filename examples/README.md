@@ -45,7 +45,7 @@ a complete import fixture than as the shortened REPL form. A `@camera`-tagged
 row between those markers is rejected (the snippet is geometry-only) - see
 [`docs/ADVANCED_USAGE.md` → Scene-file headers](../docs/ADVANCED_USAGE.md#scene-file-headers).
 
-Run `make check-examples-catalog` after editing the catalog or scene files. The
+Run `make check-scenes-examples` after editing the catalog or scene files. The
 build generates `build/generated/repl_examples_data.inc` from this directory;
 do not edit generated files.
 
@@ -140,15 +140,15 @@ sets, the active-palette select, and the semantic role map
 (`PAL_ROLE_*`) that C consumers - the XZ Ruler axes in
 [`src/render3d/grid.c`](../src/render3d/grid.c), the color picker's
 palette swatch row - bind to instead of literals. Scene files cannot
-`#include`, so they keep literal anchor triples; `make check-palette`
-(also part of `make check-state-ownership`) cross-checks the table above
+`#include`, so they keep literal anchor triples; `make check-scenes-palette`
+(also part of `make check-ownership`) cross-checks the table above
 and every covered scene against the header. Scenes not yet migrated are
 listed in `scripts/baselines/palette-coverage.txt` - a remove-only
 ratchet; never add new scenes to it. `make show-palette` prints the
 anchors as floats + hex for SVG and doc work. To retune a role (say,
 move the warm key from CORAL to MAGENTA) edit its one `PAL_ROLE_*` line; to
 swap the whole palette, add a new anchor list, repoint
-`PALETTE_ACTIVE_*`, and let `make check-palette` enumerate the scenes
+`PALETTE_ACTIVE_*`, and let `make check-scenes-palette` enumerate the scenes
 that need re-authoring.
 
 Procedural color sweeps lerp between two anchors - `color = A + (B - A) * s`
@@ -168,7 +168,7 @@ the hottest accent and works best sparingly, as a highlight or control
 point rather than a fill. Swapping the whole family for a calmer one
 later (the Dusk sets are one `PALETTE_ACTIVE_*` repoint away) re-themes
 the grid ruler and picker swatches at compile time, and `make
-check-palette` enumerates the scene literals to migrate.
+check-scenes-palette` enumerates the scene literals to migrate.
 
 `glClearColor` channels are capped at `REPL_CLEAR_COLOR_MAX_V` (`0.1f`) so the
 canvas always stays dark; the accents above are full-range `glColor`. When

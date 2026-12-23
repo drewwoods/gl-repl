@@ -6,6 +6,9 @@
 #                       list.
 #   <verb>              a bare verb is always legal (test, bench, check, ...):
 #                       it is the aggregate of its family.
+#   check-<area>-<rule> every guard, with the area from MAKE_CHECK_AREAS. That is
+#                       what lets `make check-<area>` find an area's guards.
+#                       check-ownership is the one aggregate that spans areas.
 #   UNPREFIXED_TARGETS  the two names that stand alone, `all` and `gl-repl`.
 #
 # There is no grandfather list on purpose. The one this replaced exempted 55 of
@@ -26,6 +29,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 : "${MAKE_TARGET_VERBS:?run this through 'make check-make-target-grammar'}"
 : "${UNPREFIXED_TARGETS:?run this through 'make check-make-target-grammar'}"
+: "${MAKE_CHECK_AREAS:?run this through 'make check-make-target-grammar'}"
 
 documented=$(awk -F: '/^[a-zA-Z0-9_.-]+:.*## / {print $1}' Makefile | sort -u)
 
@@ -49,6 +53,34 @@ if [ -n "$ungrammatical" ]; then
     printf 'A target that builds an artifact is build-<artifact>.\n' >&2
     fail=1
 fi
+
+areas_used=""
+no_area=""
+for t in $documented; do
+    case $t in
+        check-ownership) continue ;;
+        check-*-*) area=${t#check-}; area=${area%%-*} ;;
+        check-*) area="" ;;
+        *) continue ;;
+    esac
+    if [ -n "$area" ] && in_list "$area" "$MAKE_CHECK_AREAS"; then
+        areas_used="$areas_used $area"
+    else
+        no_area="${no_area}  ${t}"$'\n'
+    fi
+done
+if [ -n "$no_area" ]; then
+    printf 'Guards that are not check-<area>-<rule>:\n%s' "$no_area" >&2
+    printf '\nThe area is one of:\n  %s\n' "$MAKE_CHECK_AREAS" >&2
+    fail=1
+fi
+
+# An area with no guards would make `make check-<area>` pass having run nothing.
+for area in $MAKE_CHECK_AREAS; do
+    in_list "$area" "$areas_used" && continue
+    printf 'MAKE_CHECK_AREAS names %s, but no check-%s-* target exists.\n' "$area" "$area" >&2
+    fail=1
+done
 
 for t in $UNPREFIXED_TARGETS; do
     in_list "$t" "$documented" && continue

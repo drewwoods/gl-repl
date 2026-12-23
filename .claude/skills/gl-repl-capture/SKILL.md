@@ -130,7 +130,7 @@ pixel-identical and ~20% larger, and `--truecolor` APNG costs ~20x.
 Scripted interaction uses `GLR_POINTER_SCRIPT` pointer scripts with symbolic
 targets. The same engine powers the in-app **Tours** menu: `tours/*.pointer` +
 `tours/catalog.ini`, compiled by `scripts/gen_tours.py`, validated by
-`make check-tours-catalog`.
+`make check-scenes-tours`.
 
 ## Staging good shots
 

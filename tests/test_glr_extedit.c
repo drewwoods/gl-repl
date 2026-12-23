@@ -2826,7 +2826,7 @@ static void test_the_cursor_directive_never_reaches_a_saved_file(void) {
  * rename before the poll runs, so no read/write interleaving is possible here,
  * and it drives its own publisher rather than the shipped plugin. What
  * actually keeps a torn read off the table is the plugin's sibling-temp-plus-
- * rename, and the thing that holds it there is `make check-wip-plugin-atomic`
+ * rename, and the thing that holds it there is `make check-app-wip-plugin-atomic`
  * - a test cannot, because a test writes its own file. The companion below
  * covers the other half: what happens if some publisher gets it wrong anyway.
  */

@@ -340,4 +340,4 @@ explicit flag replaces the `REPL_SCENE_CORPUS` set rather than adding to it.
    under `gl-stubs/include/`, then verify `make test`,
    `make gl-repl USE_GL_STUBS=1`, and `make gl-repl`.
 5. Never call `repl_save_default_output()` — it writes `./output.c` into the
-   repo root, and `check-no-test-default-output` fails the build for it.
+   repo root, and `check-code-no-test-default-output` fails the build for it.

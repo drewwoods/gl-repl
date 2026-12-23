@@ -188,7 +188,7 @@ never edit it. Adding or renaming one means touching all of:
 - `docs/USER_GUIDE.md` - the numbered example list *and* the count claim
 - `README.md` - two count claims
 - `docs/SHOWCASE.md` - a gallery tile: link to the scene file **plus** a local
-  PNG/GIF that exists. `make check-user-guide-examples` fails without both.
+  PNG/GIF that exists. `make check-docs-guide-examples` fails without both.
 - `scripts/docs-assets.sh` - the recipe that *produces* that media: an
   `sc-<slug>` entry in `GIF_ASSETS` (or `PNG_ASSETS`) and the matching
   `if want sc-<slug>; then ...` block, keyed by `--example "<name>"`, never by
@@ -200,8 +200,8 @@ never edit it. Adding or renaming one means touching all of:
 Details in `examples/README.md`. Checks and regeneration:
 
 ```bash
-make check-examples-catalog        # catalog/scene structure
-make check-user-guide-examples     # count + name drift across docs + showcase
+make check-scenes-examples         # catalog/scene structure
+make check-docs-guide-examples     # count + name drift across docs + showcase
 make gen-golden                    # regen ALL goldens (correct, ordinary path)
 make test-repl-core-examples       # focused suite (load, export, reimport)
 ```
@@ -291,13 +291,13 @@ from its *appearance* args is the usual way to buy that scope back.
   parse time and one that flattens per-frame can disagree; verify the animated
   path, not just the `t = 0` frame.
 - **Palette**: use accent anchors or expressions, not raw literals invented per
-  scene (`accent_palette.h`, `make check-palette`). Only *pure-literal* color
+  scene (`accent_palette.h`, `make check-scenes-palette`). Only *pure-literal* color
   triples are checked, and `scripts/baselines/palette-coverage.txt` is
   remove-only - a **new** scene must be authored on-palette, so budget for
   retinting a scene drafted off-palette. The house idiom for off-anchor tints
   is an anchor scaled by a factor (`0.92*ink`) or a lerp between two anchors,
   not a fresh literal.
-- **Formatting**: `make check-formatted` (via `scripts/format_scenes.py
+- **Formatting**: `make check-scenes-formatted` (via `scripts/format_scenes.py
   --write`) owns scene indentation - run it before wiring a scene into the
   catalog.
 - **Eased example cameras** need ~240-frame captures to settle.

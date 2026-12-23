@@ -49,7 +49,7 @@ if [ "$flatten_lines" -gt "$baseline_flatten" ]; then
 fi
 
 if [ "$ok" -eq 1 ]; then
-    echo "tier-c-function-size OK (parse_command=${parse_lines}/${baseline_parse}, flatten_range=${flatten_lines}/${baseline_flatten})"
+    echo "check-repl-function-size OK (parse_command=${parse_lines}/${baseline_parse}, flatten_range=${flatten_lines}/${baseline_flatten})"
 fi
 
 exit $((1 - ok))

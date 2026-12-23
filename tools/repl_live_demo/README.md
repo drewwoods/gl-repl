@@ -18,7 +18,7 @@ It is the *composition* counterpart to [`repl_demo`](../repl_demo/): where
 `repl_demo` proves the REPL language pipeline links with **no** editor /
 controller / UI, this demo proves the pipeline and the variable-panel subsystem
 compose without the app shell - no `src/editor`, `src/app`, `src/render3d`, or
-`src/ui/app` in the link set (`check-repl-live-demo-no-editor` enforces the
+`src/ui/app` in the link set (`check-demo-repl-live-no-editor` enforces the
 editor exclusion).
 
 ## Build & run

@@ -49,4 +49,4 @@ if [ -n "$violations" ]; then
     exit 1
 fi
 
-echo "no-test-default-output OK"
+echo "check-code-no-test-default-output OK"

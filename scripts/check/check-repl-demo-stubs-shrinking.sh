@@ -14,7 +14,7 @@ file="tools/repl_demo/stubs.c"
 baseline=0
 
 if [ ! -f "$file" ]; then
-    echo "repl-demo-stubs-shrinking OK (no stubs.c)"
+    echo "check-demo-repl-stubs OK (no stubs.c)"
     exit 0
 fi
 
@@ -24,7 +24,7 @@ fi
 count=$(grep -cE '^[a-zA-Z_][a-zA-Z0-9_ \*]*[a-zA-Z_][a-zA-Z0-9_]*\([^)]*\)[[:space:]]*\{' "$file" || true)
 
 if [ "$count" -le "$baseline" ]; then
-    echo "repl-demo-stubs-shrinking OK (count=$count <= baseline=$baseline)"
+    echo "check-demo-repl-stubs OK (count=$count <= baseline=$baseline)"
     exit 0
 fi
 

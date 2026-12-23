@@ -66,7 +66,7 @@
  * below). The publish writer is called from apply-plan and the
  * read-and-clear consumer from the close-brace compile path,
  * both of which sit above the definitions; the forward decls
- * keep `make check-c99` green (under -std=c99, implicit
+ * keep `make check-code-c99` green (under -std=c99, implicit
  * declarations are a hard error). `_peek` stays public for the
  * test harness - see commit.h. */
 static void editor_commit_func_decl_resume_set(int delta);

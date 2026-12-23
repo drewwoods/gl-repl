@@ -118,8 +118,8 @@ also accept end-of-string.
 ```bash
 make test                       # ASan + UBSan
 make test-repl-core-parse
-make check-c99                  # everything is -std=c99, no exceptions
-make check-state-ownership      # full guard suite
+make check-code-c99             # everything is -std=c99, no exceptions
+make check-ownership            # full guard suite
 ```
 
 If the command calls a GL/GLU/GLUT symbol not yet used in the tree, extend the

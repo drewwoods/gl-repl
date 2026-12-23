@@ -51,4 +51,4 @@ if [ "$count" -gt "$baseline" ]; then
     exit 1
 fi
 
-echo "no-set-status-in-repl-parser OK (count=${count}/${baseline})"
+echo "check-repl-parser-no-set-status OK (count=${count}/${baseline})"

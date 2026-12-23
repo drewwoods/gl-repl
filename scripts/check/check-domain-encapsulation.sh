@@ -56,7 +56,7 @@ if [ "$bad" -ne 0 ]; then
 fi
 
 if [ "$active" -eq 0 ]; then
-  echo "domain-owner-encapsulation OK (no enforced domains yet)"
+  echo "check-state-domain-owners OK (no enforced domains yet)"
 else
-  echo "domain-owner-encapsulation OK"
+  echo "check-state-domain-owners OK"
 fi

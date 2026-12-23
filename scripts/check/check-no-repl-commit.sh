@@ -27,4 +27,4 @@ if [ -n "$violations" ]; then
     exit 1
 fi
 
-echo "no-repl-commit OK"
+echo "check-repl-no-commit-module OK"

@@ -6,7 +6,7 @@
  * drag math) + src/ui/subsystems/variable_panel.c (the renderer) + ui/core
  * theme. No src/ui/app, no src/app, no src/repl, no src/editor - see
  * VARIABLE_PANEL_DEMO_DEP_SRCS in the Makefile and
- * check-variable-panel-demo-isolation.
+ * check-demo-variable-panel.
  *
  * What it shows: a torus whose inner/outer radius and tilt are driven by
  * three named float "variables". The floating slider panel renders those

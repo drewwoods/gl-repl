@@ -33,6 +33,11 @@ artifact had to be an exception.
 - **Old names fail with the new one** ([`scripts/make-renamed.mk`](../../../scripts/make-renamed.mk))
   instead of forwarding, which replaces the three alias buckets of §2. The file
   is temporary; delete it with its `include`.
+- **Guards are `check-<area>-<rule>`**, with the 13 areas in
+  `MAKE_CHECK_AREAS`. `make check-<area>` runs one area and `make help-check`
+  groups by it. `check-ownership` (was `check-state-ownership`) is the one
+  aggregate that spans areas. The scripts under `scripts/check/` keep their
+  filenames.
 - §2's `KIND=` and `ICON=` operands were not adopted: `gen-callgraph-html`
   tab-completes and shows up in help, `gen-callgraph KIND=html` does neither.
 

@@ -362,7 +362,7 @@ void repl_apply_state_bookkeeping(const GLCmd *cmd);
 /* Install a camera-distance source. The point-size fallback used when
  * the runtime GL context lacks glPointParameterfv needs the current
  * camera distance to scale `glPointSize` calls. Pipeline TUs cannot
- * include glr_camera.h (check-repl-state-no-glr-state would block
+ * include glr_camera.h (check-repl-no-glr-state would block
  * them), so the executor accepts a controller-installed callback
  * instead. The controller installs a function that returns
  * `glr_camera().dist`. The demo (and any caller without

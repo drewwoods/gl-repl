@@ -160,7 +160,7 @@ Subsystems](#peer-subsystems-and-neutral-support) and
 | [`TutorialRuntimeState`](../src/subsystems/tutorial/tutorial_state.h#L44) (peer) | Tutorial runtime state: active flag, tutorial idx, current step, locked-line array, fade timing, last match result. Runner orchestration, command matching, and pure fade-timing helpers split across [`tutorial_runner.c`](../src/subsystems/tutorial/tutorial_runner.c) / [`tutorial_match.c`](../src/subsystems/tutorial/tutorial_match.c) / [`tutorial_animation.c`](../src/subsystems/tutorial/tutorial_animation.c) | Editor text behavior, REPL grammar, tutorial catalog ([`src/repl/tutorials.c`](../src/repl/tutorials.c)) |
 
 Callers use the peer accessors (`variable_panel_*`, `replay_state_*`)
-directly; `check-variable-panel-forwarders` and `check-replay-forwarders`
+directly; `check-state-variable-panel-forwarders` and `check-state-replay-forwarders`
 guard against reintroducing state-forwarder shims.
 
 The REPL runtime owns the fixed scratch arrays `A/B/C[REPL_SCRATCH_ARRAY_LEN]`
@@ -258,7 +258,7 @@ lists to make the layer boundaries observable.
   variable sliders live. Reuses `repl_demo`'s editor-free `source_document`
   backend; its link set is `REPL_DEMO_DEP_SRCS` + the four variable-panel TUs,
   so still no `src/editor` / `src/app` / `src/render3d` / `src/ui/app`.
-  `check-repl-live-demo-no-editor` (the parameterized `repl_demo` no-editor
+  `check-demo-repl-live-no-editor` (the parameterized `repl_demo` no-editor
   guard) enforces the editor exclusion. The `USE_GL_STUBS=1` build runs the
   import path in `main()` and exits, doubling as a headless "does this scene
   parse?" checker; `--dump-code <scene>` is the windowless round-trip (import,
@@ -347,7 +347,7 @@ editor-overlay snapshot types in [`src/ui/app/editor.h`](../src/ui/app/editor.h)
 
 > [!CAUTION]
 > The names below are intentional. A future "consistency" sweep must **not**
-> rename them - they pass `check-module-prefixes` because it is a stale-name
+> rename them - they pass `check-code-module-prefixes` because it is a stale-name
 > denylist, not a foreign-prefix sweep, and renaming them would fight the
 > ownership model they encode.
 
@@ -362,7 +362,7 @@ editor-overlay snapshot types in [`src/ui/app/editor.h`](../src/ui/app/editor.h)
   `code_layout_*` (a pure utility shared by UI, export dumps, tests).
 - **Intentional feature prefix**: `replay_ui_*` (e.g.
   `replay_ui_hud_render`) - feature-owned UI that knows replay
-  concepts; audited by `check-replay-ui-isolation`.
+  concepts; audited by `check-ui-replay-pure`.
 - **Borrowed cross-module API types** - a header *referencing* a type
   another module owns is correct C design, not a defect:
   [`ReplCompileContext`](../src/repl/compile.h#L180) / [`ReplCompiledChange`](../src/repl/compile.h#L132) in
@@ -372,8 +372,8 @@ editor-overlay snapshot types in [`src/ui/app/editor.h`](../src/ui/app/editor.h)
   (variable-panel-owned, surfaced by value through
   [`src/subsystems/variable_panel/variable_panel_state.h`](../src/subsystems/variable_panel/variable_panel_state.h)).
 
-`make check-module-prefixes` (a denylist of stale names; in the
-`check-state-ownership` aggregate) fails if an eliminated prefix reappears
+`make check-code-module-prefixes` (a denylist of stale names; in the
+`check-ownership` aggregate) fails if an eliminated prefix reappears
 under `src/`. It is a removed-name denylist, not a blanket foreign-prefix
 sweep, so the borrowed-API types above keep passing.
 
@@ -515,7 +515,7 @@ commands.
 | `repl_normalize` | Parse-and-normalize front door (`repl_parse_and_normalize`): canonicalizes a raw line before compile sees it |
 | `repl_source_scope` | Computes source depth, indentation, and inclusive cursor geometry extents (`glBegin`, GLU polygon, GLU contour) shared by controller, flatten queries, and UI snapshots |
 | `repl_compile` | Pure validation layer. Converts proposed source text + context into parsed command changes or diagnostics. Never mutates state. Reads existing source through the read-only `source_document` view |
-| `repl_apply` | The mutating half compile deliberately lacks: applies a validated [`ReplCompiledChange`](../src/repl/compile.h#L132) to the runtime arrays. Pure mutator - no status, no diagnostics (`check-no-set-status-in-compile-apply`) |
+| `repl_apply` | The mutating half compile deliberately lacks: applies a validated [`ReplCompiledChange`](../src/repl/compile.h#L132) to the runtime arrays. Pure mutator - no status, no diagnostics (`check-repl-compile-no-set-status`) |
 | `repl_load` | Non-editor apply orchestration: compile → predef apply → source-document apply → command-store apply, mirroring the REPL halves of `editor_commit_apply_plan` without editor effects (cursor, insert mode, input buffer). Callers: save-file importer, example loader, tutorial comment injector, tests. Keeps `repl_compile` a pure validator |
 | `repl_replace` | Whole-document rebuild (`repl_document_rebuild`) behind find-bar replace: replays substituted text through `repl_load_apply_line` under a [`SceneSnapshot`](../src/repl/scene_snapshot.h#L17) that is restored wholesale if any line is rejected. A rename is invalid at every intermediate step, so this is a transaction, not a sequence of commits |
 | `repl_comment_toggle` | The whole Ctrl+/ operation: which rows move (selection, enclosing block, or the cursor line) and which way. Commenting is one pure `repl_compile_comment_range` change; uncommenting is a range transaction in the same family as `repl_replace` - each row is re-parsed in place against a document where the rows above it are already restored, under a [`SceneSnapshot`](../src/repl/scene_snapshot.h#L17) restored wholesale if any row is rejected. The editor keeps only the undo snapshot, the status line, and the input row - and because its undo push is also the one-way transient-scene promotion hook, the toggle is rehearsed (`REPL_COMMENT_TOGGLE_REHEARSE`) before it is committed |
@@ -688,7 +688,7 @@ allowlists. The contract is enforced by a per-feature lighter guard:
 | `ui_text_layout` ([`src/ui/core/text_layout.c`](../src/ui/core/text_layout.c)) | Pure text wrapping and visual-line iteration. Public types and functions use the `code_layout_*` / [`CodeLayout`](../src/ui/core/text_layout.h#L57) / [`CodeWrapIter`](../src/ui/core/text_layout.h#L70) convention |
 | `ui_menu_bar` | Menu bar, dropdowns, pinned buttons, search entry, and menu hit-testing. One generic `(menu_id, parent_row)` flyout-submenu engine shared by the Scene example-tag menu, the Tutorials tag menu, the Config section/All menu, and the Audio source-group menu (provider resolves Scene→`repl_example_*`, Tutorials→`repl_tutorial_*`, Config→`glr_config_section_*`, Audio→`glr_audio_track_*`). Scene, Tutorials, and Audio flyouts share one [`CatalogFlyoutOps`](../src/ui/app/menu_bar.c#L263) vtable + `catalog_flyout_row_at()` walker so the subheading-grouping emit rule (`### <subheading>` chrome headers between contiguous same-subheading entries) has a single home. A flyout taller than the viewport (e.g. the Config All list) is clamped to fit and mouse-wheel-scrolled via `ui_menu_bar_handle_wheel_scroll` (hooked first in both wheel paths of `glr_ctrl`), with a right-edge scrollbar hint |
 | `ui_scene_tabs` | Scene tab strip below the menu bar: snapshot-pure render + whole-band hit-test; tab set derived each frame from scene state, no persistent model. Leads with the workspace chip (breadcrumb root; click routes to the File menu's Open Workspace flyout). Geometry via the shared [`ui_layout_code_panel_rect()`](../src/ui/app/layout.h#L22) like `ui_menu_bar` |
-| [`src/ui/subsystems/color_picker.c`](../src/ui/subsystems/color_picker.c) | **Feature-UI** (color-picker peer): pure renderer + hit-test over [`ColorPickerView`](../src/subsystems/color_picker/color_picker_state.h#L47). State, lifecycle, and source-line writeback live on the [`src/subsystems/color_picker/color_picker_state.c`](../src/subsystems/color_picker/color_picker_state.c) peer; the UI side is mutator- and live-state-free, audited by `check-color-picker-ui-isolation` |
+| [`src/ui/subsystems/color_picker.c`](../src/ui/subsystems/color_picker.c) | **Feature-UI** (color-picker peer): pure renderer + hit-test over [`ColorPickerView`](../src/subsystems/color_picker/color_picker_state.h#L47). State, lifecycle, and source-line writeback live on the [`src/subsystems/color_picker/color_picker_state.c`](../src/subsystems/color_picker/color_picker_state.c) peer; the UI side is mutator- and live-state-free, audited by `check-ui-color-picker-pure` |
 | `ui_tabbed_overlay` | Generic modal tabbed text overlay renderer. Takes a [`UiOverlayState`](../src/ui/core/tabbed_overlay.h#L37) (visible / tab_idx / scroll / viewport / [`UiOverlayContent`](../src/ui/core/tabbed_overlay.h#L31)) and draws a titled, paged reference card. Knows nothing about REPL semantics. Currently consumed by the help overlay; available for future modal text panels |
 | `ui_variable_panel` | Renderer for the variable-slider panel (the panel chrome - the *peer subsystem* owns drag/visibility state). Input returns `UI_HIT_VARIABLE_SLIDER`, or `UI_HIT_VARIABLE_TIME_STEP` (item_idx +1/-1) for the frame stepper drawn on the clock row - tested *before* the row, since it sits inside one. Its gutter is reserved on every row so all tracks share an x-extent |
 | `ui_autocomplete_panel` | Completion popup renderer; reads `EditorState.autocomplete` |
@@ -698,7 +698,7 @@ allowlists. The contract is enforced by a per-feature lighter guard:
 | `ui_profile_panel` | CPU/GPU timing HUD renderer (lives at [`src/ui/support/cpuprof.c`](../src/ui/support/cpuprof.c); CPU/GPU/Max columns, GPU fed by [`src/support/gpuprof.c`](../src/support/gpuprof.c) timer queries) |
 | `ui_memory_panel` | Memory RSS/history HUD renderer (lives at [`src/ui/support/memprof.c`](../src/ui/support/memprof.c)) |
 | `ui_assign_plot_panel` | Assignment-value plot renderer (lives at [`src/ui/support/assign_plot.c`](../src/ui/support/assign_plot.c)). Signed Y with no forced zero baseline, linear by default (an opt-in log axis: plain log10 for positive data, symmetric signed log10 for anything crossing zero) - the opposite call from the log-spaced section histogram next door, because assignment values are unitless and a variable living in [100, 101] still has to show its shape. Mouse-only controls, following the state/action chip grammar in `ui/core/gl_2d.h`: rate, lin/log and 1x/2x state chips (value in a well) plus the `[reset]` and `[x]` action chips - plus a hover-only legend, past one series, selecting whose statistics the panel reports |
-| `replay_ui_hud` | **Feature-UI** (replay peer): 2D replay HUD; reads replay peer subsystem state through snapshot. Lives under the `replay_ui_*` prefix because it knows replay concepts (mode / PC / play-paused-done / speed / normals); audited by `check-replay-ui-isolation` |
+| `replay_ui_hud` | **Feature-UI** (replay peer): 2D replay HUD; reads replay peer subsystem state through snapshot. Lives under the `replay_ui_*` prefix because it knows replay concepts (mode / PC / play-paused-done / speed / normals); audited by `check-ui-replay-pure` |
 | `tour_presence` | **Feature-UI** (controlled tours): the whole-window ambient layer - four gradient amber edge bands with a solid hairline, plus an entry title card naming the tour and its exit key. Pure over a [`GlrTourPresenceView`](../src/app/glr_tour_presence.h#L53); holds no state and hit-tests nothing. Drawn LAST in the host band, after the compositor post-process, so a user's own whole-frame Post FX cannot paint over the chrome that says which mode the app is in. Deliberately NOT routed through the Post FX effect enum - that is a user setting a tour may itself be demonstrating, and the two capture-based effects would read back the frame every frame and smear the code panel being read |
 | `tour_hud` | **Feature-UI** (controlled tours): collapsible top-of-scene transport HUD. Compact mode shows name + expand affordance; expanded mode adds state / speed / step / source line + progress + controls. Reads only `snap->tour` ([`GlrTourPlaybackView`](../src/app/glr_pointer_script.h#L160)) under the `tour_ui_*` prefix and returns `UI_HIT_TOUR_HUD`; the controller routes that passive hit to transport-owned expand/collapse state. Separate from the bottom `replay_ui_hud` so both can show at once |
 
@@ -1299,7 +1299,7 @@ That is not a live GL call.
 ### State boundaries
 
 ```text
-check-views-no-owners
+check-state-views-no-owners
     render3d_*.c and ui_*.c include view headers only; never owner headers.
 
 check-ui-no-repl-state-read
@@ -1318,7 +1318,7 @@ check-ui-panels-no-mutators
     drag / release, 3D viewport pointer input, color-picker input, replay
     pins, search, and menu activation are all routed by glr_ctrl.
 
-check-replay-ui-isolation              (feature-UI prefix discipline)
+check-ui-replay-pure              (feature-UI prefix discipline)
     replay_ui_*.c is feature-owned UI: it may render the replay HUD,
     hit-test replay-specific controls, route hits via replay_handle_*,
     and read replay snapshots. It must not mutate editor/REPL state,
@@ -1326,14 +1326,14 @@ check-replay-ui-isolation              (feature-UI prefix discipline)
     A separate lighter guard for feature UI keeps the generic ui_*
     allowlists clean of feature-specific exemptions.
 
-check-glr-ctrl-not-editor-mirror
+check-app-not-editor-mirror
     glr_ctrl must not accumulate one wrapper per editor operation.
     New editor behavior belongs behind editor_handle_* or editor_*
     APIs. glr_ctrl routes raw input to the owning subsystem and
     builds frame snapshots; it does not implement editor behavior or
     duplicate the editor's API surface.
 
-check-no-repl-editor-input-shim
+check-editor-no-repl-input-shim
     src/editor/input.c handles editor-text-model concerns only;
     non-editor routing lives in glr_ctrl_router_* helpers.
 
@@ -1392,21 +1392,21 @@ render-neutral types belong in explicit shared headers such as
 > when code drifts from the ownership rules above, so the doc can't silently
 > rot:
 
-- `make check-state-ownership` runs the ownership/boundary ratchets:
+- `make check-ownership` runs the ownership/boundary ratchets:
   state-view purity, UI hit-test purity, peer-subsystem accessors, source
   document ownership, include style, keymap duplicates, and related checks.
-- `check-no-set-status-in-compile-apply` keeps `repl_compile` a pure validator
+- `check-repl-compile-no-set-status` keeps `repl_compile` a pure validator
   and `repl_apply_*` a pure mutator.
-- `check-repl-no-direct-buffer-read` and `check-source-document-port-owners`
+- `check-repl-no-direct-buffer-read` and `check-repl-document-port-owners`
   keep REPL readers behind the neutral `source_document` port.
 - `check-ui-returns-hits-only`, `check-ui-panels-no-mutators`, and
-  `check-output-actualization` keep UI render/input code passive: hit-tests
+  `check-ui-output-actualization` keep UI render/input code passive: hit-tests
   return [`UiHit`](../src/ui/core/hit.h#L60), render-side discoveries return `Ui*Output`, and `glr_ctrl`
   actualizes them.
-- `check-repl-demo-no-editor` and `check-repl-demo-stubs-shrinking` keep
+- `check-demo-repl-no-editor` and `check-demo-repl-stubs` keep
   `tools/repl_demo` a stub-free proof that the REPL pipeline links without
   app/editor/UI code.
-- `check-color-picker-ui-isolation`, `check-replay-ui-isolation`, and
+- `check-ui-color-picker-pure`, `check-ui-replay-pure`, and
   `check-repl-no-direct-tutorial-runner` keep feature-specific behavior in its
   owning peer subsystem rather than in generic UI or REPL pipeline code.
 

@@ -87,4 +87,4 @@ if [ -n "$bad" ]; then
   exit 1
 fi
 
-echo "source-document-port-owners OK ($approved_count approved owner(s) defining source_document_*)"
+echo "check-repl-document-port-owners OK ($approved_count approved owner(s) defining source_document_*)"

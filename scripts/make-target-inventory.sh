@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce the counts quoted in docs/plans/not-started/makefile-target-conventions.md.
+# Reproduce the counts quoted in docs/plans/partial/makefile-target-conventions.md.
 # Two universes -- keep them apart; a guard must say which one it scrapes.
 #
 #   source   = names literally declared in the Makefile text (what awk/grep see)
@@ -31,5 +31,5 @@ comm -23 <(src_unique) \
   | grep -vE '^(internal-|FORCE$)' | sed 's/^/  /'
 
 printf '\nevaluated universe (needs a real make parse):\n'
-printf '  test/run-test generated names: %s\n' \
-  "$(make -pnR 2>/dev/null | grep -oE '^(run-)?test[-_][a-z0-9_-]+:' | sort -u | wc -l | tr -d ' ')"
+printf '  generated test-<name> targets: %s\n' \
+  "$(make -pnR 2>/dev/null | grep -oE '^test-[a-z0-9-]+:' | sort -u | wc -l | tr -d ' ')"

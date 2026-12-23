@@ -6,7 +6,7 @@
  * statistics) + src/ui/support/assign_plot.c (the panel renderer) + runstats +
  * ui/core theme. No src/ui/app, no src/app, no src/repl, no src/editor - see
  * ASSIGN_PLOT_DEMO_DEP_SRCS in the Makefile and
- * check-assign-plot-demo-isolation.
+ * check-demo-assign-plot.
  *
  * What it shows: a three-row "program" whose loop draws a wave, with the plot
  * open on its assignments. The demo runs that loop every frame and records
@@ -445,7 +445,7 @@ static void keyboard_func(unsigned char key, int x, int y) {
  * demo from the environment so a headless frame grab needs no synthetic input.
  * GLR_DEMO_PLOT_ROWS=<r,r,...> opens the plot on those rows (the first is the
  * primary), GLR_DEMO_PC=<iteration> parks the program counter there. Symbol
- * names stay demo_*: check-assign-plot-demo-isolation greps nm for
+ * names stay demo_*: check-demo-assign-plot greps nm for
  * repl_/editor_/glr_. */
 static void demo_stage_from_env(void) {
     const char *rows = getenv("GLR_DEMO_PLOT_ROWS");

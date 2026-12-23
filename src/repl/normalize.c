@@ -127,7 +127,7 @@ static int parse_and_normalize_impl(const char *line, int pos,
     /* repl_parse_and_normalize is called from many sites - commit
      * paths, reformatter, tests. The parser never calls set_status
      * itself (it writes diagnostics into ctx->err_buf; enforced by
-     * the check-no-set-status-in-repl-parser build guard). This
+     * the check-repl-parser-no-set-status build guard). This
      * routine owns the scratch err_buf and surfaces the message to
      * the status bar on failure for callers that want it. */
     char normalize_parse_err[REPL_STATUS_TEXT_MAX];

@@ -55,7 +55,7 @@ violations=$(grep -nE '\bglr_state\.h\b|\bglr_state_[a-z_]+\b|\bGlrState\b|\bGlr
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(\*|//)' || true)
 
 if [ -z "$violations" ]; then
-    echo "repl-state-no-glr-state OK"
+    echo "check-repl-no-glr-state OK"
     exit 0
 fi
 

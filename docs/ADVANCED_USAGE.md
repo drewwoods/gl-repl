@@ -109,9 +109,9 @@ positionally. Catalog names contain spaces and parentheses; they come
 back correctly escaped (or bare inside an open quote), so
 `--example Par<Tab>` yields a single usable argument.
 
-The flag list is **not** generated, so `make check-completions`
+The flag list is **not** generated, so `make check-docs-completions`
 ([`scripts/check/check-completions.sh`](../scripts/check/check-completions.sh),
-also part of `make check-state-ownership`) hard-fails unless four lists hold
+also part of `make check-ownership`) hard-fails unless four lists hold
 exactly the same options: the `print_usage()` text and the `strcmp(argv[i], …)`
 arms in [`src/app/boot/glr_cli.c`](../src/app/boot/glr_cli.c), the `_arguments`
 spec in `_gl-repl`, and `$_gl_repl_opts` in `gl-repl.bash`. It reads sources,
@@ -238,8 +238,8 @@ never sees.
 | `REPL_EXPORT_COMPILE_CFLAGS` | `tests/test_repl_core_examples`. | Extra C flags for exported standalone C smoke tests. |
 | `REPL_EXPORT_VERBOSE` | `tests/test_repl_core_examples`. | `1` prints per-example export/compile details. |
 | `REPL_EXPORT_KEEP_TEMP` | `tests/test_repl_core_examples`. | `1` keeps temporary export files for inspection. |
-| `C99_SRCS` | `scripts/check/check-c99.sh`. | Source list passed by `make check-c99`; script fallback is used when unset. |
-| `CHECK_BASE` | Makefile `check-trailing-whitespace`. | Git ref used as the diff base; default `origin/main`. |
+| `C99_SRCS` | `scripts/check/check-c99.sh`. | Source list passed by `make check-code-c99`; script fallback is used when unset. |
+| `CHECK_BASE` | Makefile `check-code-trailing-whitespace`. | Git ref used as the diff base; default `origin/main`. |
 | `COMPAT_REF` | `scripts/build-historical.sh`. | Git ref used to read compatibility headers; default `main`. |
 | `FREEGLUT_REPO` | `scripts/vendor-freeglut.sh`. | Source repo or local clone to re-vendor from. |
 | `BIN` | `scripts/docs-assets.sh`. | `gl-repl` binary for doc media generation; default `./gl-repl` (the `make gl-repl` symlink). |
@@ -1066,7 +1066,7 @@ line per scene-presentation setting it overrides. Slugs are explicit stable
 fields on the Config-menu descriptors; they are not generated from labels, so
 a UI relabel does not rewrite saved scenes. `./gl-repl --list-config` (or
 `make show-config`) prints the authoritative tab-separated slug/label/state
-table. `make check-config-slugs` consumes that table and checks every `.glr`
+table. `make check-scenes-config-slugs` consumes that table and checks every `.glr`
 under `examples/scenes/` and `tests/scenes/` for unknown slugs. Settings outside
 this scene subset (accumulation/MSAA, profiling panels, code layout, syntax
 theme) are *not* scene metadata and don't round-trip through a scene file.
@@ -1376,7 +1376,7 @@ fail a build:
 | Pack already installed for that tag | Skipped without touching the network |
 | Any standard stream is not a terminal, or the build is not the foreground terminal job (CI, Bear/another wrapper, redirection) | Skipped with a one-line note on stderr, and *not* remembered - a later ordinary interactive build still asks |
 | `NO_MUSIC=1` | Skipped, no prompt, and *not* remembered - the next ordinary build asks again |
-| A `make test*` target | `NO_MUSIC=1` is exported for the run, so a suite that links `gl-repl` cannot block on the question; pass `NO_MUSIC=0` to re-enable it there |
+| A `make test*` or `make check*` target | `NO_MUSIC=1` is exported for the run, so a suite that links `gl-repl` cannot block on the question; pass `NO_MUSIC=0` to re-enable it there |
 | Download fails (offline, rate-limited) | Warns and continues; the build still succeeds |
 
 The answer and the identity of the installed pack live in `.music.ini` at the

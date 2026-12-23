@@ -49,7 +49,7 @@ for hdr in sorted(glob.glob("src/ui/*.h")):
                 missing.append(f"{name}.{field}")
 
 if output_structs == 0:
-    print("output-actualization OK (no Ui*Output structs yet)")
+    print("check-ui-output-actualization OK (no Ui*Output structs yet)")
     sys.exit(0)
 
 if missing:
@@ -58,8 +58,8 @@ if missing:
         print("ERROR: " + msg, file=sys.stderr)
         sys.exit(1)
     print("WARN: " + msg)
-    print("output-actualization WARN (non-strict mode)")
+    print("check-ui-output-actualization WARN (non-strict mode)")
     sys.exit(0)
 
-print("output-actualization OK")
+print("check-ui-output-actualization OK")
 PY

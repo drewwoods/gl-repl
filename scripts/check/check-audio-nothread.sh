@@ -40,4 +40,4 @@ if ! err=$("$CC" -std=c99 -fsyntax-only \
     exit 1
 fi
 
-echo "audio-nothread OK (glr_audio.c compiles with GLR_AUDIO_NO_THREAD=1)"
+echo "check-app-audio-nothread OK (glr_audio.c compiles with GLR_AUDIO_NO_THREAD=1)"

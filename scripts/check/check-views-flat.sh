@@ -148,5 +148,5 @@ if errors:
 
 current_total = sum(violations.values())
 baseline_total = sum(baseline.values())
-print(f"views-flat-types OK (current mutable-pointer fields: {current_total}, baseline: {baseline_total})")
+print(f"check-state-views-flat OK (current mutable-pointer fields: {current_total}, baseline: {baseline_total})")
 PY

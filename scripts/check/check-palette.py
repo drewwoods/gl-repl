@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-palette: hold the shared accent palette's consumers in sync.
+"""check-scenes-palette: hold the shared accent palette's consumers in sync.
 
 accent_palette.h (repo root) is the single source of truth for the
 scene/brand accent palette: named anchor sets, the active-palette select,
@@ -264,7 +264,7 @@ def main():
     errs += check_scenes(anchors, mark)
     errs += check_brand_svgs(anchors, mark)
     if errs:
-        print(f"{RED}check-palette: {errs} problem(s){NC}")
+        print(f"{RED}check-scenes-palette: {errs} problem(s){NC}")
         return 1
     print(f"Palette contract (accent_palette.h vs README + scenes + logo svg) {GREEN}OK{NC}")
     return 0

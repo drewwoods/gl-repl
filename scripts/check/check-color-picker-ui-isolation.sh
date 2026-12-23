@@ -33,7 +33,7 @@ for candidate in src/ui/subsystems/color_picker.c; do
 done
 
 if [ ${#targets[@]} -eq 0 ]; then
-    echo "color-picker-ui-isolation OK (no target files)"
+    echo "check-ui-color-picker-pure OK (no target files)"
     exit 0
 fi
 
@@ -87,4 +87,4 @@ if [ "$sig_bad" -ne 0 ]; then
     exit 1
 fi
 
-echo "color-picker-ui-isolation OK"
+echo "check-ui-color-picker-pure OK"

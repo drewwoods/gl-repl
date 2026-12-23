@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # check-trailing-whitespace diffs against origin/main's merge base
+          # check-code-trailing-whitespace diffs against origin/main's merge base
           fetch-depth: 0
 
       # Installed before the C99 ratchet on purpose: with no GL dev headers
@@ -31,7 +31,7 @@ jobs:
           sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev freeglut3-dev
 
       - name: C99 ratchet (real gcc)
-        run: make check-c99
+        run: make check-code-c99
 
       - name: Stub test suite (ASan + UBSan, no GL libs)
         run: make test NO_SAN=0

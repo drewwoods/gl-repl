@@ -201,7 +201,7 @@ def main() -> int:
             )
 
     if failures:
-        print("user-guide-commands drift check failed:", file=sys.stderr)
+        print("check-docs-guide-commands drift check failed:", file=sys.stderr)
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         print(
@@ -215,7 +215,7 @@ def main() -> int:
     exempt_count = len(EXEMPT_TYPES)
     cmd_count    = len(cmd_types) - exempt_count
     print(
-        f"user-guide-commands OK "
+        f"check-docs-guide-commands OK "
         f"({cmd_count} commands documented; {exempt_count} exempt)"
     )
     return 0

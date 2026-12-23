@@ -133,7 +133,7 @@ typedef struct {
      * neither changes it; a nested call saves, sets and restores it around
      * the callee's body, which is what makes this a per-frame property
      * rather than a sticky flag. It rides on the context because
-     * flatten_range is size-capped (check-tier-c-function-size) and cannot
+     * flatten_range is size-capped (check-repl-function-size) and cannot
      * take another parameter. */
     int frame_has_locals;
     /* Dynamic loop stack survives calls even though lexical `vars` correctly

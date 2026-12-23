@@ -10,7 +10,7 @@
  * Purity is locked by scripts/check/check-edit-ops-pure.sh: the
  * implementation must not include any repl/ header or reference
  * any repl_* symbol. The guard runs in `make check` and
- * `make check-state-ownership`.
+ * `make check-ownership`.
  *
  * Two layers of primitives:
  *

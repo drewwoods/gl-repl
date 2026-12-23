@@ -1206,17 +1206,17 @@ editor state, UI state, replay *runtime* state (a `src/subsystems/` peer),
 or live input dispatch. The only live GL is [`executor.c`](executor.c).
 
 These boundaries are not just convention - they're ratcheted by guards in
-`make check-state-ownership` (and a couple that run standalone):
+`make check-ownership` (and a couple that run standalone):
 
 - `check-repl-export-via-bridge` - [`export.c`](export.c) reaches host data only
   through bridges, never via `render3d_*`/`glr_*` includes.
-- `check-repl-state-no-glr-state` - REPL pipeline TUs don't include
+- `check-repl-no-glr-state` - REPL pipeline TUs don't include
   [`glr_state.h`](../app/glr_state.h).
-- `check-include-style` - project-local headers use `""`, vendored/system
+- `check-code-include-style` - project-local headers use `""`, vendored/system
   use `<>`.
-- `check-duplicate-api-decls`, `check-keymap-no-dup`,
-  `check-trailing-whitespace` - hygiene ratchets.
-- The whole layer compiles `-std=c99` (`make check-c99`); use
+- `check-code-duplicate-decls`, `check-app-keymap-no-dup`,
+  `check-code-trailing-whitespace` - hygiene ratchets.
+- The whole layer compiles `-std=c99` (`make check-code-c99`); use
   `STATIC_ASSERT` (never raw `_Static_assert`) and prototyped function
   pointer typedefs.
 

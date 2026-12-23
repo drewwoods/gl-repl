@@ -453,8 +453,8 @@ not a runtime callback table:
 | Tests | whichever adapter the scenario links |
 
 `check-repl-no-direct-editor`, `check-repl-no-direct-buffer-read`,
-`check-no-store-text-api`, and `check-source-document-port-owners` (all in
-the `check-state-ownership` gate) enforce that `src/repl/*` reaches text
+`check-repl-no-store-text-api`, and `check-repl-document-port-owners` (all in
+the `check-ownership` gate) enforce that `src/repl/*` reaches text
 only through this port.
 
 Persistence sidecars carry parallel `lines[][]` arrays:
@@ -583,7 +583,7 @@ Owned stages:
 
 Note: `repl_editor.{c,h}` and `repl_commit.{c,h}` are not part of the current
 design. Their responsibilities belong to the entries above.
-`check-no-repl-editor-input-shim` and `check-no-repl-commit` hard-guard
+`check-editor-no-repl-input-shim` and `check-repl-no-commit-module` hard-guard
 against either filename returning.
 
 Outside code that needs to inject commands should use the public command/input
@@ -1182,7 +1182,7 @@ Render-side
 discoveries (e.g. the editor cursor pixel computed during the generic
 text-panel pass) flow back through per-frame `Ui*Output` structs that
 the controller actualizes after the render call. [`UiCodePanelOutput`](../src/ui/app/panels.h#L37) is
-the code-panel instance of that pattern, and `check-output-actualization`
+the code-panel instance of that pattern, and `check-ui-output-actualization`
 hard-guards it. `ui_repl_code_panel_build_layout` takes a
 `const UiRenderSnapshot *` and is driven by the controller
 ([`glr_ctrl.c`](../src/app/glr_ctrl.c)), `ui_repl_code_panel_apply_follow_scroll` is gone, and
@@ -1772,7 +1772,7 @@ src/repl/executor.c GLUT solid shapes (glutSolidCube/Sphere/Torus/Teapot/Cone)
 
 Ordinary `repl_*` model files should not include `render3d_*.h`.
 [`src/app/glr_ctrl.c`](../src/app/glr_ctrl.c) is the render3d/UI frame-rendering exception.
-`check-controller-boundaries` enforces this; cross-layer constants used by
+`check-app-controller-boundaries` enforces this; cross-layer constants used by
 both layers (e.g. `CFG_DEFAULT_MULTISAMPLE`, `REPL_OUTLINE_POLYGON_OFFSET_*`)
 live in neutral headers ([`src/app/glr_defaults.h`](../src/app/glr_defaults.h), [`config.h`](../config.h),
 [`src/render3d/render_types.h`](../src/render3d/render_types.h)) that both sides include via existing transitive
@@ -1806,10 +1806,10 @@ consuming [`UiOverlayContent`](../src/ui/core/tabbed_overlay.h#L31) adapted by `
 `repl_help_text`).
 
 `ui_*.c` files include [`src/repl/state_views.h`](../src/repl/state_views.h) only, not [`src/repl/state.h`](../src/repl/state.h)
-or [`src/repl/state_owners.h`](../src/repl/state_owners.h). `check-views-no-owners` enforces this;
+or [`src/repl/state_owners.h`](../src/repl/state_owners.h). `check-state-views-no-owners` enforces this;
 `check-ui-returns-hits-only` (baseline 0/0) keeps any new mutator
 out of the input + render paths;
-`check-color-picker-ui-isolation` and `check-replay-ui-isolation`
+`check-ui-color-picker-pure` and `check-ui-replay-pure`
 audit the feature-UI prefixes.
 
 ### UI / render3d independence
@@ -1846,8 +1846,8 @@ The build system enforces a stub-free boundary:
 - [`tools/repl_demo/stubs.c`](../tools/repl_demo/stubs.c) remains empty except for documentation. If
   a core REPL translation unit acquires an app, editor, or UI dependency, the
   demo fails to link.
-- The Makefile's `check-state-ownership` gate includes focused guards such as
-  `check-repl-demo-no-editor`, `check-repl-demo-stubs-shrinking`, and
+- The Makefile's `check-ownership` gate includes focused guards such as
+  `check-demo-repl-no-editor`, `check-demo-repl-stubs`, and
   `check-repl-export-via-bridge`.
 
 ### Host Bridges & Boundary Mechanisms
@@ -1922,7 +1922,7 @@ events through [`glr_web_io.c`](../src/app/glr_web_io.c) and no bridge is instal
 
 Scene-presentation policy and most render config live in the app-side owner
 [`src/app/glr_state.c`](../src/app/glr_state.c). REPL-pipeline translation units do not include
-[`glr_state.h`](../src/app/glr_state.h); `check-repl-state-no-glr-state` enforces that boundary.
+[`glr_state.h`](../src/app/glr_state.h); `check-repl-no-glr-state` enforces that boundary.
 App, editor, UI, and render3d code may consume it. Only the REPL-owned render
 tail-[`ReplRenderState`](../src/repl/state_views.h#L139), containing the light-enable
 bitmask-remains a REPL slice.
@@ -2206,7 +2206,7 @@ constant in [`export.h`](../src/repl/export.h), one resolver, controller resolve
 snapshot for the panel, special-case in the consumers.
 
 **Build-enforced**, not convention-only (both in the
-`check-state-ownership` gate):
+`check-ownership` gate):
 
 * `check-ui-no-export-resolver` - no `src/ui/` file may call
   [`repl_export_reshape_projection_lines()`](../src/repl/export.h#L171); the panel reads the
@@ -2216,7 +2216,7 @@ snapshot for the panel, special-case in the consumers.
   `render3d/`/`app/` headers or call `render3d_*`/`glr_*`; it pulls
   app/render3d-derived values only through controller-installed bridges
   ([`ReplExportProjectionBridge`](../src/repl/export.h#L133), [`ReplExportCameraBridge`](../src/repl/export.h#L93),
-  [`ReplConfigBridge`](../src/repl/cfg_baseline.h#L50)). Complements `check-gl-boundaries` (which already
+  [`ReplConfigBridge`](../src/repl/cfg_baseline.h#L50)). Complements `check-code-gl-calls` (which already
   bars GL *calls* in the REPL pipeline) and `check-repl-export-no-ui-layout`.
 
 #### 2D Orthographic Scale (GL_FEEDBACK probe + zoom)
@@ -2694,7 +2694,7 @@ When a module starts owning mutable REPL state, follow this template:
    sidecars (undo rings, user-scene slots) stay separate - call those out
    explicitly rather than folding them into [`ReplRuntimeState`](../src/repl/state.h#L18). REPL-pipeline
    TUs must not reach `glr_state`
-   (`check-repl-state-no-glr-state`,
+   (`check-repl-no-glr-state`,
    [`scripts/check/check-repl-state-no-glr-state.sh`](../scripts/check/check-repl-state-no-glr-state.sh)).
 2. Add a named runtime slice in [`src/repl/state.h`](../src/repl/state.h), wire it into
    `static ReplRuntimeState g_repl_state;`, and say

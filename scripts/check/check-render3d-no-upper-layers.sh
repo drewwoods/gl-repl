@@ -8,7 +8,7 @@
 #
 #   - src/app/    (controller layer 6)
 #   - src/editor/ (text-document model layer 3)
-#   - src/ui/     (UI layer 4 — check-layer-coupling enforces UI ↔
+#   - src/ui/     (UI layer 4 — check-render3d-ui-coupling enforces UI ↔
 #                  render3d mutual exclusion; this guard re-asserts it)
 #   - src/subsystems/ (feature peers layer 5)
 #

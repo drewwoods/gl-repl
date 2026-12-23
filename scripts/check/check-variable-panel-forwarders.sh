@@ -62,4 +62,4 @@ if [ "$count" -gt "$baseline" ]; then
     exit 1
 fi
 
-echo "variable-panel-forwarders OK (count=${count}/${baseline})"
+echo "check-state-variable-panel-forwarders OK (count=${count}/${baseline})"

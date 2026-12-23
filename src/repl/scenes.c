@@ -327,7 +327,7 @@ static void load_scene_from_slot(int idx) {
      * preserve the user's typing context except for the mode flip. */
     repl_dispatch_insert_mode_off();
     /* Editor input buffer refresh is the controller's responsibility:
-     * see check-no-load-line-to-input-in-pipeline. Controllers /
+     * see check-repl-no-load-line-to-input. Controllers /
      * editor wrappers call editor_load_line_to_input(repl_dispatch_edit_line_get())
      * after a scene-load API returns. */
     repl_mark_source_dirty();

@@ -7,7 +7,7 @@
 
 /* ui_state_viewport / ui_state_code_panel are forward-declared here
  * because repl_*.c is not allowed to include ui_state.h per
- * check-controller-boundaries. Layout reads viewport size, panel
+ * check-app-controller-boundaries. Layout reads viewport size, panel
  * fraction, and the controller-mirrored layout_mode; all are UiState
  * chrome. */
 UiViewportState         ui_state_viewport(void);

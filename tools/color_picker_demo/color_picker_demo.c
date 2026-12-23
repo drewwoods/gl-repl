@@ -6,7 +6,7 @@
  * lifecycle + input) + src/ui/subsystems/color_picker.c (renderer/hit-test) +
  * ui/core theme. No src/ui/app, no src/app, no src/repl, no src/editor - see
  * COLOR_PICKER_DEMO_DEP_SRCS in the Makefile and
- * check-color-picker-demo-isolation.
+ * check-demo-color-picker.
  *
  * What it shows: a row of GLUT solid shapes, each with its own RGBA color.
  * Click a shape to open the floating picker on it; drag the SV square / hue
@@ -179,7 +179,7 @@ static void keyboard_func(unsigned char key, int x, int y) {
 /* Capture hook: GLR_DEMO_OPEN_PICKER=<shape index> opens the picker on that
  * shape at startup, so a headless frame grab shows the popup without a
  * synthetic click. Mirrors the app's GLR_OPEN_COLOR_PICKER=<line>. Names stay
- * demo_*-prefixed: check-color-picker-demo-isolation greps nm for
+ * demo_*-prefixed: check-demo-color-picker greps nm for
  * repl_/editor_/glr_ symbols. */
 static void demo_stage_open_picker(void) {
     const char *env = getenv("GLR_DEMO_OPEN_PICKER");

@@ -78,7 +78,7 @@ original `OpenGL-Vibe/emscripten/` prototyping tree (`git log -- packaging/web/*
   "diagnostic" (trace messages never open that way - `accum buffer: 16 bits`
   has a space before its colon). So a stamped line may open with a
   `module: ` sub-tag only if it really is one.
-  `make check-log-prefix-single-source` keeps the stamp from being
+  `make check-app-log-prefix` keeps the stamp from being
   hand-rolled somewhere that bypasses all of this.
 - **Audio**: web builds use the browser media stack instead of miniaudio's
   file-backed decoder. `scripts/web-audio-assets.sh` copies MP3s beside the

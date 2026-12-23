@@ -20,7 +20,7 @@ COLOR_PICKER_DEMO_DEP_SRCS="${COLOR_PICKER_DEMO_DEP_SRCS}"
 ASSIGN_PLOT_DEMO_DEP_SRCS="${ASSIGN_PLOT_DEMO_DEP_SRCS}"
 
 # 1. In-place checks implemented as bash functions
-check_controller_boundaries() {
+check_app_controller_boundaries() {
     bad=$(grep -lE '#[[:space:]]*include[[:space:]]+"render3d/' $REPL_SRCS src/app/glr_ctrl.c src/app/glr_ctrl_router.c \
         | grep -v '^src/app/glr_ctrl\.c$' || true)
     if [ -n "$bad" ]; then
@@ -45,7 +45,7 @@ check_render3d_no_repl_state_mut() {
     echo "Render3d mutation boundary ${GREEN}OK${NC}"
 }
 
-check_pure_render3d_no_repl_state() {
+check_render3d_no_repl_state() {
     bad=$(grep -nE 'repl_(state|replay)_' $RENDER3D_SRCS || true)
     if [ -n "$bad" ]; then
         echo "${RED}ERROR: render3d files reach into REPL state/replay APIs:${NC}"
@@ -81,7 +81,7 @@ check_state_boundaries() {
     echo "State facade boundaries ${GREEN}OK${NC}"
 }
 
-check_views_no_owners() {
+check_state_views_no_owners() {
     bad=$(grep -lE '#[[:space:]]*include[[:space:]]+"repl/state_owners\.h"' $RENDER3D_SRCS $UI_SRCS 2>/dev/null || true)
     if [ -n "$bad" ]; then
         echo "${RED}ERROR: render3d/UI view files include src/repl/state_owners.h:${NC}"
@@ -100,19 +100,19 @@ check_ui_no_repl_state_mut() {
 }
 
 # 2. Delegated script checks implemented as functions
-check_no_write_through_view() {
+check_state_no_write_through_view() {
     bash scripts/check/check-no-write-through-view.sh scripts/allowlists/write-through-view.txt $UI_SRCS $RENDER3D_SRCS
 }
 
-check_runtime_state_value_fields() {
+check_state_runtime_value_fields() {
     bash scripts/check/check-runtime-state-value-fields.sh src/repl/state.h
 }
 
-check_public_state_no_writable_pointers() {
+check_state_views_flat() {
     bash scripts/check/check-views-flat.sh scripts/baselines/views-flat-violations.txt
 }
 
-check_state_read_getters_return_values() {
+check_state_views_by_value() {
     bash scripts/check/check-views-by-value-snapshot.sh scripts/baselines/by-value-snapshot-pointer-returns.txt
 }
 
@@ -120,11 +120,11 @@ check_ui_renderer_takes_view() {
     bash scripts/check/check-ui-renderer-signatures.sh scripts/allowlists/ui-renderers-signature.txt
 }
 
-check_renderer_no_direct_mutators() {
+check_ui_renderer_no_mutators() {
     bash scripts/check/check-renderer-purity.sh scripts/allowlists/renderer-purity.txt
 }
 
-check_output_actualization() {
+check_ui_output_actualization() {
     bash scripts/check/check-output-actualization.sh
 }
 
@@ -132,11 +132,11 @@ check_state_c_shrinking() {
     bash scripts/check/check-state-c-shrinking.sh scripts/baselines/state-c-lines.txt src/repl/state.c
 }
 
-check_no_facade_include_in_views() {
+check_state_no_facade_in_views() {
     bash scripts/check/check-no-facade-include-in-views.sh scripts/allowlists/facade-includes-in-views.txt
 }
 
-check_domain_owner_encapsulation() {
+check_state_domain_owners() {
     bash scripts/check/check-domain-encapsulation.sh scripts/allowlists/domain-owner-encapsulation.txt
 }
 
@@ -148,7 +148,7 @@ check_editor_ownership_budget() {
     bash scripts/check/check-editor-ownership-budget.sh scripts/baselines/editor-ownership-budget.txt
 }
 
-check_no_store_text_api() {
+check_repl_no_store_text_api() {
     bash scripts/check/check-no-store-text-api.sh
 }
 
@@ -156,7 +156,7 @@ check_repl_no_direct_buffer_read() {
     bash scripts/check/check-repl-no-direct-buffer-read.sh scripts/allowlists/repl-no-direct-buffer-read.txt
 }
 
-check_glr_ctrl_not_editor-mirror() {
+check_app_not_editor_mirror() {
     bash scripts/check/check-glr-ctrl-not-editor-mirror.sh
 }
 
@@ -168,47 +168,47 @@ check_ui_panels_no_mutators() {
     bash scripts/check/check-ui-panels-no-mutators.sh
 }
 
-check_replay_ui_isolation() {
+check_ui_replay_pure() {
     bash scripts/check/check-replay-ui-isolation.sh
 }
 
-check_color_picker_ui_isolation() {
+check_ui_color_picker_pure() {
     bash scripts/check/check-color-picker-ui-isolation.sh
 }
 
-check_variable_panel_forwarders() {
+check_state_variable_panel_forwarders() {
     bash scripts/check/check-variable-panel-forwarders.sh scripts/baselines/variable-panel-forwarders.txt
 }
 
-check_replay_forwarders() {
+check_state_replay_forwarders() {
     bash scripts/check/check-replay-forwarders.sh scripts/baselines/replay-forwarders.txt
 }
 
-check_no_repl_commit() {
+check_repl_no_commit_module() {
     bash scripts/check/check-no-repl-commit.sh
 }
 
-check_no_repl_editor_input_shim() {
+check_editor_no_repl_input_shim() {
     bash scripts/check/check-no-repl-editor-input-shim.sh
 }
 
-check_no_set_status_in_repl_parser() {
+check_repl_parser_no_set_status() {
     bash scripts/check/check-no-set-status-in-repl-parser.sh scripts/baselines/repl-parser-set-status.txt
 }
 
-check_no_set_status_in_compile_apply() {
+check_repl_compile_no_set_status() {
     bash scripts/check/check-no-set-status-in-compile-apply.sh
 }
 
-check_no_load_line_to_input_in_pipeline() {
+check_repl_no_load_line_to_input() {
     bash scripts/check/check-no-load-line-to-input-in-pipeline.sh
 }
 
-check_repl_state_no_glr_state() {
+check_repl_no_glr_state() {
     bash scripts/check/check-repl-state-no-glr-state.sh
 }
 
-check_glr_state_no_repl_mutators() {
+check_app_state_no_repl_mutators() {
     bash scripts/check/check-glr-state-no-repl-mutators.sh
 }
 
@@ -228,7 +228,7 @@ check_ui_no_export_resolver() {
     bash scripts/check/check-ui-no-export-resolver.sh
 }
 
-check_no_feed_line_in_pipeline() {
+check_repl_no_feed_line() {
     bash scripts/check/check-no-feed-line-in-pipeline.sh
 }
 
@@ -236,7 +236,7 @@ check_repl_no_direct_tutorial_runner() {
     bash scripts/check/check-repl-no-direct-tutorial-runner.sh
 }
 
-check_repl_demo_stubs_shrinking() {
+check_demo_repl_stubs() {
     bash scripts/check/check-repl-demo-stubs-shrinking.sh
 }
 
@@ -244,39 +244,39 @@ check_repl_no_direct_editor() {
     bash scripts/check/check-repl-no-direct-editor.sh
 }
 
-check_repl_demo_no_editor() {
+check_demo_repl_no_editor() {
     bash scripts/check/check-repl-demo-no-editor.sh
 }
 
-check_repl_live_demo_no_editor() {
+check_demo_repl_live_no_editor() {
     bash scripts/check/check-repl-demo-no-editor.sh repl_live_demo REPL_LIVE_DEMO_DEP_SRCS
 }
 
-check_memprof_demo_isolation() {
+check_demo_memprof() {
     bash scripts/check/check-subsystem-demo-isolation.sh "MEMPROF_DEMO_DEP_SRCS" tools/memprof_demo memprof_demo
 }
 
-check_cpuprof_demo_isolation() {
+check_demo_cpuprof() {
     bash scripts/check/check-subsystem-demo-isolation.sh "CPUPROF_DEMO_DEP_SRCS" tools/cpuprof_demo cpuprof_demo
 }
 
-check_cpuprof_standalone() {
+check_prof_standalone() {
     bash scripts/check/check-cpuprof-standalone.sh
 }
 
-check_audio_nothread() {
+check_app_audio_nothread() {
     bash scripts/check/check-audio-nothread.sh
 }
 
-check_variable_panel_demo_isolation() {
+check_demo_variable_panel() {
     bash scripts/check/check-subsystem-demo-isolation.sh "VARIABLE_PANEL_DEMO_DEP_SRCS" tools/variable_panel_demo variable_panel_demo
 }
 
-check_color_picker_demo_isolation() {
+check_demo_color_picker() {
     bash scripts/check/check-subsystem-demo-isolation.sh "COLOR_PICKER_DEMO_DEP_SRCS" tools/color_picker_demo color_picker_demo
 }
 
-check_assign_plot_demo_isolation() {
+check_demo_assign_plot() {
     bash scripts/check/check-subsystem-demo-isolation.sh "ASSIGN_PLOT_DEMO_DEP_SRCS" tools/assign_plot_demo assign_plot_demo
 }
 
@@ -284,15 +284,15 @@ check_editor_repl_surface() {
     bash scripts/check/check-editor-repl-surface.sh scripts/baselines/editor-repl-surface.txt
 }
 
-check_edit_ops_pure() {
+check_editor_ops_pure() {
     bash scripts/check/check-edit-ops-pure.sh
 }
 
-check_no_raw_undo_clear() {
+check_editor_no_raw_undo_clear() {
     bash scripts/check/check-no-raw-undo-clear.sh
 }
 
-check_source_document_port_owners() {
+check_repl_document_port_owners() {
     bash scripts/check/check-source-document-port-owners.sh
 }
 
@@ -308,7 +308,7 @@ check_repl_no_mut_reads() {
     bash scripts/check/check-repl-no-mut-reads.sh
 }
 
-check_no_retired_repl_state_apis() {
+check_state_no_retired_apis() {
     # Broad array mutators and symmetry-only facade entries were retired once
     # every real mutation had a narrower owner surface. Keep them gone: a new
     # caller should use command_store, a targeted setter, or the flat-program
@@ -337,15 +337,15 @@ check_app_boot_band() {
     bash scripts/check/check-app-boot-band.sh
 }
 
-check_module_prefixes() {
+check_code_module_prefixes() {
     bash scripts/check/check-module-prefixes.sh
 }
 
-check_include_style() {
+check_code_include_style() {
     bash scripts/check/check-include-style.sh
 }
 
-check_completions() {
+check_docs_completions() {
     bash scripts/check/check-completions.sh
 }
 
@@ -353,19 +353,19 @@ check_web_glut_get() {
     python3 scripts/check/check-web-glut-get.py
 }
 
-check_log_prefix_single_source() {
+check_app_log_prefix() {
     bash scripts/check/check-log-prefix-single-source.sh
 }
 
-check_wip_plugin_atomic() {
+check_app_wip_plugin_atomic() {
     bash scripts/check/check-wip-plugin-atomic.sh
 }
 
-check_tier_c_function_size() {
+check_repl_function_size() {
     bash scripts/check/check-tier-c-function-size.sh scripts/baselines/tier-c-function-size.txt
 }
 
-check_no_test_default_output() {
+check_code_no_test_default_output() {
     bash scripts/check/check-no-test-default-output.sh
 }
 
@@ -377,15 +377,15 @@ check_prof_accum_range() {
     bash scripts/check/check-prof-accum-range.sh
 }
 
-check_keymap_no_dup() {
+check_app_keymap_no_dup() {
     bash scripts/keymap.sh check
 }
 
-check_palette() {
+check_scenes_palette() {
     python3 scripts/check/check-palette.py
 }
 
-check_tess_depth() {
+check_repl_tess_depth() {
     python3 scripts/check/check-tess-depth.py
 }
 
@@ -548,79 +548,79 @@ else
     # up running alone at the tail and their latency isn't hidden by anything.
     run_check check-prof-sections-instrumented check_prof_sections_instrumented
     run_check check-prof-accum-range check_prof_accum_range
-    run_check check-module-prefixes check_module_prefixes
-    run_check check-controller-boundaries check_controller_boundaries
+    run_check check-code-module-prefixes check_code_module_prefixes
+    run_check check-app-controller-boundaries check_app_controller_boundaries
     run_check check-render3d-no-repl-state-mut check_render3d_no_repl_state_mut
-    run_check check-pure-render3d-no-repl-state check_pure_render3d_no_repl_state
+    run_check check-render3d-no-repl-state check_render3d_no_repl_state
     run_check check-state-boundaries check_state_boundaries
-    run_check check-views-no-owners check_views_no_owners
+    run_check check-state-views-no-owners check_state_views_no_owners
     run_check check-ui-no-repl-state-mut check_ui_no_repl_state_mut
-    run_check check-no-write-through-view check_no_write_through_view
-    run_check check-runtime-state-value-fields check_runtime_state_value_fields
-    run_check check-public-state-no-writable-pointers check_public_state_no_writable_pointers
-    run_check check-state-read-getters-return-values check_state_read_getters_return_values
+    run_check check-state-no-write-through-view check_state_no_write_through_view
+    run_check check-state-runtime-value-fields check_state_runtime_value_fields
+    run_check check-state-views-flat check_state_views_flat
+    run_check check-state-views-by-value check_state_views_by_value
     run_check check-ui-renderer-takes-view check_ui_renderer_takes_view
-    run_check check-renderer-no-direct-mutators check_renderer_no_direct_mutators
-    run_check check-output-actualization check_output_actualization
+    run_check check-ui-renderer-no-mutators check_ui_renderer_no_mutators
+    run_check check-ui-output-actualization check_ui_output_actualization
     run_check check-state-c-shrinking check_state_c_shrinking
-    run_check check-no-facade-include-in-views check_no_facade_include_in_views
-    run_check check-domain-owner-encapsulation check_domain_owner_encapsulation
+    run_check check-state-no-facade-in-views check_state_no_facade_in_views
+    run_check check-state-domain-owners check_state_domain_owners
     run_check check-ui-no-repl-state-read check_ui_no_repl_state_read
     run_check check-editor-ownership-budget check_editor_ownership_budget
-    run_check check-no-store-text-api check_no_store_text_api
+    run_check check-repl-no-store-text-api check_repl_no_store_text_api
     run_check check-repl-no-direct-buffer-read check_repl_no_direct_buffer_read
-    run_check check-glr-ctrl-not-editor-mirror check_glr_ctrl_not_editor-mirror
+    run_check check-app-not-editor-mirror check_app_not_editor_mirror
     run_check check-ui-returns-hits-only check_ui_returns_hits_only
     run_check check-ui-panels-no-mutators check_ui_panels_no_mutators
-    run_check check-replay-ui-isolation check_replay_ui_isolation
-    run_check check-color-picker-ui-isolation check_color_picker_ui_isolation
-    run_check check-variable-panel-forwarders check_variable_panel_forwarders
-    run_check check-replay-forwarders check_replay_forwarders
-    run_check check-no-repl-commit check_no_repl_commit
-    run_check check-no-repl-editor-input-shim check_no_repl_editor_input_shim
-    run_check check-no-set-status-in-repl-parser check_no_set_status_in_repl_parser
-    run_check check-no-set-status-in-compile-apply check_no_set_status_in_compile_apply
-    run_check check-no-load-line-to-input-in-pipeline check_no_load_line_to_input_in_pipeline
-    run_check check-repl-state-no-glr-state check_repl_state_no_glr_state
-    run_check check-glr-state-no-repl-mutators check_glr_state_no_repl_mutators
+    run_check check-ui-replay-pure check_ui_replay_pure
+    run_check check-ui-color-picker-pure check_ui_color_picker_pure
+    run_check check-state-variable-panel-forwarders check_state_variable_panel_forwarders
+    run_check check-state-replay-forwarders check_state_replay_forwarders
+    run_check check-repl-no-commit-module check_repl_no_commit_module
+    run_check check-editor-no-repl-input-shim check_editor_no_repl_input_shim
+    run_check check-repl-parser-no-set-status check_repl_parser_no_set_status
+    run_check check-repl-compile-no-set-status check_repl_compile_no_set_status
+    run_check check-repl-no-load-line-to-input check_repl_no_load_line_to_input
+    run_check check-repl-no-glr-state check_repl_no_glr_state
+    run_check check-app-state-no-repl-mutators check_app_state_no_repl_mutators
     run_check check-repl-scenes-cfg-clear-paired check_repl_scenes_cfg_clear_paired
     run_check check-repl-export-no-ui-layout check_repl_export_no_ui_layout
     run_check check-repl-export-via-bridge check_repl_export_via_bridge
     run_check check-ui-no-export-resolver check_ui_no_export_resolver
-    run_check check-no-feed-line-in-pipeline check_no_feed_line_in_pipeline
+    run_check check-repl-no-feed-line check_repl_no_feed_line
     run_check check-repl-no-direct-tutorial-runner check_repl_no_direct_tutorial_runner
-    run_check check-repl-demo-stubs-shrinking check_repl_demo_stubs_shrinking
+    run_check check-demo-repl-stubs check_demo_repl_stubs
     run_check check-repl-no-direct-editor check_repl_no_direct_editor
-    run_check check-repl-demo-no-editor check_repl_demo_no_editor
-    run_check check-repl-live-demo-no-editor check_repl_live_demo_no_editor
-    run_check check-memprof-demo-isolation check_memprof_demo_isolation
-    run_check check-cpuprof-demo-isolation check_cpuprof_demo_isolation
-    run_check check-cpuprof-standalone check_cpuprof_standalone
-    run_check check-audio-nothread check_audio_nothread
-    run_check check-variable-panel-demo-isolation check_variable_panel_demo_isolation
-    run_check check-color-picker-demo-isolation check_color_picker_demo_isolation
-    run_check check-assign-plot-demo-isolation check_assign_plot_demo_isolation
+    run_check check-demo-repl-no-editor check_demo_repl_no_editor
+    run_check check-demo-repl-live-no-editor check_demo_repl_live_no_editor
+    run_check check-demo-memprof check_demo_memprof
+    run_check check-demo-cpuprof check_demo_cpuprof
+    run_check check-prof-standalone check_prof_standalone
+    run_check check-app-audio-nothread check_app_audio_nothread
+    run_check check-demo-variable-panel check_demo_variable_panel
+    run_check check-demo-color-picker check_demo_color_picker
+    run_check check-demo-assign-plot check_demo_assign_plot
     run_check check-editor-repl-surface check_editor_repl_surface
-    run_check check-edit-ops-pure check_edit_ops_pure
-    run_check check-no-raw-undo-clear check_no_raw_undo_clear
-    run_check check-source-document-port-owners check_source_document_port_owners
+    run_check check-editor-ops-pure check_editor_ops_pure
+    run_check check-editor-no-raw-undo-clear check_editor_no_raw_undo_clear
+    run_check check-repl-document-port-owners check_repl_document_port_owners
     run_check check-editor-no-app check_editor_no_app
     run_check check-repl-no-app check_repl_no_app
     run_check check-repl-no-mut-reads check_repl_no_mut_reads
-    run_check check-no-retired-repl-state-apis check_no_retired_repl_state_apis
+    run_check check-state-no-retired-apis check_state_no_retired_apis
     run_check check-render3d-no-upper-layers check_render3d_no_upper_layers
     run_check check-ui-core-no-upper-layers check_ui_core_no_upper_layers
     run_check check-app-boot-band check_app_boot_band
-    run_check check-include-style check_include_style
-    run_check check-completions check_completions
+    run_check check-code-include-style check_code_include_style
+    run_check check-docs-completions check_docs_completions
     run_check check-web-glut-get check_web_glut_get
-    run_check check-log-prefix-single-source check_log_prefix_single_source
-    run_check check-wip-plugin-atomic check_wip_plugin_atomic
-    run_check check-tier-c-function-size check_tier_c_function_size
-    run_check check-no-test-default-output check_no_test_default_output
-    run_check check-keymap-no-dup check_keymap_no_dup
-    run_check check-palette check_palette
-    run_check check-tess-depth check_tess_depth
+    run_check check-app-log-prefix check_app_log_prefix
+    run_check check-app-wip-plugin-atomic check_app_wip_plugin_atomic
+    run_check check-repl-function-size check_repl_function_size
+    run_check check-code-no-test-default-output check_code_no_test_default_output
+    run_check check-app-keymap-no-dup check_app_keymap_no_dup
+    run_check check-scenes-palette check_scenes_palette
+    run_check check-repl-tess-depth check_repl_tess_depth
     PARALLEL_COLLECT=
     dispatch_queue
 fi

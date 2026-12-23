@@ -1904,7 +1904,7 @@ static void wip_poll(void) {
      *
      * A heuristic, and only a backstop: truncation that happens to land after
      * a complete trailer is indistinguishable, and the real protection is the
-     * plugin's sibling-temp-and-rename (`make check-wip-plugin-atomic`). It is
+     * plugin's sibling-temp-and-rename (`make check-app-wip-plugin-atomic`). It is
      * conditional on having seen a trailer before so that an integration which
      * never writes one is not refused outright. */
     if (g_wip_saw_cursor && w.cursor_row == 0) {

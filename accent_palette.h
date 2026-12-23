@@ -22,7 +22,7 @@
  *     are anchors, not roles, so they are deliberately unaffected.
  *   - Swap the whole palette: add a PALETTE_<NAME>_ANCHORS list, repoint
  *     PALETTE_ACTIVE_NAME / PALETTE_ACTIVE_ANCHORS, and remap the roles.
- *     `make check-palette` then fails on every scene file whose literals
+ *     `make check-scenes-palette` then fails on every scene file whose literals
  *     are no longer anchors - that failure list is the scene-migration
  *     TODO list (scenes are user-visible source text; they cannot
  *     re-theme themselves).
@@ -108,7 +108,7 @@
  * the original magenta, which the active Neon palette's MAGENTA anchor
  * deliberately matches; its wall material stays mark-specific).
  *
- * Two tiers, kept in sync by make check-palette:
+ * Two tiers, kept in sync by make check-scenes-palette:
  *   - _MAT anchors: the raw glColor3f materials glr-logo.glr paints
  *     with (the scene is validated against this list, not just the
  *     active accents - its exterior MIST and CANVAS ink are already

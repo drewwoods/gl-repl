@@ -25,7 +25,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 if python3 scripts/check/check-doc-links.py "$@"; then
-    echo "    fix-doc-links: no invalid doc links found"
+    echo "    fix-docs-links: no invalid doc links found"
     exit 0
 else
     check_status=$?
@@ -35,7 +35,7 @@ if [ "$check_status" -ne 1 ]; then
     exit "$check_status"
 fi
 
-echo "    fix-doc-links: rewriting missing link paths..."
+echo "    fix-docs-links: rewriting missing link paths..."
 
 if python3 scripts/check/check-doc-links.py --rewrite-paths "$@"; then
     :
@@ -46,10 +46,10 @@ else
     fi
 fi
 
-echo "    fix-doc-links: repointing drifted line anchors..."
+echo "    fix-docs-links: repointing drifted line anchors..."
 
 if python3 scripts/check/check-doc-links.py --repoint "$@"; then
-    echo "    fix-doc-links: verifying repaired doc links..."
+    echo "    fix-docs-links: verifying repaired doc links..."
     exec python3 scripts/check/check-doc-links.py "$@"
 else
     repoint_status=$?
@@ -59,7 +59,7 @@ if [ "$repoint_status" -ne 1 ]; then
     exit "$repoint_status"
 fi
 
-echo "    fix-doc-links: stripping links that could not be repointed..."
+echo "    fix-docs-links: stripping links that could not be repointed..."
 
 # Collect the exact file:line pairs still failing, so the identifier relink
 # stays scoped to just those lines. Errors are reported as
@@ -84,7 +84,7 @@ fi
 
 if [ -n "$stripped_locations" ]; then
     stripped_files="$(printf '%s\n' "$stripped_locations" | cut -d: -f1 | sort -u)"
-    echo "    fix-doc-links: relinking identifiers stripped from:"
+    echo "    fix-docs-links: relinking identifiers stripped from:"
     printf '      %s\n' $stripped_files
 
     only_args=()
@@ -98,5 +98,5 @@ if [ -n "$stripped_locations" ]; then
     python3 scripts/link-doc-identifiers.py --write "${only_args[@]}" $stripped_files
 fi
 
-echo "    fix-doc-links: verifying repaired doc links..."
+echo "    fix-docs-links: verifying repaired doc links..."
 python3 scripts/check/check-doc-links.py "$@"

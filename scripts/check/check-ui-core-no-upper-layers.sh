@@ -10,7 +10,7 @@
 #   - src/editor/     (text-document model layer 3)
 #   - src/repl/       (program model layer 1)
 #   - src/render3d/      (render3d renderer layer 3.5 -
-#                      check-layer-coupling enforces UI <--> render3d
+#                      check-render3d-ui-coupling enforces UI <--> render3d
 #                      mutual exclusion overall; this re-asserts it
 #                      for the core subset)
 #   - src/subsystems/ (feature peers layer 5)

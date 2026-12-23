@@ -20,7 +20,7 @@ set -e
 refs=$(cat)
 
 cd "$(git rev-parse --show-toplevel)"
-make --no-print-directory check-trailing-whitespace
+make --no-print-directory check-code-trailing-whitespace
 # DOC_LINKS_FIX=0: check doc anchors strictly. The developer gate repoints
 # drifted anchors in place, but a push must verify what it publishes, never
 # rewrite the working tree it is pushing from.

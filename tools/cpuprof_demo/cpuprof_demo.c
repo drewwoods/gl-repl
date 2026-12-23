@@ -5,7 +5,7 @@
  * Isolation proof: links ONLY src/support/cpuprof.c (the pure wall-time
  * sampler) + src/ui/support/cpuprof.c (the overlay panel) + ui/core theme.
  * No src/ui/app, src/app, src/repl, or src/editor - see CPUPROF_DEMO_DEP_SRCS
- * in the Makefile and check-cpuprof-demo-isolation. Sibling of memprof_demo.
+ * in the Makefile and check-demo-cpuprof. Sibling of memprof_demo.
  *
  * What it measures: the same 5 teapots drawn three ways each frame, each way
  * timed as its own profile section so the panel shows them side by side -

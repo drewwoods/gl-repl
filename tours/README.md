@@ -31,8 +31,8 @@ build. The same scripts can drive an offline recording through
 3. Validate the catalog:
 
    ```sh
-   make check-tours-catalog
-   make WEB=1 check-tours-catalog
+   make check-scenes-tours
+   make WEB=1 check-scenes-tours
    ```
 
 4. Run `make test` to exercise every compiled-in tour through the

@@ -168,7 +168,7 @@ static void export_light_info(int slot, ReplExportLightInfo *out) {
  * transforms (at identity modelview) rather than after them. The flag is set
  * by the render3d module's theme presets and carried across the light bridge;
  * the exporter just reads it, which keeps this TU clean of render3d includes
- * (check-controller-boundaries forbids them in src/repl/). */
+ * (check-app-controller-boundaries forbids them in src/repl/). */
 static int export_slot_pos_is_eye_space(int slot) {
     ReplExportLightInfo info;
     export_light_info(slot, &info);

@@ -73,4 +73,4 @@ if [ "$capture_line" -ge "$swap_line" ]; then
     exit 1
 fi
 
-echo "depth-capture-after-finish OK (glFinish:$finish_line -> capture:$capture_line -> swap:$swap_line)"
+echo "check-app-depth-capture-order OK (glFinish:$finish_line -> capture:$capture_line -> swap:$swap_line)"

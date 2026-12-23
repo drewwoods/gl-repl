@@ -30,4 +30,4 @@ if [ "$count" -gt "$baseline" ]; then
   exit 1
 fi
 
-echo "views-by-value-snapshot OK (current=$count baseline=$baseline)"
+echo "check-state-views-by-value OK (current=$count baseline=$baseline)"

@@ -43,7 +43,7 @@ for h in "${LOCAL_HEADERS[@]}"; do
 done
 
 if [ -z "$violations" ]; then
-    echo "include-style OK (project-local headers use quoted form)"
+    echo "check-code-include-style OK (project-local headers use quoted form)"
     exit 0
 fi
 

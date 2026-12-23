@@ -35,7 +35,7 @@
  * Link set (Makefile REPL_LIVE_DEMO_DEP_SRCS): the full repl_demo pipeline set
  * (incl. tools/repl_demo/source_document.c, the editor-free static line store)
  * plus the four variable-panel TUs. No src/editor, src/app, src/render3d, or
- * src/ui/app. check-repl-live-demo-no-editor enforces the editor exclusion.
+ * src/ui/app. check-demo-repl-live-no-editor enforces the editor exclusion.
  *
  * Run:
  *   make build-demo-repl-live && ./repl_live_demo            # default INI

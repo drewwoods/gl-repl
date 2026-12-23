@@ -30,4 +30,4 @@ if [ -n "$violations" ]; then
     exit 1
 fi
 
-echo "no-repl-editor-input-shim OK"
+echo "check-editor-no-repl-input-shim OK"

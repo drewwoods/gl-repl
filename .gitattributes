@@ -3,7 +3,7 @@
 
 # Unified diffs of tab-indented third-party C. A context line is " \t..."
 # which git diff --check would flag as space-before-tab; empty context is a
-# lone space. check-trailing-whitespace already excludes this directory.
+# lone space. check-code-trailing-whitespace already excludes this directory.
 packaging/web/patches/*.patch -whitespace
 
 # Regenerated doc media (scripts/docs-assets.sh) — binary, re-churns on every

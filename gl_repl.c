@@ -162,7 +162,7 @@ static void display_func(void) {
      * It follows that the glFinish above is not merely a timestamping nicety
      * any more - this depends on it. If it is ever removed as an optimization,
      * this capture silently becomes a mid-frame stall again.
-     * `make check-depth-capture-after-finish` asserts the
+     * `make check-app-depth-capture-order` asserts the
      * glFinish -> capture -> swap order so that cannot happen
      * quietly. Full measurements: docs/plans/in-review/
      * vertex-label-depth-readback-stall.md, and `make bench-vertex-labels`.

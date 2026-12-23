@@ -106,7 +106,7 @@ edits in `src/app/glr_actions.c`:
    reader falls back to an integer literal when the text matches no symbol.
 
 Use `make show-config` to inspect the authoritative tab-separated slug table,
-and `make check-config-slugs` to verify scene/example `@cfg` headers against
+and `make check-scenes-config-slugs` to verify scene/example `@cfg` headers against
 it.
 
 ## Golden-fixture consequence (the step people miss)
@@ -138,7 +138,7 @@ for case labels and initializers.
 
 ```bash
 make show-keymap          # current bindings + free slots
-make check-keymap-no-dup  # guard
+make check-app-keymap-no-dup  # guard
 ```
 
 F2-F10 cycle bound configs forward (Shift+F = backward) - that binding lives in
@@ -148,6 +148,6 @@ the descriptor row, not in a switch.
 
 ```bash
 make test-repl-core-examples
-make check-state-ownership   # includes check-palette, check-keymap-no-dup, …
+make check-ownership   # includes check-scenes-palette, check-app-keymap-no-dup, …
 make test
 ```

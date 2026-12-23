@@ -53,7 +53,7 @@ violations=$(grep -nE '\beditor_feed_line\s*\(' "${files[@]}" 2>/dev/null \
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(\*|//)' || true)
 
 if [ -z "$violations" ]; then
-    echo "no-feed-line-in-pipeline OK"
+    echo "check-repl-no-feed-line OK"
     exit 0
 fi
 

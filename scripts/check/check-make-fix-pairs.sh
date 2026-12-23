@@ -3,7 +3,7 @@
 #
 # `fix-` is the mutating twin of a guard, not a place to park any mutating
 # target: the pair is what makes "run the check, then run its fix" a rule a
-# reader can predict. Two pairs exist today (doc-links, unicode); the guard
+# reader can predict. Two pairs exist today (docs-links, code-unicode); the guard
 # keeps the family from becoming a junk drawer.
 #
 # Universe: source declarations.

@@ -928,7 +928,7 @@ The browser checks froze simulation time, reset `t` to zero, and exercised
 fill, plain wireframe, hidden-line, vertex outlines, and an actually visible
 polygon highlight. The dependency script was checked for idempotent patch
 application, the patch was reverse-checked against the tested gl4es tree, and
-`make check-c99` plus `git diff --check` passed.
+`make check-code-c99` plus `git diff --check` passed.
 
 Two harness details are now considered mandatory for this class of work:
 

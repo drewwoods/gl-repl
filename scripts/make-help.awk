@@ -9,6 +9,8 @@
 #   word        when set, print only the targets with this word somewhere in
 #               their name. `test` gives a family; `web` gives everything that
 #               touches the web build, whichever verb it is under.
+#   areas       MAKE_CHECK_AREAS, given with word=check: one section per
+#               check-<area> instead of a single list of every guard.
 #
 # Without `word` the check-* guards are left out: there are more of them than
 # of everything else, and `make help-check` lists them.
@@ -22,6 +24,12 @@ BEGIN {
     nv = split(verbs, verb, " ")
     n_un = split(unprefixed, u, " ")
     for (i = 1; i <= n_un; i++) section[u[i]] = "build"
+    if (areas != "") {
+        # check and check-ownership span areas; they stay under check-*.
+        split(areas, area, " ")
+        nv = 1; verb[1] = "check"
+        for (i = 1; i in area; i++) verb[++nv] = "check-" area[i]
+    }
 }
 
 /^[a-zA-Z0-9_.-]+:.*## / {
@@ -33,10 +41,12 @@ BEGIN {
     names[++n] = name
     if (!(name in section)) {
         fam = name
-        sub(/-.*$/, "", fam)
+        if (areas != "" && split(name, part, "-") > 2) fam = part[1] "-" part[2]
+        else sub(/-.*$/, "", fam)
         section[name] = fam
     }
     members[section[name]]++
+    if (length(name) > width) width = length(name)
 }
 
 function isort(a, len,   i, j, tmp) {
@@ -57,7 +67,7 @@ END {
         if (!(verb[k] in members)) continue
         printf "\033[1m%s-*\033[0m\n", verb[k]
         for (i = 1; i <= n; i++)
-            if (section[names[i]] == verb[k]) printf "  %-30s %s\n", names[i], desc[names[i]]
+            if (section[names[i]] == verb[k]) printf "  %-*s  %s\n", width, names[i], desc[names[i]]
         printf "\n"
     }
 }

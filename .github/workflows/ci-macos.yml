@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # check-trailing-whitespace diffs against origin/main's merge base
+          # check-code-trailing-whitespace diffs against origin/main's merge base
           fetch-depth: 0
 
       - name: Stub test suite (ASan + UBSan, no GL libs)

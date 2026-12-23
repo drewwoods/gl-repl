@@ -7,7 +7,7 @@
 # convenience set_status inside compile or apply — fails the build.
 #
 # Symmetry note: the parser core has its own guard
-# (check-no-set-status-in-repl-parser, baseline 1 covering the
+# (check-repl-parser-no-set-status, baseline 1 covering the
 # legacy no-ctx wrappers' bridge). compile and apply have NO
 # legitimate bridge — both are purely value-returning.
 
@@ -22,7 +22,7 @@ violations=$(grep -nE '\bset_status\s*\(' src/repl/compile.c src/repl/apply.c 2>
     | grep -vE '^[^:]+:[0-9]+: \*' || true)
 
 if [ -z "$violations" ]; then
-    echo "no-set-status-in-compile-apply OK"
+    echo "check-repl-compile-no-set-status OK"
     exit 0
 fi
 

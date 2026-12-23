@@ -42,7 +42,7 @@ Local dev is macOS (`gcc` = Apple clang). Portability-sensitive changes
 ```bash
 ssh gracemont 'cd ~/code/openGL/samples/gen-ai/gl-repl && \
   git pull --ff-only origin main && \
-  make check-c99 && make test'
+  make check-code-c99 && make test'
 ```
 
 Two hosts, **same repo path** - no `src/` segment
@@ -72,8 +72,9 @@ make test-web         # The same suite as wasm under node (needs emcc + node)
 make test-scenes      # Opt-in tests/scenes corpora (stress + general); in test-full
 make test-msan        # Stubbed tests under MemorySanitizer
 make build-msan       # Everything under MSan (Clang/runtime permitting)
-make check-c99        # C99 ratchet (sample + demos + bench)
-make check-state-ownership  # Full boundary/contract guard suite
+make check-code-c99   # C99 ratchet (sample + demos + bench)
+make check-ownership  # Full boundary/contract guard suite
+make check-<area>     # One area's guards (check-repl, check-docs; see help-check)
 make clean-freeglut   # Drop vendored freeglut CMake build (forces rebuild)
 make build-app        # (macOS) Bundle gl-repl.app - see docs/RELEASE.md
 make release          # Build macOS+Linux artifacts, confirm, upload - see docs/RELEASE.md
@@ -85,7 +86,8 @@ make help-<word>      # Targets with that word (help-bench, help-web); help-vars
 
 Target names are `<verb>-<subject>` (`make help-all` lists the verbs); only
 `all` and `gl-repl` stand alone. `check-make-target-grammar` enforces it with no
-exemption list, so a new artifact is `build-<artifact>`.
+exemption list, so a new artifact is `build-<artifact>` and a new guard is
+`check-<area>-<rule>`, with the area from `MAKE_CHECK_AREAS`.
 
 Requires gcc (C99), OpenGL, GLUT/freeglut; macOS also needs **cmake** (first
 `make gl-repl` builds the vendored freeglut in `third_party/freeglut/build/`,
@@ -120,7 +122,7 @@ gitignored, survives `make clean`).
   frames to ffmpeg; scripted interaction via `GLR_POINTER_SCRIPT` pointer
   scripts with symbolic targets - same engine powers the in-app **Tours**
   menu: `tours/*.pointer` + `tours/catalog.ini`, compiled by
-  `scripts/gen_tours.py`, validated by `make check-tours-catalog`);
+  `scripts/gen_tours.py`, validated by `make check-scenes-tours`);
   `scripts/record-gif.sh` (OSMesa-only, so dead on macOS).
   **Two capture flags matter for anything long**: `--tour <name>` films a
   built-in tour *with* its presence layer (title card, breathing border, HUD)
@@ -165,7 +167,7 @@ gitignored, survives `make clean`).
 **Everything compiles `-std=c99`, project-wide, no exceptions** (old-GCC /
 Linux portability). Non-pedantic by default - GNU extensions GCC accepts in
 `-std=c99` are fine; there is no C2x build and no `STD` knob.
-`make check-c99` syntax-checks the sample + demos + bench under
+`make check-code-c99` syntax-checks the sample + demos + bench under
 `gcc -std=c99 -fsyntax-only` (project dirs `-I`, GL headers `-isystem`;
 tests excluded but build under plain `-std=c99` too).
 
@@ -180,7 +182,7 @@ Conventions for genuinely-old-GCC portability:
 #### `#include` style
 
 Anything in this tree uses quoted `""`; system/vendored headers use `<>`.
-Enforced by `make check-include-style` (tracks the ambiguous bare names
+Enforced by `make check-code-include-style` (tracks the ambiguous bare names
 [`c_compat.h`](include/c_compat.h), `gl_includes.h`, [`keys.h`](include/keys.h), [`gl_2d.h`](src/ui/core/gl_2d.h)).
 
 ```c
@@ -269,12 +271,13 @@ the only builtins with `arity_min != arity_max`), so round-trip text
 comparisons collapse the two through
 [`tests/support/expr_equivalence.h`](tests/support/expr_equivalence.h).
 
-**Guards**: `make check-state-ownership` runs the full ownership/contract
-inventory (includes `check-c99`, `check-include-style`, `check-keymap-no-dup`,
-`check-palette`, …; see the Makefile). Outside that aggregate, two
-hard-failing guards: `check-duplicate-api-decls` and
-`check-trailing-whitespace` (commits since `origin/main`; also in
-`make test` and the pre-push hook).
+**Guards**: `make check-ownership` runs the full ownership/contract
+inventory (includes `check-code-include-style`, `check-app-keymap-no-dup`,
+`check-scenes-palette`, …; `make help-check` lists every guard by area).
+`make check` adds the docs, scene, Makefile and hygiene guards, among them
+`check-code-duplicate-decls` and `check-code-trailing-whitespace` (commits
+since `origin/main`; also in the pre-push hook). `check-code-c99` is in
+neither: run it yourself, as CI does.
 
 ### Agent note - output size
 
@@ -286,8 +289,8 @@ them to a file in the scratchpad and grep the file** - `make test
 hits. Streaming a full build into the transcript buys nothing: the signal is a
 handful of lines and the exit status.
 
-The guards are the opposite and need no ceremony - `check-c99` is 5 lines,
-`check-state-ownership` 144. Run those straight.
+The guards are the opposite and need no ceremony - `check-code-c99` is 5 lines,
+`check-ownership` 144. Run those straight.
 
 Design/audit rationale too big for a commit message goes in `docs/plans/`;
 root docs describe the current design first and link plans for background.
@@ -305,7 +308,7 @@ authority; don't re-derive a file's job from its name.
 | **src/app/** | Frame-time controller: display/reshape/init-GL, input routing, config, camera, audio, PLY export, profiling. See [`src/app/README.md`](src/app/README.md) |
 | **src/app/boot/** | Startup lifecycle - pre/without frame loop, reached only from [`gl_repl.c`](gl_repl.c). CLI parsing, `--dump-*`, init trace, capture env, frame pacer, splash. **Guard `check-app-boot-band`: the controller must not include these.** |
 | **src/repl/** | Language pipeline: parse → compile → apply → flatten → execute, plus specs, eval, scenes, export/import, tutorials. See `src/repl/ARCHITECTURE.md` |
-| **src/editor/** | Text document: key dispatch, commit transaction, [`EditorState`](src/editor/state.h#L207), clipboard/undo/search/replace. `edit_ops.{c,h}` stays REPL-free (`check-edit-ops-pure`) |
+| **src/editor/** | Text document: key dispatch, commit transaction, [`EditorState`](src/editor/state.h#L207), clipboard/undo/search/replace. `edit_ops.{c,h}` stays REPL-free (`check-editor-ops-pure`) |
 | **src/subsystems/** | Editor/UI-independent peers: `replay/`, `tutorial/`, `color_picker/`, `variable_panel/`, `edit_overlays/` |
 | **src/render3d/** | 3D scene renderer - **no REPL dependency** (proof: `render3d_demo`). Grid/axes/backdrop/lights/overlays/depth-viz/guides |
 | **src/ui/** | 2D view rendering + hit-test, **pure over snapshots**. `core/` primitives, `app/` panels + menus + layout, `subsystems/` peer renderers, `support/` prof panels |
@@ -366,7 +369,7 @@ Load-bearing single-source-of-truth files: [`src/app/glr_defaults.h`](src/app/gl
 - **Keyboard bindings**: one [`keymap.h`](keymap.h) pair per action; call
   sites use `keymap_event_is(key, GLR_X)` and never spell out modifiers;
   `KM_KEY`/`KM_MODS` for case labels / initializers. Guard:
-  `make check-keymap-no-dup`; `make show-keymap` shows bindings + free
+  `make check-app-keymap-no-dup`; `make show-keymap` shows bindings + free
   slots. [`editor_handle_key()`](src/editor/input.h#L56) takes ASCII (Ctrl+X arrives as X & 0x1F),
   [`editor_handle_special()`](src/editor/input.h#L57) F-keys/arrows. Cross-subsystem routing (replay /
   save / config / audio / camera / tutorial-ack) lives in the

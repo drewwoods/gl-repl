@@ -7,7 +7,7 @@
  * Controller, editor, UI, and render3d code read or mutate this state when they
  * need app-frame behavior; the REPL pipeline itself should not depend on it.
  *
- * That ownership boundary is enforced by `check-repl-state-no-glr-state`: REPL
+ * That ownership boundary is enforced by `check-repl-no-glr-state`: REPL
  * pipeline TUs do not include this header, while app-shell, editor, UI, and
  * render3d files may.
  *

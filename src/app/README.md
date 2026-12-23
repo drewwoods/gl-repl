@@ -84,7 +84,7 @@ scene press, scroll-wheel zoom) go through the `glr_ctrl_router_*` helpers
 *before* the editor dispatch entry points run. The controller is the only
 input-event mutation gate, and it relays diagnostics from the REPL to the
 editor/status line. A guard
-(`check-glr-ctrl-not-editor-mirror`) keeps it from accreting one wrapper per
+(`check-app-not-editor-mirror`) keeps it from accreting one wrapper per
 editor operation.
 
 ## Two bands: boot lifecycle vs frame-time controller
@@ -117,7 +117,7 @@ diagnostic formatters in [`glr_debug.c`](glr_debug.c). The controller band must
 `"app/boot/..."` has taken a dependency on the startup lifecycle it is supposed
 to run underneath. The guard `check-app-boot-band`
 ([`scripts/check/check-app-boot-band.sh`](../../scripts/check/check-app-boot-band.sh),
-in the `check-state-ownership` suite) enforces the one-way edge.
+in the `check-ownership` suite) enforces the one-way edge.
 
 `boot/glr_boot_dumps` is the shape this rule forces: the `--dump-*` dispatch
 consumes [`GlrCliOptions`](boot/glr_cli.h#L34) (a boot type), so it lives in `boot/`, while the dump

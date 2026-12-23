@@ -34,5 +34,5 @@ if bad:
         print(f"  {line}", file=sys.stderr)
     sys.exit(1)
 
-print("runtime-state-value-fields OK")
+print("check-state-runtime-value-fields OK")
 PY

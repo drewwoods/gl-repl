@@ -51,7 +51,7 @@ is what keeps them linkable with no owner layer:
 
 Both link only the sampler here + its `src/ui/support/` panel + `ui/core`
 theme, enforced by `check-subsystem-demo-isolation.sh` under
-`make check-state-ownership`. `mesh_ply` has no demo; it is covered by the
+`make check-ownership`. `mesh_ply` has no demo; it is covered by the
 PLY export tests. Index of every demo: [`tools/README.md`](../../tools/README.md).
 
 ## Why a dedicated directory

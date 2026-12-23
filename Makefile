@@ -2,7 +2,7 @@
 # quoting for colorized check output). Without this, GNU make runs
 # recipes via /bin/sh - which is dash on Debian/Ubuntu - and
 # `set -e -o pipefail` aborts with "Illegal option -o pipefail",
-# breaking check-state-ownership / `make test` on Linux. bash is
+# breaking check-ownership / `make test` on Linux. bash is
 # present on every supported dev box (macOS /bin/bash, Linux
 # /bin/bash); pin it so recipe behavior is identical everywhere.
 SHELL := /bin/bash
@@ -263,7 +263,7 @@ endif
 # extensions GCC accepts in -std=c99 are fine; the goal is "old gcc
 # compiles it", not pure ISO C99. The shipped/real binaries (gl-repl,
 # bench, demos) are additionally held to -pedantic-errors by the
-# `make check-c99` ratchet (syntax-only, in the standard gate); tests are
+# `make check-code-c99` ratchet (syntax-only, in the standard gate); tests are
 # plain -std=c99 (the pedantic delta there is real work, not a no-op,
 # and tests are not the shipped artifact).
 
@@ -585,7 +585,7 @@ GL_HEADER_CFLAGS = \
 # The trailing -std=gnu99 lands after COMMON_CFLAGS' -std=c99 on the compile
 # line (GL_HEADER_CFLAGS is folded in after -std=c99 there), so it wins for
 # this build only -- miniaudio's WebAudio backend needs EM_ASM, a gnu-mode
-# extension. The native -std=c99 check-c99 ratchet never sees WEB=1 objects.
+# extension. The native -std=c99 check-code-c99 ratchet never sees WEB=1 objects.
 
 # The wasm GL stack and the runtime sizing, split out from GL_LDFLAGS so the
 # benchmark link (BENCH_WEB_LDFLAGS, below) can reuse them without inheriting
@@ -770,7 +770,7 @@ RENDER3D_DEMO_DEP_SRCS = $(RENDER3D_SRCS) src/support/cpuprof.c src/support/hist
 # bridges and opaque parameters provide the app/editor state the pipeline
 # needs, so tools/repl_demo/stubs.c contains no function bodies. Adding a new
 # pipeline source that pulls in app or editor symbols is a regression; the
-# check-repl-demo-stubs-shrinking and check-repl-no-direct-editor guards catch
+# check-demo-repl-stubs and check-repl-no-direct-editor guards catch
 # it.
 REPL_DEMO_DEP_SRCS = src/repl/format.c \
 				     src/support/cpuprof.c src/support/histogram.c src/support/runstats.c \
@@ -868,7 +868,7 @@ CPUPROF_DEMO_DEP_SRCS = src/support/cpuprof.c src/support/histogram.c src/suppor
 # name and value through an installed VariablePanelValueSource, so neither
 # src/repl, src/editor, nor src/ui/app is in the link set. The demo builds the
 # view directly and installs its own in-memory value source.
-# check-variable-panel-demo-isolation enforces the link set.
+# check-demo-variable-panel enforces the link set.
 VARIABLE_PANEL_DEMO_DEP_SRCS = src/subsystems/variable_panel/variable_panel_state.c \
                                src/subsystems/variable_panel/variable_panel_drag.c \
                                src/ui/subsystems/variable_panel.c \
@@ -879,7 +879,7 @@ VARIABLE_PANEL_DEMO_DEP_SRCS = src/subsystems/variable_panel/variable_panel_stat
 # subsystem links from {subsystems, ui/subsystems, ui/core} alone. The peer
 # reads the document, writes color edits, and answers geometry through an
 # installed ColorPickerHostBridge. The demo therefore needs none of src/repl,
-# src/editor, or src/ui/app; check-color-picker-demo-isolation enforces it.
+# src/editor, or src/ui/app; check-demo-color-picker enforces it.
 COLOR_PICKER_DEMO_DEP_SRCS = src/subsystems/color_picker/color_picker_state.c \
                              src/ui/subsystems/color_picker.c \
                              src/ui/core/theme.c \
@@ -893,7 +893,7 @@ COLOR_PICKER_DEMO_DEP_SRCS = src/subsystems/color_picker/color_picker_state.c \
 # supplies a trace it generated itself. runstats.c is the statistics backing
 # (min/max/mean/stddev), and the panel renderer is in ui/support rather than
 # ui/subsystems - test_ui_assign_plot links exactly that half already.
-# check-assign-plot-demo-isolation enforces the link set.
+# check-demo-assign-plot enforces the link set.
 ASSIGN_PLOT_DEMO_DEP_SRCS = src/subsystems/assign_plot/assign_plot.c \
                             src/ui/support/assign_plot.c \
                             src/support/runstats.c \
@@ -908,7 +908,7 @@ ASSIGN_PLOT_DEMO_DEP_SRCS = src/subsystems/assign_plot/assign_plot.c \
 # surfaces predefined vars in the floating slider panel. It is the full
 # REPL_DEMO_DEP_SRCS set (pipeline + tools/repl_demo/source_document.c static
 # backend + gl_stub_counts + cpuprof) plus the four variable-panel TUs. Still no
-# src/editor, src/app, src/render3d, or src/ui/app - check-repl-live-demo-no-editor
+# src/editor, src/app, src/render3d, or src/ui/app - check-demo-repl-live-no-editor
 # enforces the editor exclusion.
 REPL_LIVE_DEMO_DEP_SRCS = $(REPL_DEMO_DEP_SRCS) \
                           src/subsystems/variable_panel/variable_panel_state.c \
@@ -2400,7 +2400,7 @@ RUN_STATE_OWNERSHIP_CHECKS = \
 	bash scripts/check/run-state-ownership.sh
 
 # Layering boundary enforcement ------------------------------------------
-check-gl-boundaries: ## Verify GL/GLUT calls are isolated to allowed files.
+check-code-gl-calls: ## Verify GL/GLUT calls are isolated to allowed files.
 	@echo "    Checking GL/GLU drawing calls isolation..."
 	@! grep -nE '\b(gl[A-Z]|glu[A-Z])[A-Za-z0-9]*[[:space:]]*\(' $(REPL_SRCS) | grep -v '^src/repl/executor\.c:' | grep -vE '^([^:]+:)?[0-9]+:[[:space:]]*(/\*|\*|//)' | grep -vE '"' || (echo "    $(RED)ERROR: GL/GLU calls found outside src/repl/executor.c$(NC)" && exit 1)
 	@echo "    Checking GL/GLU calls in gl_repl.h..."
@@ -2409,50 +2409,50 @@ check-gl-boundaries: ## Verify GL/GLUT calls are isolated to allowed files.
 	@! grep -nE '\bglut[A-Z][A-Za-z0-9]*[[:space:]]*\(' $(REPL_SRCS) | grep -vE '^src/repl/executor\.c:' | grep -vE '^([^:]+:)?[0-9]+:[[:space:]]*(/\*|\*|//)' | grep -vE '"' || (echo "    $(RED)ERROR: GLUT calls found outside src/repl/executor.c$(NC)" && exit 1)
 	@echo "    GL/GLUT boundaries $(GREEN)OK$(NC)"
 
-check-layer-coupling: ## Verify UI and render3d layers don't include each other's headers.
+check-render3d-ui-coupling: ## Verify UI and render3d layers don't include each other's headers.
 	@echo "    Checking UI/render3d layer coupling..."
 	@! grep -nE '#include\s+"render3d/' $(UI_SRCS) $(UI_HDRS) || (echo "    $(RED)ERROR: UI files must not include render3d headers$(NC)" && exit 1)
 	@! grep -nE '#include\s+"ui/' $(RENDER3D_SRCS) $(RENDER3D_HDRS) || (echo "    $(RED)ERROR: render3d files must not include UI headers$(NC)" && exit 1)
 	@echo "    Layer coupling $(GREEN)OK$(NC)"
 
 
-check-controller-boundaries: ## Verify controller owns the render3d/UI wiring boundary.
-	@$(RUN_STATE_OWNERSHIP_CHECKS) check-controller-boundaries
+check-app-controller-boundaries: ## Verify controller owns the render3d/UI wiring boundary.
+	@$(RUN_STATE_OWNERSHIP_CHECKS) check-app-controller-boundaries
 
 check-render3d-no-repl-state-mut: ## Verify render3d code does not mutate REPL state directly.
 	@$(RUN_STATE_OWNERSHIP_CHECKS) check-render3d-no-repl-state-mut
 
-check-pure-render3d-no-repl-state: ## Verify render3d files do not reach into REPL state/replay APIs.
-	@$(RUN_STATE_OWNERSHIP_CHECKS) check-pure-render3d-no-repl-state
+check-render3d-no-repl-state: ## Verify render3d files do not reach into REPL state/replay APIs.
+	@$(RUN_STATE_OWNERSHIP_CHECKS) check-render3d-no-repl-state
 
 check-state-boundaries: ## Verify REPL state facade usage stays in owned modules.
 	@$(RUN_STATE_OWNERSHIP_CHECKS) check-state-boundaries
 
-check-views-no-owners: ## Verify render3d/UI files do not include src/repl/state_owners.h.
-	@$(RUN_STATE_OWNERSHIP_CHECKS) check-views-no-owners
+check-state-views-no-owners: ## Verify render3d/UI files do not include src/repl/state_owners.h.
+	@$(RUN_STATE_OWNERSHIP_CHECKS) check-state-views-no-owners
 
 check-ui-no-repl-state-mut: ## Verify UI files do not mutate REPL state directly.
 	@$(RUN_STATE_OWNERSHIP_CHECKS) check-ui-no-repl-state-mut
 
-check-no-write-through-view: ## Verify no writes happen through pointer fields on view structs.
+check-state-no-write-through-view: ## Verify no writes happen through pointer fields on view structs.
 	@bash scripts/check/check-no-write-through-view.sh scripts/allowlists/write-through-view.txt $(UI_SRCS) $(RENDER3D_SRCS)
 
-check-runtime-state-value-fields: ## Verify ReplRuntimeState owns values, not pointer aliases.
+check-state-runtime-value-fields: ## Verify ReplRuntimeState owns values, not pointer aliases.
 	@bash scripts/check/check-runtime-state-value-fields.sh src/repl/state.h
 
-check-views-flat-types: ## Verify view/state snapshot structs avoid mutable pointer fields.
+check-state-views-flat: ## Verify view/state snapshot structs avoid mutable pointer fields.
 	@bash scripts/check/check-views-flat.sh scripts/baselines/views-flat-violations.txt
 
-check-views-by-value-snapshot: ## Ratchet pointer-return snapshot accessors down over time.
+check-state-views-by-value: ## Ratchet pointer-return snapshot accessors down over time.
 	@bash scripts/check/check-views-by-value-snapshot.sh scripts/baselines/by-value-snapshot-pointer-returns.txt
 
 check-ui-renderer-takes-view: ## Verify audited UI renderers use canonical snapshot signatures.
 	@bash scripts/check/check-ui-renderer-signatures.sh scripts/allowlists/ui-renderers-signature.txt
 
-check-renderer-no-direct-mutators: ## Verify audited renderers do not mutate state directly.
+check-ui-renderer-no-mutators: ## Verify audited renderers do not mutate state directly.
 	@bash scripts/check/check-renderer-purity.sh scripts/allowlists/renderer-purity.txt
 
-check-output-actualization: ## Verify Ui*Output fields are consumed by controller actualization.
+check-ui-output-actualization: ## Verify Ui*Output fields are consumed by controller actualization.
 	@bash scripts/check/check-output-actualization.sh
 
 check-state-c-shrinking: ## Ratchet src/repl/state.c line count down over time.
@@ -2476,40 +2476,43 @@ check-render3d-no-upper-layers: ## Hard guard: src/render3d/ must not include fr
 check-ui-core-no-upper-layers: ## Hard guard: src/ui/core/ must not include from app/editor/repl/render3d/subsystems/ui-app.
 	@bash scripts/check/check-ui-core-no-upper-layers.sh
 
-check-repl-demo-no-editor: ## Forbid editor implementation in the standalone demo.
+check-demo-repl-no-editor: ## Forbid editor implementation in the standalone demo.
 	@bash scripts/check/check-repl-demo-no-editor.sh
 
-check-repl-live-demo-no-editor: ## Forbid editor implementation in the standalone live REPL demo.
+check-demo-repl-live-no-editor: ## Forbid editor implementation in the standalone live REPL demo.
 	@bash scripts/check/check-repl-demo-no-editor.sh repl_live_demo REPL_LIVE_DEMO_DEP_SRCS
 
-check-memprof-demo-isolation: ## Forbid app/repl/editor coupling in the memprof demo link set.
+check-demo-memprof: ## Forbid app/repl/editor coupling in the memprof demo link set.
 	@bash scripts/check/check-subsystem-demo-isolation.sh MEMPROF_DEMO_DEP_SRCS tools/memprof_demo memprof_demo
 
-check-cpuprof-demo-isolation: ## Forbid app/repl/editor coupling in the cpuprof demo link set.
+check-demo-cpuprof: ## Forbid app/repl/editor coupling in the cpuprof demo link set.
 	@bash scripts/check/check-subsystem-demo-isolation.sh CPUPROF_DEMO_DEP_SRCS tools/cpuprof_demo cpuprof_demo
 
-check-cpuprof-standalone: ## Verify the generic CPU-profile timer compiles with no section catalog (fallback path).
+check-prof-standalone: ## Verify the generic CPU-profile timer compiles with no section catalog (fallback path).
 	@bash scripts/check/check-cpuprof-standalone.sh
 
-check-audio-nothread: ## Verify glr_audio.c compiles single-threaded (GLR_AUDIO_NO_THREAD=1, the Emscripten path).
+check-app-audio-nothread: ## Verify glr_audio.c compiles single-threaded (GLR_AUDIO_NO_THREAD=1, the Emscripten path).
 	@bash scripts/check/check-audio-nothread.sh
 
-check-variable-panel-demo-isolation: ## Forbid app/repl/editor coupling in the variable-panel demo link set.
+check-demo-variable-panel: ## Forbid app/repl/editor coupling in the variable-panel demo link set.
 	@bash scripts/check/check-subsystem-demo-isolation.sh VARIABLE_PANEL_DEMO_DEP_SRCS tools/variable_panel_demo variable_panel_demo
 
-check-color-picker-demo-isolation: ## Forbid app/repl/editor coupling in the color-picker demo link set.
+check-demo-color-picker: ## Forbid app/repl/editor coupling in the color-picker demo link set.
 	@bash scripts/check/check-subsystem-demo-isolation.sh COLOR_PICKER_DEMO_DEP_SRCS tools/color_picker_demo color_picker_demo
 
-check-assign-plot-demo-isolation: ## Forbid app/repl/editor coupling in the assignment-plot demo link set.
+check-demo-assign-plot: ## Forbid app/repl/editor coupling in the assignment-plot demo link set.
 	@bash scripts/check/check-subsystem-demo-isolation.sh ASSIGN_PLOT_DEMO_DEP_SRCS tools/assign_plot_demo assign_plot_demo
 
-check-source-document-port-owners: ## source_document_* symbols only defined in approved host adapters.
+check-repl-document-port-owners: ## source_document_* symbols only defined in approved host adapters.
 	@bash scripts/check/check-source-document-port-owners.sh
 
-check-no-facade-include-in-views: ## Verify view/render files avoid repl_state facade headers.
+check-state-no-retired-apis: ## Verify retired repl_state_* accessors have not come back.
+	@$(RUN_STATE_OWNERSHIP_CHECKS) check-state-no-retired-apis
+
+check-state-no-facade-in-views: ## Verify view/render files avoid repl_state facade headers.
 	@bash scripts/check/check-no-facade-include-in-views.sh scripts/allowlists/facade-includes-in-views.txt
 
-check-domain-owner-encapsulation: ## Enforce per-domain mutator encapsulation rules as domains migrate.
+check-state-domain-owners: ## Enforce per-domain mutator encapsulation rules as domains migrate.
 	@bash scripts/check/check-domain-encapsulation.sh scripts/allowlists/domain-owner-encapsulation.txt
 
 check-ui-no-repl-state-read: ## Verify UI renderers consume the UiRenderSnapshot, not live repl_state_*().
@@ -2521,12 +2524,12 @@ check-ui-no-repl-state-read: ## Verify UI renderers consume the UiRenderSnapshot
 		echo "$$bad"; exit 1; \
 	fi
 	@bash scripts/check/check-ui-renderer-signatures.sh scripts/allowlists/ui-renderers-signature.txt
-	@echo "ui-no-repl-state-read $(GREEN)OK$(NC)"
+	@echo "check-ui-no-repl-state-read $(GREEN)OK$(NC)"
 
-check-state-ownership: ## Run state-ownership contract checks (new + tightened existing checks).
+check-ownership: ## Run state-ownership contract checks (new + tightened existing checks).
 	@$(RUN_STATE_OWNERSHIP_CHECKS)
 
-check-tess-depth: ## Verify tessellation depth transitions use repl_tess_advance_depth().
+check-repl-tess-depth: ## Verify tessellation depth transitions use repl_tess_advance_depth().
 	@python3 scripts/check/check-tess-depth.py
 
 check-prof-sections-instrumented: ## Hard guard: every prof_sections.h catalog row has a prof_begin() site (no zombie profiler rows).
@@ -2535,10 +2538,10 @@ check-prof-sections-instrumented: ## Hard guard: every prof_sections.h catalog r
 check-prof-accum-range: ## Hard guard: render3d-range prof sections close with prof_accum_end(), not prof_end().
 	@bash scripts/check/check-prof-accum-range.sh
 
-check-public-api-usage: ## Scan public API declarations for unused functions (informational).
+show-unused-apis: ## Scan public API declarations for unused functions (informational).
 	@bash scripts/check/check-unused-apis.sh
 
-check-duplicate-api-decls: ## Scan module public headers for duplicate function declarations; fails if any are found.
+check-code-duplicate-decls: ## Scan module public headers for duplicate function declarations; fails if any are found.
 	@bash scripts/check/check-duplicate-api-decls.sh
 
 show-editor-ownership: ## Report editor/REPL/UI ownership drift (informational; see done/editor-owns-text-completion.md).
@@ -2547,13 +2550,13 @@ show-editor-ownership: ## Report editor/REPL/UI ownership drift (informational; 
 check-editor-ownership-budget: ## Ratchet the editor/UI transitional-coupling budget down only.
 	@bash scripts/check/check-editor-ownership-budget.sh scripts/baselines/editor-ownership-budget.txt
 
-check-no-store-text-api: ## Verify repl_command_store_*_with_line[s] API stays gone.
+check-repl-no-store-text-api: ## Verify repl_command_store_*_with_line[s] API stays gone.
 	@bash scripts/check/check-no-store-text-api.sh
 
 check-repl-no-direct-buffer-read: ## Verify repl_*.c readers go through EditorBufferView, not editor_buffer_line().
 	@bash scripts/check/check-repl-no-direct-buffer-read.sh scripts/allowlists/repl-no-direct-buffer-read.txt
 
-check-glr-ctrl-not-editor-mirror: ## Verify imrepl_ctrl does not grow per-field editor wrappers.
+check-app-not-editor-mirror: ## Verify imrepl_ctrl does not grow per-field editor wrappers.
 	@bash scripts/check/check-glr-ctrl-not-editor-mirror.sh
 
 check-ui-returns-hits-only: ## Verify ui_*.c input helpers do not call REPL/editor mutators (ratchet down only).
@@ -2565,52 +2568,52 @@ check-ui-text-panel-pure: ## Verify src/ui/core/text_panel.* stays REPL/editor-f
 check-editor-repl-surface: ## Ratchet direct repl_* call surface in src/editor/input.c and commit.c.
 	@bash scripts/check/check-editor-repl-surface.sh scripts/baselines/editor-repl-surface.txt
 
-check-edit-ops-pure: ## Verify src/editor/edit_ops.* stays REPL-free.
+check-editor-ops-pure: ## Verify src/editor/edit_ops.* stays REPL-free.
 	@bash scripts/check/check-edit-ops-pure.sh
 
-check-no-raw-undo-clear: ## Production code must use editor_undo_note_wholesale_replacement(), not raw editor_undo_clear().
+check-editor-no-raw-undo-clear: ## Production code must use editor_undo_note_wholesale_replacement(), not raw editor_undo_clear().
 	@bash scripts/check/check-no-raw-undo-clear.sh
 
 check-ui-panels-no-mutators: ## Hard guard: src/ui/app/panels.c references no input-dispatch mutators.
 	@bash scripts/check/check-ui-panels-no-mutators.sh
 
-check-replay-ui-isolation: ## Hard guard: replay_ui_*.c is feature-UI - no editor / REPL mutators or parser/compile/apply calls.
+check-ui-replay-pure: ## Hard guard: replay_ui_*.c is feature-UI - no editor / REPL mutators or parser/compile/apply calls.
 	@bash scripts/check/check-replay-ui-isolation.sh
 
-check-color-picker-ui-isolation: ## Strict guard: src/ui/subsystems/color_picker.c is pure renderer/hit-test over ColorPickerView - no mutators, no live state reads, no parser/compile/apply.
+check-ui-color-picker-pure: ## Strict guard: src/ui/subsystems/color_picker.c is pure renderer/hit-test over ColorPickerView - no mutators, no live state reads, no parser/compile/apply.
 	@bash scripts/check/check-color-picker-ui-isolation.sh
 
-check-variable-panel-forwarders: ## Ratchet variable_panel forwarder API uses (editor_state_variable_drag*, ui_state_variable_panel*, repl_var_drag_*).
+check-state-variable-panel-forwarders: ## Ratchet variable_panel forwarder API uses (editor_state_variable_drag*, ui_state_variable_panel*, repl_var_drag_*).
 	@bash scripts/check/check-variable-panel-forwarders.sh scripts/baselines/variable-panel-forwarders.txt
 
-check-replay-forwarders: ## Ratchet repl_state_replay* forwarder API uses (replay peer is the owner).
+check-state-replay-forwarders: ## Ratchet repl_state_replay* forwarder API uses (replay peer is the owner).
 	@bash scripts/check/check-replay-forwarders.sh scripts/baselines/replay-forwarders.txt
 
-check-no-repl-commit: ## Verify repl_commit.{c,h} are absent (commit dispatch lives in src/editor/commit.c).
+check-repl-no-commit-module: ## Verify repl_commit.{c,h} are absent (commit dispatch lives in src/editor/commit.c).
 	@bash scripts/check/check-no-repl-commit.sh
 
-check-no-repl-editor-input-shim: ## Verify src/editor/input.c does not delegate to repl_*_func entry points.
+check-editor-no-repl-input-shim: ## Verify src/editor/input.c does not delegate to repl_*_func entry points.
 	@bash scripts/check/check-no-repl-editor-input-shim.sh
 
-check-no-set-status-in-repl-parser: ## Ratchet set_status calls inside src/repl/parser.c (parser diagnostics flow via ctx->err_buf).
+check-repl-parser-no-set-status: ## Ratchet set_status calls inside src/repl/parser.c (parser diagnostics flow via ctx->err_buf).
 	@bash scripts/check/check-no-set-status-in-repl-parser.sh scripts/baselines/repl-parser-set-status.txt
 
-check-no-set-status-in-compile-apply: ## Verify src/repl/compile.c and src/repl/apply.c never call set_status.
+check-repl-compile-no-set-status: ## Verify src/repl/compile.c and src/repl/apply.c never call set_status.
 	@bash scripts/check/check-no-set-status-in-compile-apply.sh
 
-check-no-load-line-to-input-in-pipeline: ## Verify REPL pipeline TUs do not call editor-side editor_load_line_to_input.
+check-repl-no-load-line-to-input: ## Verify REPL pipeline TUs do not call editor-side editor_load_line_to_input.
 	@bash scripts/check/check-no-load-line-to-input-in-pipeline.sh
 
-check-repl-state-no-glr-state: ## Verify REPL pipeline TUs do not include src/app/glr_state.h or reference GlrState symbols.
+check-repl-no-glr-state: ## Verify REPL pipeline TUs do not include src/app/glr_state.h or reference GlrState symbols.
 	@bash scripts/check/check-repl-state-no-glr-state.sh
 
 check-app-boot-band: ## Verify the frame-time controller band (src/app/*) does not include boot headers (src/app/boot/*).
 	@bash scripts/check/check-app-boot-band.sh
 
-check-depth-capture-after-finish: ## Verify gl_repl.c captures the vertex-label depth snapshot after glFinish and before the swap.
+check-app-depth-capture-order: ## Verify gl_repl.c captures the vertex-label depth snapshot after glFinish and before the swap.
 	@bash scripts/check/check-depth-capture-after-finish.sh
 
-check-glr-state-no-repl-mutators: ## Verify src/app/glr_state.c does not call back into REPL state mutators.
+check-app-state-no-repl-mutators: ## Verify src/app/glr_state.c does not call back into REPL state mutators.
 	@bash scripts/check/check-glr-state-no-repl-mutators.sh
 
 check-repl-scenes-cfg-clear-paired: ## Verify every g_user_scenes[X].used=0 in src/repl/scenes.c pairs with scene_cfg_clear.
@@ -2625,49 +2628,49 @@ check-repl-export-via-bridge: ## Verify export/import TUs pull app/render3d stat
 check-ui-no-export-resolver: ## Verify src/ui reads the snapshot-frozen reshape projection, never calls repl_export_reshape_projection_lines() live.
 	@bash scripts/check/check-ui-no-export-resolver.sh
 
-check-no-feed-line-in-pipeline: ## Verify REPL pipeline TUs do not call editor_feed_line().
+check-repl-no-feed-line: ## Verify REPL pipeline TUs do not call editor_feed_line().
 	@bash scripts/check/check-no-feed-line-in-pipeline.sh
 
 check-repl-no-direct-tutorial-runner: ## Verify REPL pipeline TUs request tutorial teardown through ReplHostEffects.
 	@bash scripts/check/check-repl-no-direct-tutorial-runner.sh
 
-check-module-prefixes: ## Verify stale pre-cleanup symbol prefixes have not reappeared under src/.
+check-code-module-prefixes: ## Verify stale pre-cleanup symbol prefixes have not reappeared under src/.
 	@bash scripts/check/check-module-prefixes.sh
 
-check-repl-demo-stubs-shrinking: ## Ratchet on tools/repl_demo/stubs.c - must not grow past 0 stubs.
+check-demo-repl-stubs: ## Ratchet on tools/repl_demo/stubs.c - must not grow past 0 stubs.
 	@bash scripts/check/check-repl-demo-stubs-shrinking.sh
 
-check-include-style: ## Hard guard: project-local headers must use "X.h", not <X.h>.
+check-code-include-style: ## Hard guard: project-local headers must use "X.h", not <X.h>.
 	@bash scripts/check/check-include-style.sh
 
-check-completions: ## Hard guard: scripts/completions/ offers exactly the options --help documents.
+check-docs-completions: ## Hard guard: scripts/completions/ offers exactly the options --help documents.
 	@bash scripts/check/check-completions.sh
 
 check-web-glut-get: ## Hard guard: web-reachable glutGet() enums are ones Emscripten's JS GLUT implements (it abort()s on the rest).
 	@python3 scripts/check/check-web-glut-get.py
 
-check-log-prefix-single-source: ## Hard guard: gl-repl's log prefix/tag is spelled only in src/app/glr_log_prefix.h.
+check-app-log-prefix: ## Hard guard: gl-repl's log prefix/tag is spelled only in src/app/glr_log_prefix.h.
 	@bash scripts/check/check-log-prefix-single-source.sh
 
-check-wip-plugin-atomic: ## Hard guard: the editor plugin publishes its .wip sidecar via a sibling temp + rename.
+check-app-wip-plugin-atomic: ## Hard guard: the editor plugin publishes its .wip sidecar via a sibling temp + rename.
 	@bash scripts/check/check-wip-plugin-atomic.sh
 
-check-doc-links: ## Validate local Markdown file links and line anchors.
+check-docs-links: ## Validate local Markdown file links and line anchors.
 	@python3 scripts/check/check-doc-links.py
 
-fix-doc-links: ## Attempt to repair Markdown file/line links, then verify.
+fix-docs-links: ## Attempt to repair Markdown file/line links, then verify.
 	@bash scripts/check/fix-doc-links.sh
 
-check-user-guide-keymap: ## Validate USER_GUIDE shortcut claims against keymap.h.
+check-docs-guide-keymap: ## Validate USER_GUIDE shortcut claims against keymap.h.
 	@python3 scripts/check/check-user-guide-keymap.py
 
-check-user-guide-examples: ## Validate docs' example references and USER_GUIDE's catalog table.
+check-docs-guide-examples: ## Validate docs' example references and USER_GUIDE's catalog table.
 	@python3 scripts/check/check-user-guide-examples.py
 
-check-user-guide-commands: ## Validate every REPL command is listed in USER_GUIDE.md (or explicitly exempt).
+check-docs-guide-commands: ## Validate every REPL command is listed in USER_GUIDE.md (or explicitly exempt).
 	@python3 scripts/check/check-user-guide-commands.py
 
-check-keymap-no-dup: ## Hard guard: no two keymap.h bindings share a (key, mods) - a double-map.
+check-app-keymap-no-dup: ## Hard guard: no two keymap.h bindings share a (key, mods) - a double-map.
 	@bash scripts/keymap.sh check
 
 show-keymap: ## Print current key bindings + the free Ctrl / Ctrl+Shift / F-key slots.
@@ -2686,49 +2689,49 @@ show-config: gl-repl ## Print config labels and their stable @cfg slugs.
 		./gl-repl --list-config | sort_config; \
 	fi
 
-check-config-slugs: gl-repl ## Check scene @cfg headers against the config table.
+check-scenes-config-slugs: gl-repl ## Check scene @cfg headers against the config table.
 	@python3 scripts/check/check-config-slugs.py ./gl-repl examples/scenes tests/scenes
 
-check-palette: ## Hard guard: covered scenes + README table stay on the active accent palette (accent_palette.h).
+check-scenes-palette: ## Hard guard: covered scenes + README table stay on the active accent palette (accent_palette.h).
 	@python3 scripts/check/check-palette.py
 
 show-palette: ## Print the active accent palette anchors (floats + hex) and the role map.
 	@python3 scripts/check/check-palette.py --list
 
-check-examples-catalog: ## Validate the file-backed built-in example catalog.
+check-scenes-examples: ## Validate the file-backed built-in example catalog.
 	@python3 scripts/gen_examples.py --check --catalog $(EXAMPLES_CATALOG) $(EXAMPLES_CATALOG_GENERATOR_FLAGS)
 
-check-tours-catalog: ## Validate the file-backed guided-tour catalog.
+check-scenes-tours: ## Validate the file-backed guided-tour catalog.
 	@python3 scripts/gen_tours.py --check --catalog $(TOURS_CATALOG) \
 		--platform $(TOURS_PLATFORM)
 
-check-command-descriptions: ## Validate complete GL command/capability popup descriptions.
+check-docs-command-descriptions: ## Validate complete GL command/capability popup descriptions.
 	@python3 scripts/gen_command_descriptions.py --check \
 		--catalog $(COMMAND_DESCRIPTIONS_SOURCE)
 
-check-stroke-fonts: ## Validate and reproduce the vendored high-resolution stroke fonts.
+check-code-stroke-fonts: ## Validate and reproduce the vendored high-resolution stroke fonts.
 	@python3 scripts/check/check-stroke-fonts.py
 
-check-formatted: ## Verify that example scenes under examples/scenes are formatted correctly.
+check-scenes-formatted: ## Verify that example scenes under examples/scenes are formatted correctly.
 	@python3 scripts/format_scenes.py --check || ( \
 		echo "$(RED)ERROR: Some example scenes are not formatted correctly.$(NC)"; \
 		echo "To format them automatically, run: $(CYAN)./scripts/format_scenes.py --write$(NC)"; \
 		exit 1; \
 	)
 
-check-c99: $(GENERATED_EXAMPLES_INC) $(GENERATED_COMMAND_DESCRIPTIONS_INC) $(GENERATED_TOURS_INC) $(GENERATED_BENCH_DATA_INC) ## C99 build guard: gl-repl + bench + demo sources must syntax-check under gcc -std=c99 (non-pedantic; tests excluded; in the standard gate).
+check-code-c99: $(GENERATED_EXAMPLES_INC) $(GENERATED_COMMAND_DESCRIPTIONS_INC) $(GENERATED_TOURS_INC) $(GENERATED_BENCH_DATA_INC) ## C99 build guard: gl-repl + bench + demo sources must syntax-check under gcc -std=c99 (non-pedantic; tests excluded; in the standard gate).
 	@C99_SRCS='$(SRCS)' bash scripts/check/check-c99.sh
 
-check-tier-c-function-size: ## Size ratchet: parse_command and flatten_range must not grow past their baselines.
+check-repl-function-size: ## Size ratchet: parse_command and flatten_range must not grow past their baselines.
 	@bash scripts/check/check-tier-c-function-size.sh scripts/baselines/tier-c-function-size.txt
 
-check-no-test-default-output: ## Hard guard: tests may not call repl_save_default_output() (writes ./output.c in repo root).
+check-code-no-test-default-output: ## Hard guard: tests may not call repl_save_default_output() (writes ./output.c in repo root).
 	@bash scripts/check/check-no-test-default-output.sh
 
 show-trailing-whitespace: ## Report all trailing whitespace in tracked source files (whole repo).
 	@git ls-files '*.c' '*.h' '*.md' Makefile | xargs grep -rn ' $$' || echo "no trailing whitespace found"
 
-check-trailing-whitespace: ## Verify commits since origin/main contain no trailing whitespace.
+check-code-trailing-whitespace: ## Verify commits since origin/main contain no trailing whitespace.
 	@set -e; \
 	base=$${CHECK_BASE:-origin/main}; \
 	if git rev-parse --verify "$$base" >/dev/null 2>&1; then \
@@ -2738,15 +2741,15 @@ check-trailing-whitespace: ## Verify commits since origin/main contain no traili
 		git --no-pager diff --cached --check -- . ':(exclude)third_party/' ':(exclude)packaging/web/patches/'; \
 		git --no-pager diff --check -- . ':(exclude)third_party/' ':(exclude)packaging/web/patches/'; \
 	fi; \
-	echo "trailing-whitespace OK"
+	echo "check-code-trailing-whitespace OK"
 
 show-unicode: ## Report Unicode in project C, Markdown, and scene sources and its normalization policy.
 	@python3 scripts/count-unicode.py
 
-fix-unicode: ## Replace configured Unicode in project C, Markdown, and scene sources.
+fix-code-unicode: ## Replace configured Unicode in project C, Markdown, and scene sources.
 	@python3 scripts/count-unicode.py --fix
 
-check-unicode: ## Hard guard: apply configured Unicode replacements in project C, Markdown, and scene sources.
+check-code-unicode: ## Hard guard: apply configured Unicode replacements in project C, Markdown, and scene sources.
 	@python3 scripts/count-unicode.py --check --c-files --glr-files
 
 # Make's own interface guards. They scrape the Makefile *source text* (the
@@ -2767,29 +2770,30 @@ check-make-phony-derived: ## Hard guard: every documented Make target is .PHONY 
 check-make-fix-pairs: ## Hard guard: every fix-* Make target has the check-* guard it is the mutating twin of.
 	@bash scripts/check/check-make-fix-pairs.sh
 
-check-make-target-grammar: ## Hard guard: every target name is <verb>-<subject>, bar `all` and `gl-repl`.
+check-make-target-grammar: ## Hard guard: every target name is <verb>-<subject> and every guard check-<area>-<rule>.
 	@MAKE_TARGET_VERBS='$(MAKE_TARGET_VERBS)' UNPREFIXED_TARGETS='$(UNPREFIXED_TARGETS)' \
+		MAKE_CHECK_AREAS='$(MAKE_CHECK_AREAS)' \
 		bash scripts/check/check-make-target-grammar.sh
 
 CHECK_TARGETS = \
-	check-trailing-whitespace \
-	check-depth-capture-after-finish \
-	check-unicode \
-	check-doc-links \
-	check-user-guide-keymap \
-	check-user-guide-examples \
-	check-user-guide-commands \
-	check-examples-catalog \
-	check-tours-catalog \
-	check-command-descriptions \
-	check-stroke-fonts \
-	check-formatted \
-	check-gl-boundaries \
-	check-layer-coupling \
-	check-state-ownership \
+	check-code-trailing-whitespace \
+	check-app-depth-capture-order \
+	check-code-unicode \
+	check-docs-links \
+	check-docs-guide-keymap \
+	check-docs-guide-examples \
+	check-docs-guide-commands \
+	check-scenes-examples \
+	check-scenes-tours \
+	check-docs-command-descriptions \
+	check-code-stroke-fonts \
+	check-scenes-formatted \
+	check-code-gl-calls \
+	check-render3d-ui-coupling \
+	check-ownership \
 	check-ui-text-panel-pure \
-	check-public-api-usage \
-	check-duplicate-api-decls \
+	show-unused-apis \
+	check-code-duplicate-decls \
 	check-make-target-documented \
 	check-make-no-duplicate-help \
 	check-make-var-documented \
@@ -2802,7 +2806,7 @@ check: ## Run all checks (every guard runs; the red ones are listed at the end).
 	for target in $(CHECK_TARGETS); do \
 		desc=$$(awk -v target="$$target" 'BEGIN {FS = ":.*## "} $$1 == target { print $$2; exit }' $(firstword $(MAKEFILE_LIST))); \
 		run=$$target; \
-		if [ "$$target" = check-doc-links ] && [ "$(DOC_LINKS_FIX)" = 1 ]; then \
+		if [ "$$target" = check-docs-links ] && [ "$(DOC_LINKS_FIX)" = 1 ]; then \
 			run=internal-heal-doc-links; \
 			desc="$$desc (repointing drifted anchors in place; DOC_LINKS_FIX=0 checks strictly)"; \
 		fi; \
@@ -2818,7 +2822,7 @@ check: ## Run all checks (every guard runs; the red ones are listed at the end).
 # The developer gates repair the one guard failure that is pure bookkeeping:
 # a `#L<n>` doc anchor shifted by an unrelated edit above its target. Only
 # the lossless repairs run here (--rewrite-paths, --repoint); links whose label
-# is gone still fail, and `make fix-doc-links` (which may strip) stays a
+# is gone still fail, and `make fix-docs-links` (which may strip) stays a
 # deliberate act. Strict under CI and in .githooks/pre-push: a push must check
 # what it publishes, never rewrite the tree it is pushing from.
 #? DOC_LINKS_FIX: 1 (default; 0 when CI is set) lets the check gate repoint drifted doc-link anchors in place; 0 checks strictly.
@@ -2835,13 +2839,13 @@ internal-heal-doc-links:
 	esac; \
 	exit $$status
 
-# Test targets never answer the optional music-pack prompt. `export` so the
+# Test and check targets never answer the optional music-pack prompt. `export` so the
 # recursive $(MAKE) invocations these targets fan out into inherit it, and so
 # it reaches internal-music-auto through however many levels sit between.
 # NO_MUSIC=1 skips without recording an answer, so this suppresses the
 # question for the duration of a test run and leaves the next interactive
 # `make gl-repl` free to ask.
-ifneq ($(filter test test-%,$(MAKECMDGOALS)),)
+ifneq ($(filter test test-% check check-%,$(MAKECMDGOALS)),)
 export NO_MUSIC := 1
 endif
 
@@ -3000,7 +3004,7 @@ test-full: ## Run the full build, test, sanitizer, benchmark, and real-GL gate.
 
 install-hooks: ## Point this clone's git hooks at the tracked .githooks/ directory.
 	@git config core.hooksPath .githooks
-	@echo "git core.hooksPath -> .githooks (pre-push: check-trailing-whitespace + make test + git lfs pre-push)"
+	@echo "git core.hooksPath -> .githooks (pre-push: check-code-trailing-whitespace + make test + git lfs pre-push)"
 
 # Registers by putting the completions dir on $fpath, NOT by sourcing the
 # files. `source` runs compdef immediately, and compdef registrations live in
@@ -3851,6 +3855,29 @@ MAKE_TARGET_VERBS := \
 # is deliberately no list to grandfather a name into.
 UNPREFIXED_TARGETS := all gl-repl
 
+# What a guard protects, and the second word of its name: check-<area>-<rule>.
+# `make check-<area>` runs an area and `make help-check` prints them in this
+# order. The source layers come first, then the repo around them.
+#
+#   repl editor ui render3d app   one layer of src/
+#   state   the state facades and the read-only views over them
+#   prof    the profile-section catalog       demo   a demo's link set
+#   code    any C source: standard, includes, API declarations, whitespace
+#   scenes  examples, tours, palette, @cfg     docs   documentation
+#   web     the Emscripten build               make   this file
+MAKE_CHECK_AREAS := \
+	repl editor ui render3d app state prof demo code scenes docs web make
+
+# `make check-<area>` runs every guard of one area, through `check`'s loop. It
+# reads the names from the source, so a new check-repl-* guard joins `make
+# check-repl` by being written. That includes the guards the standing gate
+# leaves out for cost (check-code-c99, and check-scenes-config-slugs, which
+# builds gl-repl).
+CHECK_AREA_TARGETS := $(addprefix check-,$(MAKE_CHECK_AREAS))
+$(CHECK_AREA_TARGETS):
+	@$(MAKE) --no-print-directory check \
+		CHECK_TARGETS='$(filter $@-%,$(DOCUMENTED_PHONY_TARGETS))'
+
 help: ## Show the common targets (run make help-all for the full list).
 	@printf "\033[1mImmediate-mode REPL - common Make targets\033[0m\n\n"
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_.-]+:.*## / {d[$$1]=$$2} \
@@ -3877,10 +3904,9 @@ help-%: FORCE ## Show every target with a word in its name, e.g. make help-bench
 
 help-check: FORCE ## Show all check-* guards and ratchets.
 	@printf "\033[1mCheck targets (guards, linters, ratchets)\033[0m - run all with: make check\n\n"
-	@awk -F':.*## ' '/^[a-zA-Z0-9_.-]+:.*## / && $$1 ~ /^check-/ \
-		{printf "  %-30s %s\n", $$1, $$2}' \
-		$(firstword $(MAKEFILE_LIST)) | sort -u
-	@printf "\nRun individual check:  make <check-target-name>\n"
+	@$(HELP_AWK) -v word=check -v areas='$(MAKE_CHECK_AREAS)' $(firstword $(MAKEFILE_LIST))
+	@printf "Run one check:         make check-<area>-<rule>\n"
+	@printf "Run one area:          make check-<area>, e.g. make check-repl\n"
 	@printf "Run all checks:        make check\n"
 	@printf "Skip checks in test:   make test SKIP_CHECKS=1\n"
 
@@ -3916,8 +3942,8 @@ help-all: ## Show every documented target, grouped by verb (excludes check-* gua
 #   documented source targets - scraped from the `## ` doc every target
 #     carries (check-make-target-documented is what makes that true, and
 #     check-make-phony-derived is what keeps this scrape honest).
-#   generated and internal names - TEST_TARGET_NAMES and BENCH_TARGET_NAMES
-#     are derived from TEST_BINS/BENCH_BINS, and internal-* targets carry no
+#   generated and internal names - TEST_TARGET_NAMES, BENCH_TARGET_NAMES and
+#     CHECK_AREA_TARGETS are derived from lists, and internal-* targets carry no
 #     `## `. No source scraper can see any of them, so they stay explicit:
 #     dropping them would let a stray file named `test-eval` in the repo root
 #     silently satisfy the target.
@@ -3934,7 +3960,7 @@ DOCUMENTED_PHONY_TARGETS := $(sort $(shell awk -F: '/^[a-zA-Z0-9_.-]+:.*$(HASH)$
 INTERNAL_TARGETS := $(sort $(shell awk -F: '/^internal-[a-zA-Z0-9_.-]*:/ {print $$1}' $(firstword $(MAKEFILE_LIST))))
 
 .PHONY: $(DOCUMENTED_PHONY_TARGETS) $(INTERNAL_TARGETS) FORCE \
-	$(TEST_TARGET_NAMES) $(BENCH_TARGET_NAMES)
+	$(TEST_TARGET_NAMES) $(BENCH_TARGET_NAMES) $(CHECK_AREA_TARGETS)
 
 # Old spellings, answered with the new one. Delete the file and this line
 # together once nobody types them.

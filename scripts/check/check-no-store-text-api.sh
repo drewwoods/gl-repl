@@ -29,4 +29,4 @@ if [ -n "$violations" ]; then
     exit 1
 fi
 
-echo "no-store-text-api OK"
+echo "check-repl-no-store-text-api OK"

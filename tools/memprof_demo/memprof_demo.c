@@ -71,7 +71,7 @@ static void free_all(void) {
  * allocating before it would fold the blocks INTO the baseline and report a
  * delta of zero. Firing just after it instead yields a real init/delta pair
  * and a visible step in the graph. Names stay demo_*-prefixed:
- * check-memprof-demo-isolation greps nm for repl_/editor_/glr_ symbols. */
+ * check-demo-memprof greps nm for repl_/editor_/glr_ symbols. */
 static int g_demo_stage_blocks = 0;   /* 0 = hook off */
 static int g_demo_stage_done   = 0;
 

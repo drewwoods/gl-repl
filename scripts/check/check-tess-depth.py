@@ -96,4 +96,4 @@ if violations:
     print("ERROR: tessellation depth writes must use repl_tess_advance_depth().", file=sys.stderr)
     print("\n".join(violations), file=sys.stderr)
     sys.exit(1)
-print("tess-depth OK")
+print("check-repl-tess-depth OK")

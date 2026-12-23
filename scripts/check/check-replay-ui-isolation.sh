@@ -9,7 +9,7 @@
 #
 # Generic `ui_*` checks (`check-ui-no-repl-state-read`,
 # `check-ui-renderer-signatures`, `check-renderer-purity`,
-# `check-no-facade-include-in-views`, `check-ui-returns-hits-only`)
+# `check-state-no-facade-in-views`, `check-ui-returns-hits-only`)
 # don't apply to feature-UI prefixes — they would either over-restrict
 # (forbidding the `replay_state.h` snapshot read) or skip the file
 # entirely (because the glob doesn't match). This guard fills the gap.
@@ -91,4 +91,4 @@ if [ "$sig_bad" -ne 0 ]; then
     exit 1
 fi
 
-echo "replay-ui-isolation OK"
+echo "check-ui-replay-pure OK"

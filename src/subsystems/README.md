@@ -107,7 +107,7 @@ seam is a **narrow installable interface** rather than the snapshot:
   no replay peer linked.
 
 All three are guarded by `check-subsystem-demo-isolation.sh` (via
-`make check-state-ownership`): the Makefile dep list, the demo's own
+`make check-ownership`): the Makefile dep list, the demo's own
 includes, and an `nm` sweep must all stay free of `src/app`, `src/ui/app`,
 `src/repl`, and `src/editor`. If a peer ever reaches for the controller,
 its demo stops linking. Index of every demo: [`tools/README.md`](../../tools/README.md).

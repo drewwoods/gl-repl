@@ -175,8 +175,8 @@ int editor_input_file_prompt_capture_special(int key);
  * These mutate editor state directly (command store, input buffer,
  * cursor, transient state). They are NOT REPL-pipeline helpers and
  * must not be called from repl_*.c pipeline TUs - the hard guards
- * `check-no-feed-line-in-pipeline` and
- * `check-no-load-line-to-input-in-pipeline` enforce that. */
+ * `check-repl-no-feed-line` and
+ * `check-repl-no-load-line-to-input` enforce that. */
 
 /* Delete cmds[start..start+count) with a status-bar message describing
  * what was removed. Guards against removing a `float` decl whose

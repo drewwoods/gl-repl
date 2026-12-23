@@ -8,7 +8,7 @@ allowlist="${1:-scripts/allowlists/facade-includes-in-views.txt}"
 hits="$(rg -n "#\s*include\s+\"repl/state(\.h|_views\.h|_owners\.h)\"" src/ui src/render3d -g '*.c' -g '*.h' 2>/dev/null || true)"
 
 if [ -z "$hits" ]; then
-  echo "no-facade-include-in-views OK"
+  echo "check-state-no-facade-in-views OK"
   exit 0
 fi
 
@@ -23,4 +23,4 @@ if [ -n "$filtered" ]; then
   exit 1
 fi
 
-echo "no-facade-include-in-views OK"
+echo "check-state-no-facade-in-views OK"

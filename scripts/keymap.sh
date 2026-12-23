@@ -49,7 +49,7 @@ awk -v mode="$mode" '
                 print "keymap.h: no GLR_ bindings found (format changed?)" > "/dev/stderr"
                 exit 1
             }
-            printf("keymap-no-dup OK (%d bindings, no (key,mods) collision)\n", n)
+            printf("check-app-keymap-no-dup OK (%d bindings, no (key,mods) collision)\n", n)
             exit 0
         }
         if (mode != "list") {

@@ -53,4 +53,4 @@ for sym in GLR_LOG_TAG GLR_LOG_PREFIX_MAX glr_log_prefix; do
     }
 done
 
-echo "log-prefix-single-source OK (prefix spelled only in $owner)"
+echo "check-app-log-prefix OK (prefix spelled only in $owner)"

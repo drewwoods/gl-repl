@@ -7,7 +7,7 @@
 # without the GL frontend (see docs/ARCHITECTURE.md, "Dynamic Reshape
 # Projection" + decouple step 4).
 #
-# check-gl-boundaries already forbids GL/GLU/GLUT *calls* here; this
+# check-code-gl-calls already forbids GL/GLU/GLUT *calls* here; this
 # guard closes the other door: no render3d_*/glr_* calls and no render3d/app
 # header includes, so a future "just call scene_get_active_projection()"
 # shortcut fails the build instead of silently bypassing the bridge.

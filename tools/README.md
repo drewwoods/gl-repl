@@ -6,7 +6,7 @@ root (`./repl_demo`, `./render3d_demo`, ...). Nothing in `tools/` is linked into
 
 The demos are not samples: each one is the **executable proof that a module
 links without its upper layers**, enforced by a guard in
-`make check-state-ownership`. That is why they live outside `src/` - the
+`make check-ownership`. That is why they live outside `src/` - the
 isolation guards match on path prefixes (`src/app/`, `src/repl/`, ...), and a
 demo TU with its own `main()` inside one of those trees would need a carve-out
 in every guard that scans the module.
@@ -128,8 +128,8 @@ neutral `src/support` helper where the peer has one), and is guarded by
   upstream - so it is the default build on macOS and
   `FREEGLUT_VENDOR_LINUX=1` on Linux; the target refuses rather than
   mis-compiling anywhere else. The reproduction guard for the same fonts is
-  `make check-stroke-fonts`.
-- [`keymap.sh`](keymap.sh) - `make check-keymap-no-dup` / `make show-keymap`
+  `make check-code-stroke-fonts`.
+- [`keymap.sh`](keymap.sh) - `make check-app-keymap-no-dup` / `make show-keymap`
   over [`keymap.h`](../keymap.h).
 - [`glprobe/`](glprobe/README.md) — `make build-glprobe SAMPLE=<file.c>`; a
   `GL_FEEDBACK` geometry probe for the loose fixed-function samples in this
@@ -171,7 +171,7 @@ a generated target would be invisible to both.
 | `show-` | prints a report to stdout, writes no files | `show-capacity` |
 | `run-` | builds **and executes** something; honours `ARGS` | a windowed viewer |
 | `gen-` | writes a generated file (a golden, an icon, a call graph) | |
-| `check-` | a guard - findings **are** violations, non-zero exit | `check-stroke-fonts` |
+| `check-` | a guard - findings **are** violations, non-zero exit | `check-code-stroke-fonts` |
 
 There is deliberately no `tools-` family: that would name the directory the
 source happens to sit in, not what the target does, and two tools in this
@@ -187,7 +187,7 @@ compile proof, and must not open ten windows doing it.
 ```bash
 make build-demo-repl USE_GL_STUBS=1   # any demo, headless - no GL dev libs needed
 make build-demo-render3d              # real GL, opens a window
-make check-state-ownership      # runs every demo isolation guard
+make check-demo                       # every demo isolation guard
 ```
 
 A demo that stops linking is the guard doing its job: something in the module

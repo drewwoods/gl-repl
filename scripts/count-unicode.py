@@ -283,10 +283,10 @@ def main() -> int:
             print(f"  {path.relative_to(ROOT)}: {summary}; .glr files must be ASCII-only",
                   file=sys.stderr)
         if forbidden:
-            print("Fix configured replacements with: make fix-unicode", file=sys.stderr)
+            print("Fix configured replacements with: make fix-code-unicode", file=sys.stderr)
         if glr_violations:
             print("Replace the listed .glr characters with ASCII manually; "
-                  "make fix-unicode only applies configured replacements.",
+                  "make fix-code-unicode only applies configured replacements.",
                   file=sys.stderr)
         return 1
     return 0

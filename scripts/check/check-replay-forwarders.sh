@@ -58,4 +58,4 @@ if [ "$count" -gt "$baseline" ]; then
     exit 1
 fi
 
-echo "replay-forwarders OK (count=${count}/${baseline})"
+echo "check-state-replay-forwarders OK (count=${count}/${baseline})"
