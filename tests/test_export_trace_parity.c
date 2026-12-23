@@ -284,6 +284,16 @@ static const char *prog_tess_contour_function[] = {
     NULL
 };
 
+/* PI and e in expressions that vary, so neither folds to a literal. Strict
+ * C leaves M_PI and M_E undefined on glibc, so the export has to bring its
+ * own. Both compiles below are strict (-std=c2x and -std=c99). */
+static const char *prog_math_constants[] = {
+    "glBegin(GL_POINTS);",
+    "glVertex3f(t*e, t*PI, 0);",
+    "glEnd();",
+    NULL
+};
+
 static const TraceProgram g_curated[] = {
     { "triangle",            prog_triangle,        NULL },
     { "loop_in_begin",       prog_loop_in_begin,   NULL },
@@ -327,6 +337,7 @@ static const TraceProgram g_curated[] = {
       "cheapest honest answer then is probably to reject the pattern at "
       "commit rather than make three paths agree." },
     { "material_branch",     prog_material_branch, NULL },
+    { "math_constants",      prog_math_constants,  NULL },
 };
 static const int g_curated_count = (int)(sizeof(g_curated)/sizeof(g_curated[0]));
 
