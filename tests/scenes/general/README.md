@@ -88,6 +88,7 @@ Like [`tests/scenes/stress/`](../stress/README.md), this corpus can be loaded dy
 | `polygon-edge-flags.glr` | General, EdgeFlag, Polygons, 3D | Polygon edge flags (`glEdgeFlag`) suppressing internal triangulation chords to render crisp boundary outlines and solid overlays. |
 | `bubble-sort-multi-scratch.glr` | General, 2D, Polygons, ScratchArrays, Algorithms | Bubble sort across up to 3 scratch arrays (`A`, `B`, `C` for 16-48 elements) with configurable length and pass-limited loop compares. |
 | `return-early-exit.glr` | 3D, Control flow, Functions | Function calls stop at `return;`, while the caller continues drawing the remaining scene. |
+| `meshing-gears-glxgears-homage.glr` | 3D, Hierarchical, Kinematics, Lighting | glxgears layout built from two polar helpers (`slab()`, `wall()`): the mesh phase is derived from the tooth counts, so any `@tune`d pair stays in mesh, with pitch circles traced on top. |
 
 
 ## How to Run & Validate
@@ -180,4 +181,5 @@ Like [`tests/scenes/stress/`](../stress/README.md), this corpus can be loaded dy
 ./gl-repl tests/scenes/general/polygon-edge-flags.glr
 ./gl-repl tests/scenes/general/bubble-sort-multi-scratch.glr
 ./gl-repl tests/scenes/general/return-early-exit.glr
+./gl-repl tests/scenes/general/meshing-gears-glxgears-homage.glr
 ```

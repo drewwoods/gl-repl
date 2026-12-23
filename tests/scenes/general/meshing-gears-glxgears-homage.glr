@@ -1,0 +1,141 @@
+// @cfg grid = GRID_THEME_OFF
+// @cfg light_theme = LIGHT_THEME_STUDIO
+// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF
+// @cfg vertex_points = 0
+// @cfg vertex_outlines = 0
+static float drive = 20; // @tune teeth on the coral driver, 16 to 32
+static float side = 10; // @tune teeth on the teal gear, 8 to 24
+static float top = 15; // @tune teeth on the azure gear, 8 to 24
+static float speed = 20; // @tune driver speed in degrees per second
+static float pitch = 1; // @tune @bool trace the circles that roll together
+static float size = 0.16; // tooth size: pitch diameter over tooth count
+static float lead, turn; // the driver's whole tooth count and angle
+
+// Every surface below comes from two helpers that take polar corners.
+// slab() caps a wedge on both faces, from radius r0 out to radius r1.
+slab(r0, a0, a1, r1, b0, b1, h) {
+  glNormal3f(0, 0, 1);
+  glVertex3f(r0*cos(a0), r0*sin(a0), h);
+  glVertex3f(r1*cos(b0), r1*sin(b0), h);
+  glVertex3f(r1*cos(b1), r1*sin(b1), h);
+  glVertex3f(r0*cos(a1), r0*sin(a1), h);
+  glNormal3f(0, 0, -1);
+  glVertex3f(r0*cos(a1), r0*sin(a1), -h);
+  glVertex3f(r1*cos(b1), r1*sin(b1), -h);
+  glVertex3f(r1*cos(b0), r1*sin(b0), -h);
+  glVertex3f(r0*cos(a0), r0*sin(a0), -h);
+}
+
+// wall() joins the faces along one edge. Its normal is the edge turned a
+// quarter turn clockwise: outward going round one way, inward the other.
+wall(r0, a0, r1, a1, h) {
+  glNormal3f(r1*sin(a1) - r0*sin(a0), r0*cos(a0) - r1*cos(a1), 0);
+  glVertex3f(r0*cos(a0), r0*sin(a0), h);
+  glVertex3f(r0*cos(a0), r0*sin(a0), -h);
+  glVertex3f(r1*cos(a1), r1*sin(a1), -h);
+  glVertex3f(r1*cos(a1), r1*sin(a1), h);
+}
+
+hex(r, h) {
+  float a, b;
+  glBegin(GL_QUADS);
+    for(i, 0, 6) {
+      a = i*TAU/6;
+      b = a + TAU/6;
+      slab(0, a, b, r, a, b, h);
+      wall(r, a, r, b, h);
+    }
+  glEnd();
+}
+
+gear(teeth) {
+  float tip, root, rim, step, base, peak, a, spokes;
+  tip = size*(teeth/2 + 1);
+  root = size*(teeth/2 - 1.2);
+  rim = root - size;
+  step = TAU/teeth;
+  base = 0.33*step;
+  peak = 0.11*step;
+  glBegin(GL_QUADS);
+    for(i, 0, teeth) {
+      a = i*step;
+      // Tooth, rim under the tooth, rim under the gap that follows.
+      slab(root, a - base, a + base, tip, a - peak, a + peak, 0.2);
+      slab(rim, a - base, a + base, root, a - base, a + base, 0.2);
+      slab(rim, a + base, a + step - base, root, a + base, a + step - base, 0.2);
+      wall(root, a - base, tip, a - peak, 0.2);
+      wall(tip, a - peak, tip, a + peak, 0.2);
+      wall(tip, a + peak, root, a + base, 0.2);
+      wall(root, a + base, root, a + step - base, 0.2);
+      wall(rim, a + base, rim, a - base, 0.2);
+      wall(rim, a + step - base, rim, a + base, 0.2);
+    }
+  glEnd();
+
+  spokes = max(3, floor(teeth/4));
+  for(i, 0, spokes) {
+    glPushMatrix();
+      glRotatef(360*i/spokes, 0, 0, 1);
+      glTranslatef(rim/2, 0, 0);
+      glScalef(rim + 0.05, 0.2, 0.18);
+      glutSolidCube(1);
+    glPopMatrix();
+  }
+  hex(0.26, 0.26);
+  glColor3f(0.92, 0.95, 0.98);
+  hex(0.13, 0.5);
+
+  // Pitch circles touch at one point and roll on it without slipping.
+  if(pitch > 0.5) {
+    glDisable(GL_LIGHTING);
+    glColor3f(1, 0.85, 0.15);
+    glBegin(GL_LINE_LOOP);
+      for(i, 0, 64) {
+        a = i*TAU/64;
+        glVertex3f(size*teeth/2*cos(a), size*teeth/2*sin(a), 0.21);
+      }
+    glEnd();
+    glEnable(GL_LIGHTING);
+  }
+}
+
+// Hangs a gear off the driver in direction dir. The same arc length must
+// pass the contact point on both gears, so this one turns lead/teeth times
+// as fast, backwards. The last half tooth puts a gap where the driver has a
+// tooth. No offset is hand-tuned, so any pair of counts meshes.
+follow(dir, teeth) {
+  glPushMatrix();
+    glRotatef(dir, 0, 0, 1);
+    glTranslatef(size*(lead + teeth)/2, 0, 0);
+    glRotatef(180 - (turn - dir)*lead/teeth - 180/teeth, 0, 0, 1);
+    gear(teeth);
+  glPopMatrix();
+}
+display() {
+  glTranslatef(0.0000f, 0.0000f, -8.8000f);   // @camera dist
+  glRotatef(20.0000f, 1.0f, 0.0f, 0.0f);   // @camera rx
+  glRotatef(30.0000f, 0.0f, 1.0f, 0.0f);   // @camera ry
+  glTranslatef(-0.8000f, -1.2000f, 0.0000f);   // @camera pan
+
+  glClearColor(0.05, 0.06, 0.08, 1);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_DEPTH_TEST);
+  glEnable(GL_NORMALIZE);
+  glEnable(GL_LIGHTING);
+  glEnable(GL_LIGHT0);
+  glEnable(GL_COLOR_MATERIAL);
+  glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+  glLineWidth(2);
+
+  lead = floor(clamp(drive, 16, 32));
+  turn = speed*t;
+  glPushMatrix();
+    glRotatef(turn, 0, 0, 1);
+    glColor3f(1, 0.35, 0.2);
+    gear(lead);
+  glPopMatrix();
+  glColor3f(0.1, 0.95, 0.85);
+  follow(0, floor(clamp(side, 8, 24)));
+  glColor3f(0.15, 0.55, 1);
+  follow(90, floor(clamp(top, 8, 24)));
+}
