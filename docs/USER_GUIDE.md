@@ -271,18 +271,22 @@ Start one from the menu, or from the command line:
 
 ```bash
 ./gl-repl --list-tours
-./gl-repl --tour "Menus & Examples"
+./gl-repl --tour "Start Here"
 ./gl-repl --tour editing-basics --tour-stop before-torus
 ```
 
-- *Menus & Examples* - browses the Scene example flyouts, loads a showcase
+- *Start Here* - browses the Scene example flyouts, loads a showcase
   scene, peeks at Tutorials, toggles a Config overlay, and runs a replay.
+- *Highlights* - a one-minute showcase: types a triangle, replays a torus call
+  by call, loads the jellyfish, then shows export and import.
 - *Editing Basics* - creates a fresh scene and types a spinning triangle
   plus a torus, line by line, showing commits and the autocomplete ghost.
 - *Camera & Views* - orbit drags, wheel zoom, and the focus-origin ease.
+- *Overlays & Scope* - polygon highlighting, vertex labels, and how Overlay
+  Scope widens them from one instance to the whole scene.
 - *Getting Help* - opens the F1 overlay and clicks through its Overview /
-  Commands / Keys / About tabs, then right-clicks a command in the code panel
-  to pop that command's own help card.
+  Commands / Editor / Scene / About tabs, then right-clicks a command in the
+  code panel to pop that command's own help card.
 
 Tours aim at the UI elements themselves rather than at fixed screen positions,
 so they play correctly at any window size, and each step waits for the last one
@@ -445,7 +449,7 @@ The complete command list is below; worked techniques live in
   - `glVertex4f` submits homogeneous coordinates; OpenGL retains `w` for perspective division
 - [`glNormal3f(x,y,z)`](https://docs.gl/gl2/glNormal)
 - [`glColor3f(r,g,b)`](https://docs.gl/gl2/glColor), [`glColor4f(r,g,b,a)`](https://docs.gl/gl2/glColor)
-- [`glClearColor(r,g,b,a)`](https://docs.gl/gl2/glClearColor) - background clear color; channels clamp to >= 0.15
+- [`glClearColor(r,g,b,a)`](https://docs.gl/gl2/glClearColor) - background clear color; red, green, and blue are capped at 0.1 so the canvas stays dark
 - [`glTranslatef(x,y,z)`](https://docs.gl/gl2/glTranslate), [`glScalef(sx,sy,sz)`](https://docs.gl/gl2/glScale), [`glRotatef(deg,x,y,z)`](https://docs.gl/gl2/glRotate)
 - [`glPushMatrix()`](https://docs.gl/gl2/glPushMatrix), [`glPopMatrix()`](https://docs.gl/gl2/glPushMatrix), [`glLoadIdentity()`](https://docs.gl/gl2/glLoadIdentity)
 - [`glMultMatrixf((GLfloat[]){m0, ..., m15})`](https://docs.gl/gl2/glMultMatrix) - column-major 4x4, inline or a scratch array (`glMultMatrixf(A)`); see [Arbitrary matrices](#arbitrary-matrices)

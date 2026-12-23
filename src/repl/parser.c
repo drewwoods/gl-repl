@@ -2394,7 +2394,9 @@ static int parse_command(const char *line, GLCmd *cmd,
                             format_std_command_text(text_out, text_sz, ind,
                                                     def, cmd->args);
                         if (!cmd->has_vars)
-                            parser_emit_error_static(ctx, "glClearColor: channels clamped to 0.15 max");
+                            parser_emit_error(ctx,
+                                "glClearColor: channels clamped to %g max",
+                                (double)REPL_CLEAR_COLOR_MAX_V);
                     }
                 }
                 return 1;

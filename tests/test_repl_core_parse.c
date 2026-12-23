@@ -1,4 +1,5 @@
 #include "app/glr_ctrl.h"
+#include "repl/color_limits.h"
 #include "repl/command.h"
 #include "repl/eval.h"
 #include "repl/normalize.h"
@@ -103,6 +104,27 @@ static int parse_cmd_with_text_and_vars(const char *line, GLCmd *cmd,
     return ok;
 }
 
+/* The message names the cap, so it has to track REPL_CLEAR_COLOR_MAX_V. */
+static void test_clear_color_cap_message(void) {
+    char err[REPL_STATUS_TEXT_MAX];
+    char want[32];
+    ReplParseContext ctx = { .err_buf = err, .err_sz = (int)sizeof(err) };
+    ReplParsedLine pl;
+
+    err[0] = '\0';
+    ASSERT_TRUE("bright glClearColor still parses",
+                repl_parser_parse_command_ctx("glClearColor(1, 0.05, 0.5, 1)",
+                                              &pl, &ctx));
+    ASSERT_TRUE("only the bright channels are capped, and alpha is not",
+                pl.cmd.args[0] == REPL_CLEAR_COLOR_MAX_V &&
+                pl.cmd.args[1] == 0.05f &&
+                pl.cmd.args[2] == REPL_CLEAR_COLOR_MAX_V &&
+                pl.cmd.args[3] == 1.0f);
+    snprintf(want, sizeof(want), "clamped to %g max",
+             (double)REPL_CLEAR_COLOR_MAX_V);
+    ASSERT_TRUE("the message names the real cap", strstr(err, want) != NULL);
+}
+
 static void test_flat_stencil_clear_predicate(void) {
     GLCmd cmds[3];
 
@@ -140,6 +162,7 @@ int main(void) {
     glr_ctrl_reset_all();
     declare_test_vars();
     test_flat_stencil_clear_predicate();
+    test_clear_color_cap_message();
 
     {
         char payload[128];

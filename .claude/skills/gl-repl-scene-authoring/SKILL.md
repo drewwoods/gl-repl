@@ -11,7 +11,7 @@ description: Write or edit gl-repl scenes and built-in examples - the full REPL 
 glBegin(MODE), glEnd()
 glVertex3f(x,y,z), glVertex2f(x,y), glNormal3f(x,y,z)
 glColor3f(r,g,b), glColor4f(r,g,b,a)
-glClearColor(r,g,b,a)          (channels clamped >= 0.15)
+glClearColor(r,g,b,a)          (r, g, b capped at 0.1)
 glClear(mask)                  (GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
 glClearDepth(depth)            (depth value glClear writes; GL clamps to 0..1)
 glTranslatef/glScalef/glRotatef, glPushMatrix/glPopMatrix/glLoadIdentity
