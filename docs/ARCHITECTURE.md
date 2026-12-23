@@ -1250,8 +1250,8 @@ walker emits a `### subheading` chrome row for each contiguous run with the same
 subheading, so entries sharing a subheading must be contiguous within each tag
 view. The metadata tests
 (`test_catalog_tag_metadata`, `test_catalog_subheading_metadata`, and the
-example equivalent) enforce non-zero tags, known bits only, and no interleaved
-subheading runs.
+example equivalent) enforce a tag list whose names all resolve and no
+interleaved subheading runs.
 
 #### Assignment Value Plot (right-click a `var = expr;` row)
 
@@ -3172,15 +3172,17 @@ and the distance pulls back to `CFG_DEFAULT_TUTORIAL_CAMERA_DIST`.
 for the vertex decorations (currently left at the global default).
 
 The distance exists because tutorial geometry is authored in **whole
-units** (see [`src/repl/tutorials.c`](../src/repl/tutorials.c)): shapes sit on +/-1 or +/-2, solid
-sizes and radii are 1, and lineups step 4 apart. Decimal coordinates like
+units** where it can be (see the staging conventions in
+[`src/repl/tutorials.c`](../src/repl/tutorials.c)): flat shapes sit on +/-2, a solid shown on its own
+is about 2 units across, and lineups step 3 apart. Decimal coordinates like
 `glVertex3f(0.8, -0.6, 0)` made lesson shapes so small that the
 cursor-bound overlays - vertex labels especially - were larger than the
 primitive being taught. Whole units read better in the code panel *and*
 give the overlays something to annotate, but +/-2 does not fit the
 built-in dist of 5.0 (which frames only +/-2.07 vertically), hence the
-pull-back. Two scaffolds whose scenes are genuinely wider or deeper than
-that (`glut_solids`, `fog`) carry their own `@camera`-tagged rows. The
+pull-back. Scaffolds that need another pose carry their own `@camera`-tagged
+rows: scenes wider or deeper than the frame (`glut_solids`, `fog`), and
+side-by-side comparisons that drop the yaw so equal shapes render equal. The
 tutorial's own leading
 `@cfg` runs after the reset and still wins. Every slug touched here is in
 the `fill_scene_subset` baseline, so teardown restores the user's own
@@ -3404,7 +3406,8 @@ flyout, instruction-comment fade, and notify wiring are all exercised
 in production - purely synthetic test fixtures miss the menu, the
 status hint, and the autocomplete provider. Adding a tutorial means:
 
-- Pick a tag (`TUTORIAL_TAG_*`) and a subheading consistent with the
+- Name a tag (`.tag_names`, a label from `g_tutorial_tag_labels[]`) and a
+  subheading consistent with the
   per-tag contiguous-runs invariant enforced by
   `test_catalog_subheading_metadata` (see
   [Menu Flyouts And Tutorial Catalogs](#menu-flyouts-and-tutorial-catalogs)).

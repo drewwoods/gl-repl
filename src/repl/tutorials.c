@@ -191,7 +191,10 @@
  *   - The shared pose is yawed 30 degrees, which foreshortens anything spread
  *     along X: equal shapes render unequal and equal pitch reads uneven. A
  *     tutorial that asks the learner to COMPARE shapes side by side overrides
- *     the yaw to 0 through a `// camera` block in its setup scaffold.
+ *     the yaw to 0 through `@camera`-tagged rows in its setup scaffold. Only
+ *     the tagged rows are consumed: a `// camera` heading above them is an
+ *     ordinary comment and would sit in the learner's document as a locked,
+ *     pointless row, so leave it out.
  *
  * Deviations are what the reader will read as a bug in the lesson, so keep new
  * entries on the scale above unless the step text explains the difference. */
@@ -238,7 +241,7 @@ static const TutorialStep g_tutorial_first_triangle_steps[] = {
         "// Close the batch and the filled triangle appears in the scene.",
         "glEnd()"),
     STEP_NOTE(
-        "// A triangle is three corners between glBegin and glEnd. glVertex2f is glVertex3f with z = 0; the numbers beside each corner are app vertex labels of the coordinates just typed."),
+        "// A triangle is three corners between glBegin and glEnd. glVertex2f is glVertex3f with z = 0. The app labels each corner with the coordinates you typed."),
     STEP_SENTINEL,
 };
 
@@ -282,15 +285,20 @@ static const TutorialStep g_tutorial_color_transform_steps[] = {
         "// Restore the saved matrix so future commands are not moved or rotated.",
         "glPopMatrix()"),
     STEP_NOTE(
-        "// Transforms accumulate in source order; glPushMatrix / glPopMatrix is what bounds them so later commands are not moved or rotated."),
+        "// Transforms apply in source order: translate, then rotate, so the square turned about its own center."),
     STEP_SENTINEL,
 };
 
 /* A flat triangle in the z=0 plane: present it in true 2D so a
  * first-time user sees the shape head-on without perspective
- * foreshortening or accidental orbit. */
+ * foreshortening or accidental orbit.
+ *
+ * WHOLE_SCENE scope is what makes the vertex labels visible at all: every
+ * other scope labels only the block the cursor is in, and a tutorial's cursor
+ * always waits on the empty row AFTER what was typed. */
 static const char *const g_tutorial_first_triangle_cfg[] = {
     "// @cfg view_mode = RENDER3D_VIEW_2D",
+    "// @cfg overlay_scope = OVERLAY_SCOPE_WHOLE_SCENE",
     "// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_INDEX_WORLD_FINE",
     "// @cfg grid_brightness = GRID_BRIGHTNESS_DIM",
     "// @cfg grid = GRID_THEME_PLANES",
@@ -325,13 +333,13 @@ static const TutorialStep g_tutorial_feature_tour_steps[] = {
         "vertex_outlines", 1,
         KM_KEY(GLR_VERTEX_OUTLINES), KM_MODS(GLR_VERTEX_OUTLINES), 0),
     STEP_SET_SYM(NULL,
-        "// The Radar grid backdrop looks like this.",
+        "// This is the Radar grid theme.",
         "grid", "GRID_THEME_RADAR"),
     STEP_SET_SYM(NULL,
-        "// And the Aurora grid backdrop looks like this.",
+        "// And this is the Aurora grid theme.",
         "grid", "GRID_THEME_AURORA"),
     STEP_NOTE(
-        "// Grid and overlays live in the app. The locked prelude shows the program-side clear: glClearColor must appear before glClear so that clear uses the chosen color."),
+        "// The background is different: the locked glClearColor and glClear rows are part of the program. Set the color before the clear that uses it."),
     STEP_SENTINEL,
 };
 
@@ -345,7 +353,7 @@ static const char *const g_tutorial_feature_tour_cfg[] = {
 /* "Variable Slider" - teaches the REQUIRE_VAR step kind by driving a
  * variable that controls a drawn shape. The user declares `n` (the
  * triangle's size), draws a triangle whose vertices use `n`, then grows
- * `n` to 10 with the variable-panel slider and watches the triangle
+ * `n` to 2.5 with the variable-panel slider and watches the triangle
  * scale. Both a typed commit and a slider drag flow through
  * repl_apply_predef_ops, which the editor commit path notifies after.
  * No `@cfg` block - presentation defaults are fine.
@@ -366,7 +374,7 @@ static const char *const g_tutorial_feature_tour_cfg[] = {
  * The middle COMMAND steps draw the triangle (its vertices reference
  * `n`). The final step's `n` already exists, so its slider is live and
  * the instruction is an ordinary locked comment; a slider drag or a
- * typed `n = 10;` advances it. */
+ * typed `n = 2.5;` advances it. */
 static const TutorialStep g_tutorial_variable_slider_steps[] = {
     STEP_REQUIRE_VAR(NULL,
         "// @config the triangle's size; that tag keeps the slider highlighted",
@@ -413,7 +421,7 @@ static const TutorialStep g_tutorial_lighting_basics_steps[] = {
         "// Enable lighting; OpenGL now shades surfaces instead of using flat color.",
         "glEnable(GL_LIGHTING)"),
     STEP_APPEND(NULL,
-        "// Switch on light 0, the default light positioned near the camera.",
+        "// Switch on light 0; it shines from above and in front, slightly to the right.",
         "glEnable(GL_LIGHT0)"),
     STEP_APPEND(NULL,
         "// Let glColor drive the surface material so the next color tints the shape.",
@@ -432,9 +440,12 @@ static const TutorialStep g_tutorial_lighting_basics_steps[] = {
 /* "First Animation" - introduces the built-in `t` clock without asking the
  * learner to declare or edit it. The entry cfg pauses Auto time before the
  * first step, so the cone is visibly frozen until the REQUIRE step asks the
- * learner to press Ctrl+T. A cone (stood up from its +Z growth axis) is used
- * instead of a cube so the unlit silhouette itself carries the rotation -
- * Lighting Basics has not run yet, so there is no lighting scaffold here.
+ * learner to press Ctrl+T. The unlit silhouette has to carry the rotation -
+ * Lighting Basics has not run yet, so there is no lighting scaffold here -
+ * which is why the cone LIES in the plane it turns in and sweeps like a
+ * compass needle. Standing it up along Y would put its symmetry axis on the
+ * rotation axis, and the outline would not change at all. The tessellation is
+ * low so the outline overlay reads as edges rather than as a scribble.
  * The closing NOTE leaves the motion on-screen before teardown. `t` is
  * reserved (rather than a user predef variable), so this deliberately
  * watches the app-level auto_time configuration instead of using
@@ -446,11 +457,11 @@ static const TutorialStep g_tutorial_first_animation_steps[] = {
         "// Rotate later geometry 45 degrees per second around the vertical Y axis.",
         "glRotatef(t * 45, 0, 1, 0)"),
     STEP_APPEND(NULL,
-        "// A cone grows along +Z from its base, so stand this one upright.",
-        "glRotatef(-90, 1, 0, 0)"),
+        "// A cone grows along +Z from its base; slide it back so it turns about its middle.",
+        "glTranslatef(0, 0, -1)"),
     STEP_APPEND(NULL,
         "// Draw the cone. It stays frozen until you start the t clock.",
-        "glutSolidCone(1, 2, 24, 8)"),
+        "glutSolidCone(1, 2, 12, 1)"),
     STEP_REQUIRE_KEY(NULL,
         "// Press %s to start the clock and watch the cone spin.",
         "auto_time", 1,
@@ -562,7 +573,6 @@ static const TutorialStep g_tutorial_points_lines_steps[] = {
  * window size. */
 static const char *const g_tutorial_glut_solids_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -11.00f); // @camera dist",
     "glRotatef(16.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -622,7 +632,7 @@ static const TutorialStep g_tutorial_first_loop_steps[] = {
         "// Repeat the body eight times with i taking values 0 through 7.",
         "for(i, 0, 8) {"),
     STEP_APPEND(NULL,
-        "// Give each iteration its own transform stack.",
+        "// Save the matrix so every iteration starts from the same origin.",
         "glPushMatrix()"),
     STEP_CMD(NULL, "glRotatef(i * 45, 0, 0, 1)"),
     STEP_CMD(NULL, "glTranslatef(2, 0, 0)"),
@@ -717,24 +727,34 @@ static const char *const g_tutorial_depth_mask_setup[] = {
     NULL,
 };
 
+/* Nested spheres, because the mistake has to be visible for the fix to mean
+ * anything. A translucent object drawn AFTER everything it covers looks the
+ * same with depth writes on or off; only something drawn later, behind it,
+ * shows the difference. The large sphere encloses the small one, so with
+ * depth writes on the small one fails the depth test everywhere, from every
+ * angle, and splicing glDepthMask(GL_FALSE) in brings the whole thing back. */
 static const TutorialStep g_tutorial_depth_mask_steps[] = {
-    STEP_NOTE(
-        "// Draw the opaque cube first, then a translucent sphere with depth writes still on."),
     STEP_APPEND(NULL,
-        "// Draw the opaque cube so it establishes solid depth.",
-        "glutSolidCube(2)"),
+        "// Draw opaque geometry first: a cube, which later blending will tint but not erase.",
+        "glutSolidCube(1)"),
     STEP_CMD(NULL, "glEnable(GL_BLEND)"),
     STEP_CMD(NULL, "glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)"),
     STEP_CMD(NULL, "glColor4f(0.4, 0.8, 1, 0.4)"),
-    STEP_APPEND("sphere",
-        "// Draw a larger translucent sphere around the cube. Depth writes are still on.",
-        "glutSolidSphere(1.4, 32, 24)"),
+    STEP_APPEND("outer",
+        "// Wrap the cube in a large translucent blue sphere.",
+        "glutSolidSphere(1.8, 32, 24)"),
+    STEP_CMD(NULL, "glColor4f(1, 0.3, 0.2, 0.5)"),
+    STEP_APPEND(NULL,
+        "// Now draw a smaller red sphere between the two.",
+        "glutSolidSphere(1.2, 32, 24)"),
     STEP_NOTE(
-        "// Near fragments of the sphere wrote depth, so the rest of the sphere and the cube disappear behind them."),
+        "// No red sphere: the blue one wrote depth in front of it, so every red fragment failed the depth test."),
     STEP_AT(NULL,
-        "// Go back above the sphere and stop translucent fragments from writing depth.",
+        "// Go back above the blue sphere and stop translucent fragments from writing depth.",
         "glDepthMask(GL_FALSE)",
-        "sphere"),
+        "outer"),
+    STEP_NOTE(
+        "// Now both spheres show. They still test against the opaque cube, but no longer hide each other."),
     STEP_APPEND(NULL,
         "// Restore depth writes for whatever is drawn next.",
         "glDepthMask(GL_TRUE)"),
@@ -761,7 +781,6 @@ static const char *const g_tutorial_fog_cfg[] = {
  * instead of showing them as a receding row. */
 static const char *const g_tutorial_fog_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -11.00f); // @camera dist",
     "glRotatef(10.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(22.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -791,8 +810,8 @@ static const TutorialStep g_tutorial_fog_steps[] = {
         "// Set how quickly distant geometry disappears into the fog.",
         "glFogf(GL_FOG_DENSITY, 0.05)", "draw"),
     STEP_AT(NULL,
-        "// Match the fog color to the dark star-field backdrop.",
-        "glFogfv(GL_FOG_COLOR, 0.05, 0.08, 0.12, 1)", "draw"),
+        "// Match the fog color to the glClearColor background so distant rings melt into it.",
+        "glFogfv(GL_FOG_COLOR, 0.1, 0.1, 0.1, 1)", "draw"),
     STEP_NOTE(
         "// The nearest torus stays clear while each deeper torus fades farther into the scene."),
     STEP_SENTINEL,
@@ -883,7 +902,6 @@ static const TutorialStep g_tutorial_shade_model_steps[] = {
 
 static const char *const g_tutorial_normals_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -9.00f); // @camera dist",
     "glRotatef(25.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -901,9 +919,9 @@ static const char *const g_tutorial_normals_setup[] = {
 /* Normals alone, no shade model in sight. The point a single lit quad cannot
  * make is that a normal is SUPPLIED data rather than something derived from
  * the vertices, so the lesson draws two geometrically identical quads side by
- * side and gives them different normals. GL_LIGHT0's default position is the
- * directional (0, 0, 1, 0), so the +Z quad lights fully and the tilted one
- * ends up at roughly 0.6 of that - visibly dimmer without going black.
+ * side and gives them different normals. GL_LIGHT0 in the DEFAULT theme is
+ * directional from (2, 4, 5), so the diffuse term is about 0.75 for the +Z
+ * quad and 0.21 for the tilted one - visibly dimmer without going black.
  *
  * The overlay scope MUST be widened to WHOLE_SCENE before the normal-vector
  * overlay goes on. edit_overlays' normal-arrow pass honors cursor_overlay_scope
@@ -914,22 +932,17 @@ static const char *const g_tutorial_normals_setup[] = {
  * binding themselves; the comment interpolates it from keymap.h via
  * KM_KEY/KM_MODS instead of spelling out a key that a rebind would falsify.
  *
- * The camera's PITCH is 25 and its YAW is deliberately 0. Head-on, both normals
- * point at the eye and their overlay arrows foreshorten to dots; pitching tilts
- * them into legible arrows. Yaw would too - and would also break the lesson.
- * GL_LIGHT0's default position is never re-specified here, so it stays fixed in
- * EYE space while the camera rotates the geometry under it: at yaw 35 the
- * tilted quad's eye-space n.z reaches 0.95 against the flat quad's 0.82 and the
- * dim quad becomes the BRIGHT one. Pitch is safe only because both normals have
- * n.y = 0, so a rotation about X scales both dots by cos(pitch) and leaves
- * their ratio at 0.6. Change either normal's Y and this camera stops being
- * neutral. */
+ * The camera's YAW is 0 so the pair being compared sits symmetric on screen,
+ * and its PITCH is 25 because head-on both normals point near the eye and
+ * their overlay arrows foreshorten to dots. Neither angle affects the
+ * brightness: the light is placed after the camera transform, so it is fixed
+ * in world space and only the authored normals decide the diffuse term. */
 static const TutorialStep g_tutorial_normals_steps[] = {
     STEP_APPEND(NULL,
         "// Open a quad batch for the first lit surface.",
         "glBegin(GL_QUADS)"),
     STEP_APPEND(NULL,
-        "// Point this face's normal straight at the light, toward +Z.",
+        "// Point this face's normal along +Z, toward the side the light comes from.",
         "glNormal3f(0, 0, 1)"),
     STEP_CMD(NULL, "glVertex3f(-3.2, -1.5, 0)"),
     STEP_CMD(NULL, "glVertex3f(-0.2, -1.5, 0)"),
@@ -975,7 +988,6 @@ static const char *const g_tutorial_two_sided_cfg[] = {
 
 static const char *const g_tutorial_two_sided_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -8.00f); // @camera dist",
     "glRotatef(12.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -1031,7 +1043,7 @@ static const TutorialStep g_tutorial_two_sided_steps[] = {
         "// Open a quad batch for a square sheet near the center of the view.",
         "glBegin(GL_QUADS)"),
     STEP_NOTE(
-            "// Give the sheet a +Z normal, facing the default key light."),
+        "// Give the sheet a +Z normal, facing the default key light."),
     STEP_CMD("normal_row",
         "glNormal3f(0, 0, 1)"),
     STEP_APPEND(NULL,
@@ -1083,7 +1095,6 @@ static const TutorialStep g_tutorial_two_sided_steps[] = {
  * makes the pair symmetric on screen; nothing is preloaded into the document. */
 static const char *const g_tutorial_culling_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -9.00f); // @camera dist",
     "glRotatef(20.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -1119,7 +1130,7 @@ static const TutorialStep g_tutorial_culling_steps[] = {
         "winding", 1,
         KM_KEY(GLR_WINDING_VIEW), KM_MODS(GLR_WINDING_VIEW), 0),
     STEP_NOTE(
-        "// With winding enabled the green shaded faces are front facing and the red are back."),
+        "// Green is front-facing, red is back-facing. The overlay shows the red one even though culling hides it."),
     STEP_NOTE(
         "// Reverse the vertex order or glFrontFace mode to decide which side survives culling."),
     STEP_SENTINEL,
@@ -1191,9 +1202,9 @@ static const TutorialStep g_tutorial_console_output_steps[] = {
         "// Close the batch to fill the fan.",
         "glEnd()"),
     STEP_NOTE(
-        "// console formats each %f as 6 characters, with a leading minus when negative; the format text cannot contain parentheses, commas, or backslashes."),
+        "// Each %f fills 6 characters. A value like -1.7-7 is short for -1.7e-7: round-off left where sin should be 0."),
     STEP_NOTE(
-        "// Lines emitted from functions indent by call depth."),
+        "// The format text cannot contain parentheses, commas, or backslashes. Lines printed inside a function indent by call depth."),
     STEP_SENTINEL,
 };
 
@@ -1261,7 +1272,6 @@ static const TutorialStep g_tutorial_conditionals_steps[] = {
  * as even - exactly what the shared pose's yaw destroys. */
 static const char *const g_tutorial_scratch_arrays_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -10.00f); // @camera dist",
     "glRotatef(18.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -1300,7 +1310,6 @@ static const TutorialStep g_tutorial_scratch_arrays_steps[] = {
  * (the validator rejects them - decls relocate). */
 static const char *const g_tutorial_nested_loops_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -10.00f); // @camera dist",
     "glRotatef(18.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -1373,21 +1382,25 @@ static const TutorialStep g_tutorial_expressions_steps[] = {
         "glPushMatrix()"),
     STEP_CMD(NULL,
         "glTranslatef(lerp(-2, 2, smoothstep(0, 1, (sin(t) + 1) * 0.5)), -1.6, 0)"),
-    STEP_CMD(NULL,
-        "glColor3f(0.3 + rand(1) * 0.7, 0.4, 1)"),
+    /* The seed must not be a literal: rand(1) is a constant expression, so the
+     * commit folds it and the learner's rand() call vanishes from the row. */
+    STEP_APPEND(NULL,
+        "// rand(seed) is repeatable, so a seed of floor(t) holds one shade for a second at a time.",
+        "glColor3f(0.3 + rand(floor(t)) * 0.7, 0.4, 1)"),
     STEP_CMD(NULL, "glutSolidCube(0.8)"),
     STEP_CMD(NULL, "glPopMatrix()"),
     STEP_NOTE(
-        "// lerp(a, b, s) blends two values; smoothstep eases the blend; rand(index) supplies repeatable 0..1 variation."),
+        "// lerp(a, b, s) blends two values, smoothstep eases the blend, and rand(seed) returns a repeatable 0..1 value."),
     STEP_SENTINEL,
 };
 
 /* Body / arm / hand: each push is one level deeper, so the hand rides the
  * arm and the arm rides the body. Yaw 0 so the X-axis chain reads at even
- * size; auto_time is on so the nested rotations are the evidence. */
+ * size; auto_time is on so the nested rotations are the evidence. The joints
+ * swing with sin(t) rather than spinning: a full turn of the arm carries the
+ * hand straight through the body, where it disappears. */
 static const char *const g_tutorial_transform_stacks_setup[] = {
     "display() {",
-    "// camera",
     "glTranslatef(0.0f, 0.0f, -9.00f); // @camera dist",
     "glRotatef(18.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
     "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
@@ -1415,16 +1428,16 @@ static const TutorialStep g_tutorial_transform_stacks_steps[] = {
         "glPushMatrix()"),
     STEP_CMD(NULL, "glutSolidCube(1.4)"),
     STEP_APPEND(NULL,
-        "// Open the arm frame: sit on the body's right face, then swing.",
+        "// Open the arm frame: move beside the body, then swing with sin(t).",
         "glPushMatrix()"),
-    STEP_CMD(NULL, "glTranslatef(1.2, 0, 0)"),
-    STEP_CMD(NULL, "glRotatef(t * 40, 0, 0, 1)"),
+    STEP_CMD(NULL, "glTranslatef(1.3, 0, 0)"),
+    STEP_CMD(NULL, "glRotatef(sin(t) * 40, 0, 0, 1)"),
     STEP_CMD(NULL, "glutSolidCube(0.8)"),
     STEP_APPEND(NULL,
         "// Open the hand frame one level deeper, riding the arm.",
         "glPushMatrix()"),
     STEP_CMD(NULL, "glTranslatef(0.8, 0, 0)"),
-    STEP_CMD(NULL, "glRotatef(t * 70, 0, 0, 1)"),
+    STEP_CMD(NULL, "glRotatef(sin(t * 2) * 40, 0, 0, 1)"),
     STEP_CMD(NULL, "glutSolidCube(0.4)"),
     STEP_CMD(NULL, "glPopMatrix()"),
     STEP_CMD(NULL, "glPopMatrix()"),
@@ -1470,15 +1483,23 @@ static const TutorialStep g_tutorial_replay_steps[] = {
     STEP_SENTINEL,
 };
 
+/* The web build has no File menu; its page supplies the save control. */
+#if defined(__EMSCRIPTEN__)
+#define KEEPING_WORK_SAVE_NOTE \
+    "// Use the save button above the scene to download the standalone C program you can compile yourself."
+#else
+#define KEEPING_WORK_SAVE_NOTE \
+    "// Use File -> Save Scene as .c to write the standalone C program you can compile outside the app."
+#endif
+
 static const TutorialStep g_tutorial_keeping_work_steps[] = {
     STEP_NOTE(
-        "// The session is a C program. When this tutorial ends, what you typed stays as a user scene you can edit."),
+        "// The session is a C program. Once this tutorial ends, your first edit turns it into a user scene of your own."),
     STEP_APPEND(NULL,
         "// Choose a color so the exported file has something besides the locked clear.",
         "glColor3f(0.2, 0.8, 1)"),
     STEP_CMD(NULL, "glutSolidCube(2)"),
-    STEP_NOTE(
-        "// Use File -> Save Scene as .c to write the standalone C program you can compile outside the app."),
+    STEP_NOTE(KEEPING_WORK_SAVE_NOTE),
     STEP_SENTINEL,
 };
 

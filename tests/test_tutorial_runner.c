@@ -1168,7 +1168,7 @@ static void test_catalog_starter_steps_are_append(void) {
 static void test_catalog_cfg_lines(void) {
     /* First Triangle ships a leading `@cfg view_mode = RENDER3D_VIEW_2D` so the
      * flat triangle renders in true 2D. First Animation pauses auto_time so
-     * Ctrl+T visibly starts its cube. The catalog includes cfg carriers for its 2D,
+     * Ctrl+T visibly starts its cone. The catalog includes cfg carriers for its 2D,
      * backdrop, and auto-time demonstrations. All other shipped tutorials
      * omit cfg (NULL = no presentation overrides). Out-of-range idx -> NULL. */
     int first = -1, first_animation = -1;
@@ -1185,8 +1185,8 @@ static void test_catalog_cfg_lines(void) {
                         cfg[0] != NULL &&
                         strstr(cfg[0], "view_mode") != NULL &&
                         strstr(cfg[0], "RENDER3D_VIEW_2D") != NULL);
-            ASSERT_TRUE("First Triangle cfg is NULL-terminated after 4 line",
-                        cfg[4] == NULL);
+            ASSERT_TRUE("First Triangle cfg is NULL-terminated after 5 lines",
+                        cfg[5] == NULL);
         }
     }
 
@@ -1237,9 +1237,9 @@ static void test_catalog_cfg_lines(void) {
                      strcmp(name, "Clip Planes") == 0 ||
                      strcmp(name, "Materials & Shininess") == 0 ||
                      strcmp(name, "Flat & Smooth Shading") == 0 ||
-                     /* Two-Sided Lighting pins the HEADLIGHT theme: the
-                      * lesson's "normal points straight at the light" only
-                      * holds for a lamp on the view axis. */
+                     /* Two-Sided Lighting pins the DEFAULT theme: its key
+                      * light sits on the +Z side, which the lesson's
+                      * reversed-normal diagnosis depends on. */
                      strcmp(name, "Two-Sided Lighting") == 0 ||
                      strcmp(name, "Functions") == 0 ||
                      strcmp(name, "Scratch Arrays") == 0))
@@ -1282,8 +1282,18 @@ static void test_catalog_setup_transforms_are_camera_tagged(void) {
 
             while (*text == ' ' || *text == '\t')
                 text++;
-            if (strncmp(text, "//", 2) == 0)
+            if (strcmp(text, "display() {") == 0)
+                continue;               /* the frame wrapper opens the run */
+            if (strncmp(text, "//", 2) == 0) {
+                /* Only tagged rows are consumed as camera rows, so a bare
+                 * heading would survive as a locked row in the document. */
+                char label[220];
+                snprintf(label, sizeof(label),
+                         "%s setup line %d is not a bare camera heading",
+                         repl_tutorial_name(i), line);
+                ASSERT_TRUE(label, strcmp(text, "// camera") != 0);
                 continue;               /* comments stay inside the header run */
+            }
             for (size_t k = 0; k < sizeof(transforms) / sizeof(transforms[0]); k++)
                 is_transform |= strncmp(text, transforms[k],
                                         strlen(transforms[k])) == 0;
@@ -2284,12 +2294,12 @@ static void test_first_animation_starts_on_ctrl_t(void) {
                "glRotatef(t * 45, 0, 1, 0)");
     ASSERT_TRUE("rotation command commits",
                 commit_command_step(idx, tutorial_state_view().step));
-    ASSERT_STR("stand-up rotation follows the spin",
-               tutorial_current_expected_text(), "glRotatef(-90, 1, 0, 0)");
-    ASSERT_TRUE("stand-up rotation commits",
+    ASSERT_STR("centering translate follows the spin",
+               tutorial_current_expected_text(), "glTranslatef(0, 0, -1)");
+    ASSERT_TRUE("centering translate commits",
                 commit_command_step(idx, tutorial_state_view().step));
-    ASSERT_STR("cone command follows the stand-up rotation",
-               tutorial_current_expected_text(), "glutSolidCone(1, 2, 24, 8)");
+    ASSERT_STR("cone command follows the centering translate",
+               tutorial_current_expected_text(), "glutSolidCone(1, 2, 12, 1)");
     ASSERT_TRUE("cone command commits",
                 commit_command_step(idx, tutorial_state_view().step));
 
@@ -2454,6 +2464,38 @@ static void test_label_placed_note_parks_cursor_in_labeled_row(void) {
     ASSERT_STR("ack clears the borrowed input buffer", editor_input_text(), "");
 }
 
+/* Does any committed command row (comments excluded) contain `needle`? */
+static int document_command_contains(const char *needle) {
+    SourceTextView doc = source_document_view();
+    for (int i = 0; i < repl_state_document_count(); i++) {
+        const char *row = source_text_line(doc, i);
+        while (row && (*row == ' ' || *row == '\t'))
+            row++;
+        if (row && strncmp(row, "//", 2) != 0 && strstr(row, needle))
+            return 1;
+    }
+    return 0;
+}
+
+/* A constant expression is folded to its value on commit, so a step that
+ * teaches a function with literal arguments - `rand(1)` - shows the learner
+ * `0.703125` where the lesson says `rand`. Every function a step types must
+ * still be readable in the program afterwards. */
+static void assert_step_functions_survive_commit(const char *tutorial, int step,
+                                                 const char *expected) {
+    static const char *const fns[] = {
+        "sin(", "cos(", "lerp(", "smoothstep(", "floor(", "rand(",
+    };
+    for (size_t i = 0; expected && i < sizeof(fns) / sizeof(fns[0]); i++) {
+        char label[160];
+        if (!strstr(expected, fns[i]))
+            continue;
+        snprintf(label, sizeof(label), "%s step %d keeps %s...) in the source",
+                 tutorial, step, fns[i]);
+        ASSERT_TRUE(label, document_command_contains(fns[i]));
+    }
+}
+
 static void test_phase_c_catalog_full_walk(void) {
     static const char *const names[] = {
         "Points & Lines",
@@ -2512,6 +2554,9 @@ static void test_phase_c_catalog_full_walk(void) {
             ASSERT_TRUE(label, advanced);
             if (!advanced)
                 break;
+            assert_step_functions_survive_commit(
+                names[i], before_step,
+                repl_tutorial_step_expected(idx, before_step));
         }
 
         snprintf(label, sizeof(label), "catalog tutorial completes: %s", names[i]);
