@@ -402,10 +402,10 @@ static void mouse_func(int button, int state, int x, int y) {
         if (shift) {
             int result = assign_plot_toggle_series(row);
             if (result == ASSIGN_PLOT_SERIES_FULL)
-                printf("assign_plot_demo: %d series is the limit\n",
+                printf("demo-assign-plot: %d series is the limit\n",
                        MAX_ASSIGN_PLOT_SERIES);
             else if (result == ASSIGN_PLOT_SERIES_INCOMPATIBLE)
-                printf("assign_plot_demo: '%s' has a different execution "
+                printf("demo-assign-plot: '%s' has a different execution "
                        "count - no shared X axis\n", k_row_names[row]);
         } else {
             assign_plot_toggle(row);
@@ -479,7 +479,7 @@ int main(int argc, char **argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(g_window_w, g_window_h);
-    glutCreateWindow("assign_plot_demo");
+    glutCreateWindow("demo-assign-plot");
 
     assign_plot_reset_all();
     assign_plot_install_host(&g_demo_host);
@@ -495,7 +495,7 @@ int main(int argc, char **argv) {
     glutKeyboardFunc(keyboard_func);
     glutIdleFunc(idle_func);
 
-    printf("assign_plot_demo: right-click a source row to plot it "
+    printf("demo-assign-plot: right-click a source row to plot it "
            "(Shift adds a series).\n");
     printf("  r=scrub the program counter  [ ]=step  space=pause  "
            "1..3=toggle a row  q=quit\n");

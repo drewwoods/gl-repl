@@ -345,7 +345,7 @@ frame decide the pixels this frame's own clear writes.
 > compile→apply edit flow, the flatten→execute frame flow, the [`ReplRuntimeState`](../src/repl/state.h#L18)
 > ownership slices, and the host-effects bridge - see the module-local deep
 > dive [`src/repl/ARCHITECTURE.md`](../src/repl/ARCHITECTURE.md) (with a worked
-> `repl_demo --trace` walkthrough), oriented by [`src/repl/README.md`](../src/repl/README.md).
+> `demo-repl --trace` walkthrough), oriented by [`src/repl/README.md`](../src/repl/README.md).
 
 The REPL keeps source commands and flattened commands separate.
 
@@ -1834,7 +1834,7 @@ its link set entirely and makes it a strictly tighter proof than
 `repl_live_demo` (which links `ui/core/theme.c` + the variable-panel renderer).
 Windowed REPL-pipeline demonstration is `repl_live_demo`'s job.
 
-`./repl_demo --trace` loads code through the non-editor
+`./demo-repl --trace` loads code through the non-editor
 `repl_load_apply_line` transaction, parses and flattens it, and prints evaluated
 results. It stops at the REPL boundary; undo/redo, cursor post-effects, and
 tutorial presentation remain in their host modules.

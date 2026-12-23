@@ -1,7 +1,7 @@
 # `tools/` - standalone demos + developer tooling
 
 Every binary here is built from the repo root Makefile and lands at the repo
-root (`./repl_demo`, `./render3d_demo`, ...). Nothing in `tools/` is linked into
+root (`./demo-repl`, `./demo-render3d`, ...). Nothing in `tools/` is linked into
 `gl-repl` itself.
 
 The demos are not samples: each one is the **executable proof that a module
@@ -45,7 +45,7 @@ and creates no GL context, which is itself the point. The pipeline runs with
 no host at all ([`stubs.c`](repl_demo/stubs.c) is empty, and a ratchet keeps it
 that way), backing source lines with its own editor-free
 [`source_document.c`](repl_demo/source_document.c). Its picture is
-`./repl_demo --trace`, which narrates one program through every stage:
+`./demo-repl --trace`, which narrates one program through every stage:
 
 ```
  STAGE 2   the source program              repl_state_document_cmds()
@@ -178,8 +178,8 @@ source happens to sit in, not what the target does, and two tools in this
 directory can answer to different verbs. `check-make-target-grammar` rejects
 a noun-prefixed target name.
 
-The demos take `build-`, not `run-`: `make build-demo-repl` leaves
-`./repl_demo` for you to launch. `make test-full` builds every demo as a
+The demos take `build-`, not `run-`: `make build-demo-repl` compiles
+`tools/repl_demo/` and leaves `./demo-repl` for you to launch. `make test-full` builds every demo as a
 compile proof, and must not open ten windows doing it.
 
 ## Build
@@ -226,6 +226,6 @@ startup hooks - the demo-side equivalents of the app's `GLR_OPEN_COLOR_PICKER`
 
 | Hook | Demo | Effect |
 |------|------|--------|
-| `GLR_DEMO_TEXT=<path>` | `editor_demo` | Types the file in through the demo's own dispatcher (an empty document is otherwise the whole shot). |
-| `GLR_DEMO_OPEN_PICKER=<shape>` | `color_picker_demo` | Opens the picker on that shape; it otherwise only opens on a click. |
-| `GLR_DEMO_ALLOC=<n>` | `memprof_demo` | Allocates n blocks, standing in for n presses of `a`. Waits for the first ring sample, because memprof defers its baseline to that moment and allocating earlier would fold the blocks into the baseline and report a delta of zero. |
+| `GLR_DEMO_TEXT=<path>` | `demo-editor` | Types the file in through the demo's own dispatcher (an empty document is otherwise the whole shot). |
+| `GLR_DEMO_OPEN_PICKER=<shape>` | `demo-color-picker` | Opens the picker on that shape; it otherwise only opens on a click. |
+| `GLR_DEMO_ALLOC=<n>` | `demo-memprof` | Allocates n blocks, standing in for n presses of `a`. Waits for the first ring sample, because memprof defers its baseline to that moment and allocating earlier would fold the blocks into the baseline and report a delta of zero. |

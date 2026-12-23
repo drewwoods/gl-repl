@@ -53,9 +53,9 @@ proof that the language pipeline stands on its own.
 
 ```bash
 make build-demo-repl USE_GL_STUBS=1   # headless build (no GL dev libs needed) - start here
-./repl_demo                     # print parse + flatten summaries for samples 1-3
-./repl_demo --execute           # also run repl_execute_program() against GL stubs
-./repl_demo --trace             # narrated end-to-end walkthrough of every stage
+./demo-repl                     # print parse + flatten summaries for samples 1-3
+./demo-repl --execute           # also run repl_execute_program() against GL stubs
+./demo-repl --trace             # narrated end-to-end walkthrough of every stage
 ```
 
 It opens **no window and creates no GL context** - that is the whole point:

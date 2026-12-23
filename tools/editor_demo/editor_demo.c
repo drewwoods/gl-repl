@@ -25,7 +25,7 @@
  * Run:
  *   make build-demo-editor USE_GL_STUBS=1   # link check only (no GL needed)
  *   make build-demo-editor                  # real GL build; opens a window
- *   ./editor_demo
+ *   ./demo-editor
  */
 
 #include "editor/state.h"
@@ -351,7 +351,7 @@ static void demo_stage_text(void) {
     if (!path || !*path) return;
     FILE *f = fopen(path, "r");
     if (!f) {
-        fprintf(stderr, "editor_demo: GLR_DEMO_TEXT: cannot open %s\n", path);
+        fprintf(stderr, "demo-editor: GLR_DEMO_TEXT: cannot open %s\n", path);
         return;
     }
     /* Hold back newlines and emit them only once more text follows, so a
@@ -372,7 +372,7 @@ static int run_demo(int argc, char **argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(DEMO_WINDOW_W, DEMO_WINDOW_H);
-    glutCreateWindow("editor_demo");
+    glutCreateWindow("demo-editor");
 
     editor_state_reset();
     demo_stage_text();
@@ -389,7 +389,7 @@ static int run_demo(int argc, char **argv) {
      * bar) don't accidentally extend a selection. */
     glutMotionFunc(demo_motion_func);
 
-    printf("editor_demo: Esc to quit (q is a text character)\n");
+    printf("demo-editor: Esc to quit (q is a text character)\n");
     glutMainLoop();
     return 0;
 }
@@ -406,7 +406,7 @@ static int run_demo(int argc, char **argv) {
     UiTextPanelRow      rows[DEMO_MAX_ROWS];
     UiTextPanelSnapshot snap;
     int n = demo_build_snapshot(rows, DEMO_MAX_ROWS, &snap);
-    printf("editor_demo: stub build (link check only). "
+    printf("demo-editor: stub build (link check only). "
            "Snapshot built with %d row(s). "
            "Rebuild without USE_GL_STUBS=1 to open a window.\n", n);
     return 0;

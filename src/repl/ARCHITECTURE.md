@@ -1244,7 +1244,7 @@ fail to link. See the README's "demo" section for what it exercises.
 
 ---
 
-## 11. A worked example: the `repl_demo --trace`
+## 11. A worked example: the `demo-repl --trace`
 
 Everything above is concrete in one place: the standalone demo's `--trace`
 mode. It loads one small program through the *real* non-editor pipeline
@@ -1253,7 +1253,7 @@ editor, controller, or UI in the link set.
 
 ```bash
 make build-demo-repl USE_GL_STUBS=1   # headless; no GL dev libs needed
-./repl_demo --trace
+./demo-repl --trace
 ```
 
 The program (`SAMPLE_TRACE` in [`tools/repl_demo/repl_demo.c`](../../tools/repl_demo/repl_demo.c)) is chosen
@@ -1425,7 +1425,7 @@ GLUT window, a file watcher, and the variable panel.
 The demo deliberately leaves the host-effects bridge (§7) mostly unset:
 status messages no-op, the cursor is a file-local int. That's the proof
 the pipeline needs no host - [`tools/repl_demo/stubs.c`](../../tools/repl_demo/stubs.c) is empty, and
-`nm repl_demo` shows zero `editor_*` / `glr_ctrl_*` / `ui_*` symbols.
+`nm demo-repl` shows zero `editor_*` / `glr_ctrl_*` / `ui_*` symbols.
 
 ### What this example represents
 

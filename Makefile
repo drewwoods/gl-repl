@@ -1150,7 +1150,12 @@ CORE_TEST_BINS = $(filter-out test_eval test_format test_mesh_ply test_memprof t
 # them - benchmarks are timing-sensitive and should be invoked explicitly.
 BENCH_BINS = bench_repl bench_extedit
 
-ROOT_BIN_LINKS = gl-repl gl-repl-unchained render3d_demo render3d_hot_demo repl_demo repl_live_demo editor_demo memprof_demo variable_panel_demo color_picker_demo assign_plot_demo cpuprof_demo render3d-asset-builder
+# Links the build targets leave at the repo root, one per build-<artifact>. A
+# demo's sources stay in tools/<name>_demo/.
+ROOT_BIN_LINKS = gl-repl gl-repl-glut gl-repl-unchained asset-builder \
+	demo-assign-plot demo-color-picker demo-cpuprof demo-editor \
+	demo-memprof demo-render3d demo-render3d-hot demo-repl \
+	demo-repl-live demo-variable-panel
 
 HEADLESS_DEMO_TARGETS = \
 	build-demo-render3d \
@@ -1169,15 +1174,15 @@ SAMPLE_BIN = $(BINDIR)/gl-repl
 ifeq ($(WEB),1)
 SAMPLE_BIN = $(BINDIR)/index.html
 endif
-RENDER3D_DEMO_BIN = $(BINDIR)/render3d_demo
-REPL_DEMO_BIN = $(BINDIR)/repl_demo
-REPL_LIVE_DEMO_BIN = $(BINDIR)/repl_live_demo
-EDITOR_DEMO_BIN = $(BINDIR)/editor_demo
-MEMPROF_DEMO_BIN = $(BINDIR)/memprof_demo
-CPUPROF_DEMO_BIN = $(BINDIR)/cpuprof_demo
-VARIABLE_PANEL_DEMO_BIN = $(BINDIR)/variable_panel_demo
-COLOR_PICKER_DEMO_BIN = $(BINDIR)/color_picker_demo
-ASSIGN_PLOT_DEMO_BIN = $(BINDIR)/assign_plot_demo
+RENDER3D_DEMO_BIN = $(BINDIR)/demo-render3d
+REPL_DEMO_BIN = $(BINDIR)/demo-repl
+REPL_LIVE_DEMO_BIN = $(BINDIR)/demo-repl-live
+EDITOR_DEMO_BIN = $(BINDIR)/demo-editor
+MEMPROF_DEMO_BIN = $(BINDIR)/demo-memprof
+CPUPROF_DEMO_BIN = $(BINDIR)/demo-cpuprof
+VARIABLE_PANEL_DEMO_BIN = $(BINDIR)/demo-variable-panel
+COLOR_PICKER_DEMO_BIN = $(BINDIR)/demo-color-picker
+ASSIGN_PLOT_DEMO_BIN = $(BINDIR)/demo-assign-plot
 
 define core_test_binary
 $(1)_OBJS = $$(OBJDIR)/$$(TEST_DIR)/$(1).o $$(CORE_TEST_OBJS)
@@ -1639,8 +1644,12 @@ $(SAMPLE_BIN): $(SAMPLE_OBJS) | $(COMPILE_REPORT_START)
 gl-repl: internal-music-auto ## Build the main gl-repl binary using release flags by default.
 	+@$(MAKE) internal-gl-repl
 
+# Internal: root link name. build-gl-repl-glut overrides it so that its binary
+# and the freeglut one can be told apart.
+SAMPLE_LINK = gl-repl
+
 internal-gl-repl: $(SAMPLE_BIN)
-	ln -sfn $(SAMPLE_BIN) gl-repl
+	ln -sfn $(SAMPLE_BIN) $(SAMPLE_LINK)
 
 COMPILE_REPORT_SAMPLE_SUMMARY := $(COMPILE_REPORT_DIR)/sample-summary
 $(COMPILE_REPORT_SAMPLE_SUMMARY): $(SAMPLE_BIN)
@@ -1704,9 +1713,9 @@ ifneq ($(UNAME_S),Darwin)
 	@echo "  $(CYAN)ulimit -s 131072 && ./gl-repl-unchained scene.glr$(NC)"
 endif
 
-build-asset-builder: ## Build separate render3d-asset-builder binary with high flat-command capacity and asset catalog.
-	$(MAKE) BUILD=render3d_asset_builder EXAMPLES_CATALOG=tools/render3d_asset_builder/catalog.ini SAMPLE_BIN=build/render3d_asset_builder/render3d-asset-builder CFLAGS="$(CFLAGS) -DMAX_FLAT_COMMANDS=32768" build/render3d_asset_builder/render3d-asset-builder
-	ln -sfn build/render3d_asset_builder/render3d-asset-builder render3d-asset-builder
+build-asset-builder: ## Build gl-repl as ./asset-builder, with high flat-command capacity and asset catalog.
+	$(MAKE) BUILD=render3d_asset_builder EXAMPLES_CATALOG=tools/render3d_asset_builder/catalog.ini SAMPLE_BIN=build/render3d_asset_builder/asset-builder CFLAGS="$(CFLAGS) -DMAX_FLAT_COMMANDS=32768" build/render3d_asset_builder/asset-builder
+	ln -sfn build/render3d_asset_builder/asset-builder asset-builder
 
 # Shared by `web` and `bench-web`. A prerequisite rather than a copy of the
 # check in each recipe -- the advice is long enough that two copies would
@@ -2009,7 +2018,7 @@ $(RENDER3D_DEMO_BIN): $(RENDER3D_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(RENDER3D_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-render3d: $(RENDER3D_DEMO_BIN) ## Build the standalone scene demo.
-	ln -sfn $(RENDER3D_DEMO_BIN) render3d_demo
+	ln -sfn $(RENDER3D_DEMO_BIN) demo-render3d
 
 # --- Hot-reloadable render3d demo ------------------------------------------
 # `make build-demo-render3d-hot` builds the same teapot harness, but the reloadable
@@ -2052,7 +2061,7 @@ else
 endif
 
 RENDER3D_HOT_LIB      = $(OBJDIR)/librender3dhot.so
-RENDER3D_HOT_DEMO_BIN = $(BINDIR)/render3d_hot_demo
+RENDER3D_HOT_DEMO_BIN = $(BINDIR)/demo-render3d-hot
 HOT_OBJDIR            = $(OBJDIR)/hot
 # Position-independent objects for the reloadable subtree, kept in their own
 # dir so the static render3d_demo's objects (same sources, no -fPIC) coexist.
@@ -2083,7 +2092,7 @@ $(RENDER3D_HOT_DEMO_BIN): tools/render3d_demo/render3d_demo.c $(RENDER3D_HOT_LIB
 	@bash scripts/compile-report.sh compile "$(COMPILE_REPORT_DIR)" "$<" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(RENDER3D_HOT_DEMO_CFLAGS) $(DEPFLAGS) $< $(GL_LDFLAGS) $(HOT_HOST_LDFLAGS) -o $@
 
 build-demo-render3d-hot: $(RENDER3D_HOT_DEMO_BIN) ## Build the hot-reloadable render3d demo (dlopen + live rebuild of src/render3d).
-	ln -sfn $(RENDER3D_HOT_DEMO_BIN) render3d_hot_demo
+	ln -sfn $(RENDER3D_HOT_DEMO_BIN) demo-render3d-hot
 
 HOT_DEPS = $(RENDER3D_HOT_OBJS:.o=.d) $(RENDER3D_HOT_DEMO_BIN).d
 -include $(HOT_DEPS)
@@ -2099,7 +2108,7 @@ $(REPL_DEMO_BIN): $(REPL_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(REPL_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-repl: $(REPL_DEMO_BIN) ## Build the standalone REPL pipeline demo.
-	ln -sfn $(REPL_DEMO_BIN) repl_demo
+	ln -sfn $(REPL_DEMO_BIN) demo-repl
 
 # Standalone generic text editor demo. Inverse of repl_demo: proves
 # that the editor data model (src/editor/state.c) and the generic
@@ -2120,7 +2129,7 @@ $(EDITOR_DEMO_BIN): $(EDITOR_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(EDITOR_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-editor: $(EDITOR_DEMO_BIN) ## Build the standalone editor demo.
-	ln -sfn $(EDITOR_DEMO_BIN) editor_demo
+	ln -sfn $(EDITOR_DEMO_BIN) demo-editor
 
 # Standalone memory-profiling demo (isolation demo #4). Drives the
 # memprof sampler + overlay panel from {support, ui/support, ui/core}
@@ -2133,7 +2142,7 @@ $(MEMPROF_DEMO_BIN): $(MEMPROF_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(MEMPROF_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-memprof: $(MEMPROF_DEMO_BIN) ## Build the standalone memory-profiling demo.
-	ln -sfn $(MEMPROF_DEMO_BIN) memprof_demo
+	ln -sfn $(MEMPROF_DEMO_BIN) demo-memprof
 
 # Standalone CPU-profiling demo (isolation demo #7). Twin of memprof_demo:
 # a spinning teapot bracketed by prof sections + the live CPU profile panel,
@@ -2146,7 +2155,7 @@ $(CPUPROF_DEMO_BIN): $(CPUPROF_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(CPUPROF_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-cpuprof: $(CPUPROF_DEMO_BIN) ## Build the standalone CPU-profiling demo.
-	ln -sfn $(CPUPROF_DEMO_BIN) cpuprof_demo
+	ln -sfn $(CPUPROF_DEMO_BIN) demo-cpuprof
 
 # Standalone variable-panel demo (isolation demo #5). Drives the variable
 # slider panel + drag math from {subsystems, ui/subsystems, ui/core} with no
@@ -2159,7 +2168,7 @@ $(VARIABLE_PANEL_DEMO_BIN): $(VARIABLE_PANEL_DEMO_OBJS) | $(COMPILE_REPORT_START
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(VARIABLE_PANEL_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-variable-panel: $(VARIABLE_PANEL_DEMO_BIN) ## Build the standalone variable-panel demo.
-	ln -sfn $(VARIABLE_PANEL_DEMO_BIN) variable_panel_demo
+	ln -sfn $(VARIABLE_PANEL_DEMO_BIN) demo-variable-panel
 
 # Standalone color-picker demo (isolation demo #6). Drives the floating color
 # picker over a row of GLUT shapes from {subsystems, ui/subsystems, ui/core}
@@ -2172,7 +2181,7 @@ $(COLOR_PICKER_DEMO_BIN): $(COLOR_PICKER_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(COLOR_PICKER_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-color-picker: $(COLOR_PICKER_DEMO_BIN) ## Build the standalone color-picker demo.
-	ln -sfn $(COLOR_PICKER_DEMO_BIN) color_picker_demo
+	ln -sfn $(COLOR_PICKER_DEMO_BIN) demo-color-picker
 
 # Standalone assignment-plot demo (isolation demo #8). Drives the value-capture
 # peer + its panel over a trace the demo generates itself, from {subsystems,
@@ -2185,7 +2194,7 @@ $(ASSIGN_PLOT_DEMO_BIN): $(ASSIGN_PLOT_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(ASSIGN_PLOT_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-assign-plot: $(ASSIGN_PLOT_DEMO_BIN) ## Build the standalone assignment-plot demo.
-	ln -sfn $(ASSIGN_PLOT_DEMO_BIN) assign_plot_demo
+	ln -sfn $(ASSIGN_PLOT_DEMO_BIN) demo-assign-plot
 
 # Standalone live REPL demo (composition proof). Bootstraps the REPL pipeline +
 # the variable-panel peer from a one-file controller: imports scene .c files
@@ -2200,7 +2209,7 @@ $(REPL_LIVE_DEMO_BIN): $(REPL_LIVE_DEMO_OBJS) | $(COMPILE_REPORT_START)
 	@bash scripts/compile-report.sh link "$(COMPILE_REPORT_DIR)" "$@" "$(COMPILE_REPORT_VERBOSE)" -- $(CC) $(OBJ_CFLAGS) $(REPL_LIVE_DEMO_OBJS) $(GL_LDFLAGS) -o $@
 
 build-demo-repl-live: $(REPL_LIVE_DEMO_BIN) ## Build the standalone live REPL (file-watch) demo.
-	ln -sfn $(REPL_LIVE_DEMO_BIN) repl_live_demo
+	ln -sfn $(REPL_LIVE_DEMO_BIN) demo-repl-live
 
 build-demos: $(DEMO_TARGETS) ## Build all demos.
 
@@ -2480,13 +2489,13 @@ check-demo-repl-no-editor: ## Forbid editor implementation in the standalone dem
 	@bash scripts/check/check-repl-demo-no-editor.sh
 
 check-demo-repl-live-no-editor: ## Forbid editor implementation in the standalone live REPL demo.
-	@bash scripts/check/check-repl-demo-no-editor.sh repl_live_demo REPL_LIVE_DEMO_DEP_SRCS
+	@bash scripts/check/check-repl-demo-no-editor.sh demo-repl-live REPL_LIVE_DEMO_DEP_SRCS
 
 check-demo-memprof: ## Forbid app/repl/editor coupling in the memprof demo link set.
-	@bash scripts/check/check-subsystem-demo-isolation.sh MEMPROF_DEMO_DEP_SRCS tools/memprof_demo memprof_demo
+	@bash scripts/check/check-subsystem-demo-isolation.sh MEMPROF_DEMO_DEP_SRCS tools/memprof_demo demo-memprof
 
 check-demo-cpuprof: ## Forbid app/repl/editor coupling in the cpuprof demo link set.
-	@bash scripts/check/check-subsystem-demo-isolation.sh CPUPROF_DEMO_DEP_SRCS tools/cpuprof_demo cpuprof_demo
+	@bash scripts/check/check-subsystem-demo-isolation.sh CPUPROF_DEMO_DEP_SRCS tools/cpuprof_demo demo-cpuprof
 
 check-prof-standalone: ## Verify the generic CPU-profile timer compiles with no section catalog (fallback path).
 	@bash scripts/check/check-cpuprof-standalone.sh
@@ -2495,13 +2504,13 @@ check-app-audio-nothread: ## Verify glr_audio.c compiles single-threaded (GLR_AU
 	@bash scripts/check/check-audio-nothread.sh
 
 check-demo-variable-panel: ## Forbid app/repl/editor coupling in the variable-panel demo link set.
-	@bash scripts/check/check-subsystem-demo-isolation.sh VARIABLE_PANEL_DEMO_DEP_SRCS tools/variable_panel_demo variable_panel_demo
+	@bash scripts/check/check-subsystem-demo-isolation.sh VARIABLE_PANEL_DEMO_DEP_SRCS tools/variable_panel_demo demo-variable-panel
 
 check-demo-color-picker: ## Forbid app/repl/editor coupling in the color-picker demo link set.
-	@bash scripts/check/check-subsystem-demo-isolation.sh COLOR_PICKER_DEMO_DEP_SRCS tools/color_picker_demo color_picker_demo
+	@bash scripts/check/check-subsystem-demo-isolation.sh COLOR_PICKER_DEMO_DEP_SRCS tools/color_picker_demo demo-color-picker
 
 check-demo-assign-plot: ## Forbid app/repl/editor coupling in the assignment-plot demo link set.
-	@bash scripts/check/check-subsystem-demo-isolation.sh ASSIGN_PLOT_DEMO_DEP_SRCS tools/assign_plot_demo assign_plot_demo
+	@bash scripts/check/check-subsystem-demo-isolation.sh ASSIGN_PLOT_DEMO_DEP_SRCS tools/assign_plot_demo demo-assign-plot
 
 check-repl-document-port-owners: ## source_document_* symbols only defined in approved host adapters.
 	@bash scripts/check/check-source-document-port-owners.sh
@@ -3561,7 +3570,8 @@ else
 endif
 
 clean: ## Remove built binaries and object files.
-	rm -rf $(ROOT_BIN_LINKS) gl-repl.dSYM gl-repl-unchained.dSYM render3d_demo.dSYM render3d_hot_demo.dSYM repl_demo.dSYM repl_live_demo.dSYM editor_demo.dSYM memprof_demo.dSYM variable_panel_demo.dSYM color_picker_demo.dSYM assign_plot_demo.dSYM cpuprof_demo.dSYM \
+	rm -rf $(ROOT_BIN_LINKS) $(addsuffix .dSYM,$(ROOT_BIN_LINKS)) \
+		$(RENAMED_BIN_LINKS) $(addsuffix .dSYM,$(RENAMED_BIN_LINKS)) \
 		$(TEST_BINS) $(addsuffix .dSYM,$(TEST_BINS)) \
 		$(BENCH_BINS) $(addsuffix .dSYM,$(BENCH_BINS)) \
 		build/coverage/lcov.info build/coverage/html \
@@ -3573,7 +3583,7 @@ clean: ## Remove built binaries and object files.
 clean-all: clean clean-freeglut ## Remove all build outputs, including the vendored freeglut build.
 
 build-gl-repl-glut: ## Build gl-repl with the Apple GLUT framework instead of freeglut.
-	$(MAKE) all \
+	$(MAKE) all SAMPLE_LINK=gl-repl-glut \
 		BUILD="$(BUILD)" \
 		CFLAGS="$(CFLAGS) -DUSE_GLUT" \
 		GL_LDFLAGS="$(GLUT_GL_LDFLAGS)" \

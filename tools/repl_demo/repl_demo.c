@@ -37,9 +37,9 @@
  *
  * Run:
  *   make build-demo-repl USE_GL_STUBS=1
- *   ./repl_demo                  # default: print summary for all samples
- *   ./repl_demo --execute        # also call repl_execute_program()
- *   ./repl_demo --trace          # narrated end-to-end pipeline walkthrough
+ *   ./demo-repl                  # default: print summary for all samples
+ *   ./demo-repl --execute        # also call repl_execute_program()
+ *   ./demo-repl --trace          # narrated end-to-end pipeline walkthrough
  *
  * The --trace mode is the guided tour: it drives the *canonical
  * non-editor load path* (repl_load_apply_line, the same entry point the
@@ -373,9 +373,9 @@ static int headless_executor_safe(void) {
     static int warned = 0;
     if (!warned) {
         fprintf(stderr,
-                "repl_demo: skipping repl_execute_program - no GL context.\n"
+                "demo-repl: skipping repl_execute_program - no GL context.\n"
                 "  Rebuild with USE_GL_STUBS=1 for the headless executor"
-                " path, or run repl_live_demo to render for real.\n");
+                " path, or run demo-repl-live to render for real.\n");
         warned = 1;
     }
     return 0;
@@ -596,7 +596,7 @@ static int run_trace_mode(void) {
         }
     }
     puts("\nSame source, four values of t, four different baked positions: the ring");
-    puts("rotates. Run `./repl_live_demo` to watch this same pipeline drive a");
+    puts("rotates. Run `./demo-repl-live` to watch this same pipeline drive a");
     puts("real GL window from a scene file you edit externally.");
     return 0;
 }
@@ -610,7 +610,7 @@ static void print_help(const char *prog) {
 "Standalone, headless REPL pipeline demo. Drives parse -> command store ->\n"
 "flatten -> execute on hard-coded static-text samples, without linking the\n"
 "editor input dispatch, the controller, or the UI. It opens no window: to\n"
-"see the same pipeline drive real geometry, run repl_live_demo.\n"
+"see the same pipeline drive real geometry, run demo-repl-live.\n"
 "\n"
 "Modes:\n"
 "  (no flag)   Print parse/flatten summaries for samples 1-3 and show the\n"

@@ -9,7 +9,7 @@ module names mean what, and where new code should go.
 > its own module-local docs: [`src/repl/README.md`](../src/repl/README.md)
 > (orientation + the standalone `repl_demo`) and
 > [`src/repl/ARCHITECTURE.md`](../src/repl/ARCHITECTURE.md) (deep dive: data model,
-> edit/frame flows, state ownership, with a worked `repl_demo --trace`).
+> edit/frame flows, state ownership, with a worked `demo-repl --trace`).
 
 > [!IMPORTANT]
 > **This guide names no keyboard shortcuts.** Bindings live in exactly two
@@ -226,7 +226,7 @@ lists to make the layer boundaries observable.
   has no hard dependency on the REPL editor / controller / UI.
 - **`make build-demo-repl`** ([`tools/repl_demo/repl_demo.c`](../tools/repl_demo/repl_demo.c)) - drives the
   REPL pipeline from static text. The default samples cover
-  parse → command store → flatten → execute; `./repl_demo --trace`
+  parse → command store → flatten → execute; `./demo-repl --trace`
   drives the broader non-editor load transaction
   (`repl_load_apply_line`: compile → source-document write → apply) and
   then narrates source → flat → per-frame re-evaluation. Proves the
@@ -301,9 +301,9 @@ key/CLI detail belongs in the demo's own source header or `README.md`, not
 here; [`tools/README.md`](../tools/README.md) indexes every binary in that
 directory and points each one at its module doc.
 
-Run `./repl_demo` for a parse/flatten summary of the built-in samples;
-`./repl_demo --execute` also runs the flat program against GL stubs.
-Run `./repl_demo --trace` for the representative non-editor REPL pipeline
+Run `./demo-repl` for a parse/flatten summary of the built-in samples;
+`./demo-repl --execute` also runs the flat program against GL stubs.
+Run `./demo-repl --trace` for the representative non-editor REPL pipeline
 walkthrough: text → compile → apply → source program → flatten → animated
 `has_vars` re-evaluation.
 `repl_demo` is headless in every build - it opens no window and creates no

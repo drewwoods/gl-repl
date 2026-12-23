@@ -11,11 +11,11 @@ a one-off binary in its own build directory, then pass `.` to
 `--examples-dir`:
 
 ```sh
-make -C ../.. render-3d-asset-builder
-../../render-3d-asset-builder --examples-dir . --example "Ember grid" --no-audio
+make -C ../.. build-asset-builder
+../../asset-builder --examples-dir . --example "Ember grid" --no-audio
 ```
 
-Run those commands from `tools/render3d_asset_builder/`. `make render-3d-asset-builder`
+Run those commands from `tools/render3d_asset_builder/`. `make build-asset-builder`
 keeps the larger-capacity objects under `build/render3d_asset_builder/`; it does
 not change the project-wide default in [`config.h`](../../config.h).
 

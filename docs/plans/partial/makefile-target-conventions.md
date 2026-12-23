@@ -30,9 +30,13 @@ artifact had to be an exception.
   `run-test-<name>` / `run-test_<name>` ran it. `bench-repl` and
   `bench-extedit` run for the same reason. `test-stubs` was what `test`
   forwarded to, so it folded into `test`.
+- **Outputs match their target**: `build-demo-repl` writes `./demo-repl`,
+  `build-gl-repl-glut` writes `./gl-repl-glut` instead of replacing `./gl-repl`.
+  Source directories (`tools/repl_demo/`) keep their names.
 - **Old names fail with the new one** ([`scripts/make-renamed.mk`](../../../scripts/make-renamed.mk))
   instead of forwarding, which replaces the three alias buckets of §2. The file
-  is temporary; delete it with its `include`.
+  is temporary; delete it with its `include` and the `RENAMED_BIN_LINKS` in
+  `clean`.
 - **Guards are `check-<area>-<rule>`**, with the 13 areas in
   `MAKE_CHECK_AREAS`. `make check-<area>` runs one area and `make help-check`
   groups by it. `check-ownership` (was `check-state-ownership`) is the one

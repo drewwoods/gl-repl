@@ -2,17 +2,17 @@
 # Hard guard: a standalone REPL demo links no editor implementation.
 #
 # Parameterized by binary name ($1) and Makefile dep-srcs var name ($2) so the
-# same guard covers repl_demo (default) and repl_live_demo, which both link the
+# same guard covers demo-repl (default) and demo-repl-live, which both link the
 # REPL pipeline + a static source-document backend but no editor TUs.
-#   $ check-repl-demo-no-editor.sh                                  # repl_demo
-#   $ check-repl-demo-no-editor.sh repl_live_demo REPL_LIVE_DEMO_DEP_SRCS
+#   $ check-repl-demo-no-editor.sh                                  # demo-repl
+#   $ check-repl-demo-no-editor.sh demo-repl-live REPL_LIVE_DEMO_DEP_SRCS
 #
 # Two checks:
 #   1. <dep_var> in the Makefile must not contain src/editor/ or
 #      glr_source_document.c — the demo provides its own static
 #      source-document backend. (REPL_LIVE_DEMO_DEP_SRCS references
 #      $(REPL_DEMO_DEP_SRCS) by expansion, so checking its own block is
-#      enough: the base set is guarded independently by the repl_demo run.)
+#      enough: the base set is guarded independently by the demo-repl run.)
 #   2. nm <binary> must not expose editor implementation symbols
 #      (editor_buffer_*, editor_state_*, editor_cursor_*, editor_scroll_*,
 #      editor_insert_mode_*, EditorState). The host-effect sinks in
@@ -23,9 +23,9 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-binary="${1:-repl_demo}"
+binary="${1:-demo-repl}"
 dep_var="${2:-REPL_DEMO_DEP_SRCS}"
-build_target="${binary//_/-}"
+build_target="build-$binary"
 
 # --- Check 1: Makefile <dep_var> --------------------------------------------
 bad_srcs="$(awk -v var="$dep_var" '
@@ -46,7 +46,7 @@ fi
 
 # --- Check 2: nm <binary> ---------------------------------------------------
 if [ ! -x "$binary" ]; then
-  echo "repl-demo-no-editor SKIP ($binary not built; run \`make $build_target USE_GL_STUBS=1\` first)"
+  echo "check-$binary-no-editor SKIP ($binary not built; run \`make $build_target USE_GL_STUBS=1\` first)"
   exit 0
 fi
 
@@ -61,4 +61,4 @@ if [ -n "$hits" ]; then
   exit 1
 fi
 
-echo "repl-demo-no-editor OK (no editor sources in $dep_var; no editor symbols in $binary)"
+echo "check-$binary-no-editor OK (no editor sources in $dep_var; no editor symbols in $binary)"

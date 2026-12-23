@@ -571,7 +571,7 @@ demo_bin() {
     local p="$DEMO_BIN_DIR/$1"
     [[ -x "$p" ]] || {
         echo "docs-assets: demo binary not found at '$p'" >&2
-        echo "             build it first: make $1" >&2
+        echo "             build it first: make build-$1" >&2
         return 1; }
     echo "$p"
 }
@@ -2737,13 +2737,13 @@ fi
 # build, so there is no frame to grab — tools/README.md quotes its --trace
 # output instead.
 if want demo-render3d; then
-    demo_still "$DEMOS/render3d.png" render3d_demo 60
+    demo_still "$DEMOS/render3d.png" demo-render3d 60
 fi
 if want demo-repl-live; then
     # Scene passed as argv (bypassing the INI): the whale is the bundled scene
     # with the most declared variables, so the slider panel — the thing this
     # demo composes onto the pipeline — is full rather than showing just `t`.
-    demo_still "$DEMOS/repl-live.png" repl_live_demo 90 \
+    demo_still "$DEMOS/repl-live.png" demo-repl-live 90 \
         "$ROOT/tools/repl_live_demo/scenes/whale-full-c.c"
 fi
 if want demo-editor; then
@@ -2767,17 +2767,17 @@ menu bar. Ctrl+F opens the find bar. Esc quits.
 EOF
     ( export GLR_DEMO_TEXT="$WORK/editor-demo.txt"
     # Event-driven demo: exactly one frame, or the capture never terminates.
-    demo_still "$DEMOS/editor.png" editor_demo 1 )
+    demo_still "$DEMOS/editor.png" demo-editor 1 )
 fi
 if want demo-variable-panel; then
-    demo_still "$DEMOS/variable-panel.png" variable_panel_demo 60
+    demo_still "$DEMOS/variable-panel.png" demo-variable-panel 60
 fi
 if want demo-color-picker; then
     # Open on the torus (index 2): the picker anchors at the left edge (the
     # demo's host bridge reports no code panel), so an active shape further
     # right stays visible next to the popup that is editing it.
     ( export GLR_DEMO_OPEN_PICKER=2
-    demo_still "$DEMOS/color-picker.png" color_picker_demo 1 )
+    demo_still "$DEMOS/color-picker.png" demo-color-picker 1 )
 fi
 if want demo-assign-plot; then
     # All three rows plotted (wave leads, so it owns the X axis) with the
@@ -2787,12 +2787,12 @@ if want demo-assign-plot; then
     # grabbed is the frame posed. 30 frames at the FRAME capture rate fills the
     # statistics with more than one pass.
     ( export GLR_DEMO_PLOT_ROWS=2,0,1 GLR_DEMO_PC=76
-    demo_still "$DEMOS/assign-plot.png" assign_plot_demo 30 )
+    demo_still "$DEMOS/assign-plot.png" demo-assign-plot 30 )
 fi
 if want demo-cpuprof; then
     # Live cadence, not record mode: the panel's content IS per-frame timing,
     # and record mode's per-frame readback would be measured as app time.
-    demo_one_shot_still "$DEMOS/cpuprof.png" cpuprof_demo 5
+    demo_one_shot_still "$DEMOS/cpuprof.png" demo-cpuprof 5
 fi
 if want demo-memprof; then
     # 12 s: memprof pushes a ring sample every ~5 s and defers its baseline to
@@ -2801,7 +2801,7 @@ if want demo-memprof; then
     # graph a step. Much later and macOS's memory compressor reclaims the
     # untouched blocks, walking the delta back toward zero.
     ( export GLR_DEMO_ALLOC=12
-    demo_one_shot_still "$DEMOS/memprof.png" memprof_demo 12 )
+    demo_one_shot_still "$DEMOS/memprof.png" demo-memprof 12 )
 fi
 
 echo "docs-assets: done."

@@ -231,9 +231,9 @@ never sees.
 | `TEST_LOG_DIR` | `scripts/run-tests.sh`. | Directory for per-test logs; default `build/test-logs/run-<pid>`. |
 | `NO_COLOR` | Test runners. | Disables ANSI color output. |
 | `FORCE_COLOR`, `CLICOLOR_FORCE` | Test runners. | Forces ANSI color output when `NO_COLOR` is unset. |
-| `GLR_DEMO_TEXT` | `editor_demo`. | Path to a text file typed into the document at startup through the demo's own dispatcher; stages a populated editor for a headless capture. |
-| `GLR_DEMO_OPEN_PICKER` | `color_picker_demo`. | 0-based shape index; opens the floating picker on it at startup (it otherwise only opens on a click). |
-| `GLR_DEMO_ALLOC` | `memprof_demo`. | Number of ~4 MB blocks to allocate, standing in for that many presses of `a`. Fires after memprof's first ring sample (it defers its baseline to that moment), and keeps the blocks page-resident so the delta survives to the capture. |
+| `GLR_DEMO_TEXT` | `demo-editor`. | Path to a text file typed into the document at startup through the demo's own dispatcher; stages a populated editor for a headless capture. |
+| `GLR_DEMO_OPEN_PICKER` | `demo-color-picker`. | 0-based shape index; opens the floating picker on it at startup (it otherwise only opens on a click). |
+| `GLR_DEMO_ALLOC` | `demo-memprof`. | Number of ~4 MB blocks to allocate, standing in for that many presses of `a`. Fires after memprof's first ring sample (it defers its baseline to that moment), and keeps the blocks page-resident so the delta survives to the capture. |
 | `REPL_EXPORT_CC` | `tests/test_repl_core_examples`. | Compiler command for exported standalone C smoke tests. |
 | `REPL_EXPORT_COMPILE_CFLAGS` | `tests/test_repl_core_examples`. | Extra C flags for exported standalone C smoke tests. |
 | `REPL_EXPORT_VERBOSE` | `tests/test_repl_core_examples`. | `1` prints per-example export/compile details. |

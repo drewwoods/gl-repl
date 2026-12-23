@@ -212,7 +212,7 @@ int main(int argc, char **argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(g_window_w, g_window_h);
-    glutCreateWindow("variable_panel_demo");
+    glutCreateWindow("demo-variable-panel");
 
     variable_panel_state_reset();
     variable_panel_set_visible(1);
@@ -225,7 +225,7 @@ int main(int argc, char **argv) {
     glutKeyboardFunc(keyboard_func);
     glutIdleFunc(idle_func);
 
-    printf("variable_panel_demo: drag a slider row (left=linear, right=coarse) to\n");
+    printf("demo-variable-panel: drag a slider row (left=linear, right=coarse) to\n");
     printf("  reshape the torus. Arrows on the t row step its clock.\n");
     printf("  v=toggle panel  p=toggle clock running (stepper greys)  q=quit\n");
     glutMainLoop();

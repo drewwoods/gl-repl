@@ -194,7 +194,7 @@ int main(int argc, char **argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(g_window_w, g_window_h);
-    glutCreateWindow("color_picker_demo");
+    glutCreateWindow("demo-color-picker");
 
     color_picker_state_reset();
     color_picker_install_host(&g_demo_host);
@@ -206,7 +206,7 @@ int main(int argc, char **argv) {
     glutMotionFunc(motion_func);
     glutKeyboardFunc(keyboard_func);
 
-    printf("color_picker_demo: click a shape to open the picker; drag the\n");
+    printf("demo-color-picker: click a shape to open the picker; drag the\n");
     printf("  SV square / hue bar / alpha bar to recolor it. q=quit\n");
     glutMainLoop();
     return 0;

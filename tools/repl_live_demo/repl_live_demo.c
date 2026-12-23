@@ -38,11 +38,11 @@
  * src/ui/app. check-demo-repl-live-no-editor enforces the editor exclusion.
  *
  * Run:
- *   make build-demo-repl-live && ./repl_live_demo            # default INI
- *   ./repl_live_demo path/to/config.ini                # explicit INI
- *   ./repl_live_demo scene_a.c scene_b.glr             # bypass the INI
- *   ./repl_live_demo examples/scenes/torus.glr         # edit a built-in example
- *   ./repl_live_demo --dump-code scene.glr             # round-trip to stdout
+ *   make build-demo-repl-live && ./demo-repl-live            # default INI
+ *   ./demo-repl-live path/to/config.ini                # explicit INI
+ *   ./demo-repl-live scene_a.c scene_b.glr             # bypass the INI
+ *   ./demo-repl-live examples/scenes/torus.glr         # edit a built-in example
+ *   ./demo-repl-live --dump-code scene.glr             # round-trip to stdout
  *   make build-demo-repl-live USE_GL_STUBS=1                 # headless link/isolation
  */
 #include "gl_includes.h"
@@ -132,7 +132,7 @@ static void demo_edit_line_set(int line) { g_edit_line = line < 0 ? 0 : line; }
  * the info `status` hook unset avoids double-printing the summary while still
  * surfacing the error-class messages (e.g. truncated-line / capacity). */
 static void demo_status_error(const char *msg) {
-    if (msg && msg[0]) fprintf(stderr, "[repl_live_demo] %s\n", msg);
+    if (msg && msg[0]) fprintf(stderr, "[demo-repl-live] %s\n", msg);
 }
 
 static const ReplHostEffects g_host_effects = {
@@ -319,7 +319,7 @@ static const char *const *read_glr_lines(const char *path) {
     while (fgets(buf, sizeof buf, f)) {
         char *nl = strchr(buf, '\n');
         if (n >= EXAMPLE_BODY_LINES_MAX) {
-            fprintf(stderr, "[repl_live_demo] %s: over %d lines, truncated\n",
+            fprintf(stderr, "[demo-repl-live] %s: over %d lines, truncated\n",
                     path, EXAMPLE_BODY_LINES_MAX);
             break;
         }
@@ -329,7 +329,7 @@ static const char *const *read_glr_lines(const char *path) {
             /* Line longer than the buffer: drop the tail rather than let the
              * remainder come back as a second, syntactically bogus line. */
             int c;
-            fprintf(stderr, "[repl_live_demo] %s:%d: line over %d chars, truncated\n",
+            fprintf(stderr, "[demo-repl-live] %s:%d: line over %d chars, truncated\n",
                     path, n + 1, (int)sizeof buf - 1);
             while ((c = fgetc(f)) != EOF && c != '\n')
                 ;
@@ -350,7 +350,7 @@ static void import_active_scene(void) {
 
     if (g_scene_count == 0) return;
     path = g_scene_paths[g_active_scene];
-    fprintf(stderr, "[repl_live_demo] reloading [%d/%d] %s\n",
+    fprintf(stderr, "[demo-repl-live] reloading [%d/%d] %s\n",
             g_active_scene + 1, g_scene_count, path);
 
     /* Non-transactional reset before import (see file header). */
@@ -365,9 +365,9 @@ static void import_active_scene(void) {
         const char *const *lines = read_glr_lines(path);
         ok = lines && repl_load_example_lines(lines) > 0;
         if (!lines)
-            fprintf(stderr, "[repl_live_demo] error: could not open %s\n", path);
+            fprintf(stderr, "[demo-repl-live] error: could not open %s\n", path);
         else if (!ok)
-            fprintf(stderr, "[repl_live_demo] error: %s did not load "
+            fprintf(stderr, "[demo-repl-live] error: %s did not load "
                             "(see the parse error above)\n", path);
         else
             /* The importer prints its own load summary; the example loader
@@ -382,7 +382,7 @@ static void import_active_scene(void) {
         memset(&result, 0, sizeof result);
         ok = repl_export_load_from_file(path, &result);
         if (!ok)
-            fprintf(stderr, "[repl_live_demo] error: could not open %s\n", path);
+            fprintf(stderr, "[demo-repl-live] error: could not open %s\n", path);
     }
 
     repl_state_mark_source_dirty();
@@ -432,13 +432,13 @@ static void export_active_scene(void) {
              path_is_glr(path) ? "glr" : "c");
     rc = write_active_scene(out);
     fprintf(stderr,
-            "[repl_live_demo] %s ./%s (%d cmds) -- diff against %s\n",
+            "[demo-repl-live] %s ./%s (%d cmds) -- diff against %s\n",
             rc ? "exported ->" : "export FAILED:", out,
             repl_state_document_count(), g_scene_paths[g_active_scene]);
 }
 
 /* --dump-code: the 'e' round-trip with no window and no file left behind -
- * the exported text goes to stdout, so `./repl_live_demo --dump-code s.glr |
+ * the exported text goes to stdout, so `./demo-repl-live --dump-code s.glr |
  * diff - s.glr` is the whole round-trip check. Same writers as export_active_scene
  * (and therefore the same missing bridges: no `@cfg` rows), so what lands here is
  * exactly what the 'e' key writes. The writers are filename-based, so the dump
@@ -454,12 +454,12 @@ static int dump_active_scene(void) {
              (dir && dir[0]) ? dir : "/tmp", (long)getpid(),
              path_is_glr(g_scene_paths[g_active_scene]) ? "glr" : "c");
     if (!write_active_scene(tmp)) {
-        fprintf(stderr, "[repl_live_demo] error: could not write %s\n", tmp);
+        fprintf(stderr, "[demo-repl-live] error: could not write %s\n", tmp);
         return 0;
     }
     f = fopen(tmp, "r");
     if (!f) {
-        fprintf(stderr, "[repl_live_demo] error: could not read back %s\n", tmp);
+        fprintf(stderr, "[demo-repl-live] error: could not read back %s\n", tmp);
         return 0;
     }
     while ((c = fgetc(f)) != EOF)
@@ -876,7 +876,7 @@ static char *str_trim(char *s) {
 
 static void add_scene_path(const char *path) {
     if (g_scene_count >= MAX_SCENES) {
-        fprintf(stderr, "[repl_live_demo] too many scenes (max %d), ignoring %s\n",
+        fprintf(stderr, "[demo-repl-live] too many scenes (max %d), ignoring %s\n",
                 MAX_SCENES, path);
         return;
     }
@@ -896,7 +896,7 @@ static void path_dirname(const char *path, char *out, int cap) {
 }
 
 /* INI: flat `key = value`, `#`/`;` comments, repeatable `scene=`. Relative
- * scene paths resolve against the INI's directory so `./repl_live_demo` works
+ * scene paths resolve against the INI's directory so `./demo-repl-live` works
  * from the repo root with the bundled tools/repl_live_demo/repl_live_demo.ini. */
 static int load_ini(const char *path) {
     FILE *f = fopen(path, "r");
@@ -935,7 +935,7 @@ static int load_ini(const char *path) {
             g_panel_on = (strcmp(val, "on") == 0 || strcmp(val, "1") == 0 ||
                           strcmp(val, "true") == 0);
         } else {
-            fprintf(stderr, "[repl_live_demo] unknown INI key '%s' (ignored)\n", key);
+            fprintf(stderr, "[demo-repl-live] unknown INI key '%s' (ignored)\n", key);
         }
     }
     fclose(f);
@@ -1009,13 +1009,13 @@ int main(int argc, char **argv) {
             add_scene_path(a);
             got_files = 1;
         } else {
-            fprintf(stderr, "[repl_live_demo] ignoring argument '%s'\n", a);
+            fprintf(stderr, "[demo-repl-live] ignoring argument '%s'\n", a);
         }
     }
 
     if (!got_files && !load_default_ini(ini_path)) {
         fprintf(stderr,
-            "[repl_live_demo] no scenes: pass .c / .glr files or an INI with `scene=` lines\n"
+            "[demo-repl-live] no scenes: pass .c / .glr files or an INI with `scene=` lines\n"
             "  (looked for %s).\n",
             ini_path ? ini_path : "repl_live_demo.ini / tools/repl_live_demo/repl_live_demo.ini");
         print_usage(argv[0]);
@@ -1035,7 +1035,7 @@ int main(int argc, char **argv) {
 
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(g_window_w, g_window_h);
-    glutCreateWindow("repl_live_demo");
+    glutCreateWindow("demo-repl-live");
 
     /* The one-shot host baseline: clear color, src-over blending, point
      * attenuation - the same commands the app applies at startup and an
@@ -1061,7 +1061,7 @@ int main(int argc, char **argv) {
     glutTimerFunc(16, frame_timer, 0);
     glutTimerFunc((unsigned int)g_poll_ms, watch_timer, 0);
 
-    printf("repl_live_demo: watching %d scene(s); edit them in your editor and save.\n",
+    printf("demo-repl-live: watching %d scene(s); edit them in your editor and save.\n",
            g_scene_count);
     printf("  keys: [ ] cycle  r reload  e export  v panel  space pause  q quit\n");
 

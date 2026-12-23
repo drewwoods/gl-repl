@@ -641,7 +641,7 @@ static void display_func(void) {
     apply_camera_modelview(&cfg);
     if (render3d_draw_scene(&g_scene_renderer, &cfg) != 0) {
         fprintf(stderr,
-                "render3d_demo: render3d_draw_scene rejected config (errno=%d)\n",
+                "demo-render3d: render3d_draw_scene rejected config (errno=%d)\n",
                 errno);
         exit(1);
     }

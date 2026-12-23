@@ -290,7 +290,7 @@ int main(int argc, char **argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(g_window_w, g_window_h);
-    glutCreateWindow("cpuprof_demo - display-list benchmark");
+    glutCreateWindow("demo-cpuprof - display-list benchmark");
 
     glutDisplayFunc(display_func);
     glutReshapeFunc(reshape_func);
@@ -299,7 +299,7 @@ int main(int argc, char **argv) {
     glutPassiveMotionFunc(passive_motion_func);
     glutIdleFunc(idle_func);
 
-    printf("cpuprof_demo: immediate vs display-list reuse vs recompile/frame\n");
+    printf("demo-cpuprof: immediate vs display-list reuse vs recompile/frame\n");
     printf("  d=toggle sections/histogram   r=reset histogram"
            "   click legend=toggle series   right-click legend=solo series"
            "   hover legend=stats   q=quit\n");

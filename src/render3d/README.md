@@ -69,7 +69,7 @@ this module with a **non-REPL** geometry callback - a single
 
 ```bash
 make build-demo-render3d     # opens a window: "render3d teapot demo"
-./render3d_demo        # drag = orbit/pan, wheel = zoom, ? = on-screen controls
+./demo-render3d        # drag = orbit/pan, wheel = zoom, ? = on-screen controls
 ```
 
 Controls cover the renderer's whole config surface: `V` blends
@@ -88,8 +88,8 @@ never terminates).
 ### Hot reload: `make build-demo-render3d-hot`
 
 ```bash
-make build-demo-render3d-hot      # builds render3d_hot_demo + the reloadable library
-./render3d_hot_demo    # then edit any src/render3d/*.c and save - it reloads live
+make build-demo-render3d-hot      # builds demo-render3d-hot + the reloadable library
+./demo-render3d-hot    # then edit any src/render3d/*.c and save - it reloads live
 ```
 
 Same teapot harness, but the `src/render3d` subtree is compiled into a shared

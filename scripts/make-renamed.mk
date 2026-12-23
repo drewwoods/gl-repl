@@ -15,6 +15,12 @@ define renamed_target
 $(1):
 	@printf '%s\n' 'make $(1) is now: make $(2)' >&2; exit 2
 endef
+# Root links the build targets used to leave behind, so `make clean` still
+# removes them.
+RENAMED_BIN_LINKS = render3d-asset-builder \
+	assign_plot_demo color_picker_demo cpuprof_demo editor_demo memprof_demo \
+	render3d_demo render3d_hot_demo repl_demo repl_live_demo variable_panel_demo
+
 renamed = $(eval $(call renamed_target,$(strip $(1)),$(strip $(2))))
 
 $(call renamed,analyze,                  show-analysis)

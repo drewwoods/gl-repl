@@ -25,14 +25,14 @@ editor exclusion).
 
 ```bash
 make build-demo-repl-live            # real GL
-./repl_live_demo               # default INI (repl_live_demo.ini, or the bundled
+./demo-repl-live               # default INI (repl_live_demo.ini, or the bundled
                                # tools/repl_live_demo/repl_live_demo.ini)
-./repl_live_demo my.ini        # explicit INI
-./repl_live_demo a.c b.glr     # use these scene files directly (bypass the INI)
-./repl_live_demo examples/scenes/rotating-cube.glr   # author a built-in example
+./demo-repl-live my.ini        # explicit INI
+./demo-repl-live a.c b.glr     # use these scene files directly (bypass the INI)
+./demo-repl-live examples/scenes/rotating-cube.glr   # author a built-in example
 
-./repl_live_demo --dump-code s.glr        # round-trip the scene to stdout, exit
-./repl_live_demo --dump-code s.glr | diff - s.glr    # ...and check the diff
+./demo-repl-live --dump-code s.glr        # round-trip the scene to stdout, exit
+./demo-repl-live --dump-code s.glr | diff - s.glr    # ...and check the diff
 
 make build-demo-repl-live USE_GL_STUBS=1   # headless build; runs the import path in
                                      # main() and prints diagnostics, then exits
@@ -62,7 +62,7 @@ scene.glr | diff - scene.glr` is the whole import/export check.
 
 ## The live-edit loop
 
-1. `./repl_live_demo` (from the repo root - the bundled INI resolves its scene
+1. `./demo-repl-live` (from the repo root - the bundled INI resolves its scene
    paths relative to itself, so this just works).
 2. In another terminal: `vim tools/repl_live_demo/scenes/ring.c`, tweak a vertex
    or a `float` value, `:w`.
@@ -107,7 +107,7 @@ Exactly what `./gl-repl scene.c` reads and what File -> Save (`Ctrl+S`) writes.
 function definitions, and `// camera` block - imports the same as a minimal
 file: the demo uses the same `repl_export_load_from_file` reader as
 `./gl-repl output.c`, so a saved scene round-trips byte-for-byte through the
-geometry. Just point the demo at one (`./repl_live_demo output.c`) or add a
+geometry. Just point the demo at one (`./demo-repl-live output.c`) or add a
 `scene=` line for it. So the natural workflow is: build a scene in `gl-repl`,
 `Ctrl+S`, then watch/iterate on it here.
 

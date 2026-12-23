@@ -249,15 +249,15 @@ check_demo_repl_no_editor() {
 }
 
 check_demo_repl_live_no_editor() {
-    bash scripts/check/check-repl-demo-no-editor.sh repl_live_demo REPL_LIVE_DEMO_DEP_SRCS
+    bash scripts/check/check-repl-demo-no-editor.sh demo-repl-live REPL_LIVE_DEMO_DEP_SRCS
 }
 
 check_demo_memprof() {
-    bash scripts/check/check-subsystem-demo-isolation.sh "MEMPROF_DEMO_DEP_SRCS" tools/memprof_demo memprof_demo
+    bash scripts/check/check-subsystem-demo-isolation.sh "MEMPROF_DEMO_DEP_SRCS" tools/memprof_demo demo-memprof
 }
 
 check_demo_cpuprof() {
-    bash scripts/check/check-subsystem-demo-isolation.sh "CPUPROF_DEMO_DEP_SRCS" tools/cpuprof_demo cpuprof_demo
+    bash scripts/check/check-subsystem-demo-isolation.sh "CPUPROF_DEMO_DEP_SRCS" tools/cpuprof_demo demo-cpuprof
 }
 
 check_prof_standalone() {
@@ -269,15 +269,15 @@ check_app_audio_nothread() {
 }
 
 check_demo_variable_panel() {
-    bash scripts/check/check-subsystem-demo-isolation.sh "VARIABLE_PANEL_DEMO_DEP_SRCS" tools/variable_panel_demo variable_panel_demo
+    bash scripts/check/check-subsystem-demo-isolation.sh "VARIABLE_PANEL_DEMO_DEP_SRCS" tools/variable_panel_demo demo-variable-panel
 }
 
 check_demo_color_picker() {
-    bash scripts/check/check-subsystem-demo-isolation.sh "COLOR_PICKER_DEMO_DEP_SRCS" tools/color_picker_demo color_picker_demo
+    bash scripts/check/check-subsystem-demo-isolation.sh "COLOR_PICKER_DEMO_DEP_SRCS" tools/color_picker_demo demo-color-picker
 }
 
 check_demo_assign_plot() {
-    bash scripts/check/check-subsystem-demo-isolation.sh "ASSIGN_PLOT_DEMO_DEP_SRCS" tools/assign_plot_demo assign_plot_demo
+    bash scripts/check/check-subsystem-demo-isolation.sh "ASSIGN_PLOT_DEMO_DEP_SRCS" tools/assign_plot_demo demo-assign-plot
 }
 
 check_editor_repl_surface() {

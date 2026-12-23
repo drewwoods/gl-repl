@@ -178,7 +178,7 @@ int main(int argc, char **argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(g_window_w, g_window_h);
-    glutCreateWindow("memprof_demo");
+    glutCreateWindow("demo-memprof");
 
     memprof_init();
     demo_stage_alloc_init();
@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
     glutKeyboardFunc(keyboard_func);
     glutIdleFunc(idle_func);
 
-    printf("memprof_demo: a=alloc 4MB  f=free  c=free all  m=toggle panel  q=quit\n");
+    printf("demo-memprof: a=alloc 4MB  f=free  c=free all  m=toggle panel  q=quit\n");
     printf("  Current/delta text updates every frame; the graph samples every ~5s.\n");
     glutMainLoop();
     return 0;
