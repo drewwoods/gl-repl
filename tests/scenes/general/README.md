@@ -89,6 +89,10 @@ Like [`tests/scenes/stress/`](../stress/README.md), this corpus can be loaded dy
 | `bubble-sort-multi-scratch.glr` | General, 2D, Polygons, ScratchArrays, Algorithms | Bubble sort across up to 3 scratch arrays (`A`, `B`, `C` for 16-48 elements) with configurable length and pass-limited loop compares. |
 | `return-early-exit.glr` | 3D, Control flow, Functions | Function calls stop at `return;`, while the caller continues drawing the remaining scene. |
 | `meshing-gears-glxgears-homage.glr` | 3D, Hierarchical, Kinematics, Lighting | glxgears layout built from two polar helpers (`slab()`, `wall()`): the mesh phase is derived from the tooth counts, so any `@tune`d pair stays in mesh, with pitch circles traced on top. |
+| `tess-nested-contours.glr` | 3D, Polygons, Tessellation, Lighting | A star, a round hole and a hex island as nested contours of one GLU polygon. The odd winding rule alternates solid and empty; every contour is built in a loop, and the plate is extruded. |
+| `clear-depth-three-ways.glr` | General, ClearDepth, DepthFunc, State, 3D | The same solids after three `glClearDepth` values: 1 with `GL_LESS`, 0 with `GL_GREATER` (farthest surface wins), and a moving value that acts as a plane facing the screen. |
+| `slide-rule-log-scales.glr` | General, 2D, Math, Lines, Labels | A slide rule multiplies two numbers by adding lengths: `log` places the C and D ticks, `ln` the Ln scale, `rem` picks the tick heights, and `console()` checks the reading. |
+| `slider-crank-inline-four.glr` | 3D, Hierarchical, Kinematics, Animation | A four-cylinder engine firing 1-3-4-2 from one scratch-array table. Two `// @plot` rows open the value plot on piston travel against a plain cosine. Drum caps use `GL_POLYGON`. |
 
 
 ## How to Run & Validate
@@ -182,4 +186,8 @@ Like [`tests/scenes/stress/`](../stress/README.md), this corpus can be loaded dy
 ./gl-repl tests/scenes/general/bubble-sort-multi-scratch.glr
 ./gl-repl tests/scenes/general/return-early-exit.glr
 ./gl-repl tests/scenes/general/meshing-gears-glxgears-homage.glr
+./gl-repl tests/scenes/general/tess-nested-contours.glr
+./gl-repl tests/scenes/general/clear-depth-three-ways.glr
+./gl-repl tests/scenes/general/slide-rule-log-scales.glr
+./gl-repl tests/scenes/general/slider-crank-inline-four.glr
 ```

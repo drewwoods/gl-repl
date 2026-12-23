@@ -1,0 +1,122 @@
+// @cfg grid = GRID_THEME_OFF
+// @cfg light_theme = LIGHT_THEME_STUDIO
+// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF
+// @cfg vertex_points = 0
+// @cfg vertex_outlines = 0
+// @cfg polygon_highlight = 0
+// One GLU polygon, many contours. The tessellator fills a point that sits
+// inside an odd number of them, so nesting alternates by itself:
+//   star = 1 (solid), round hole = 2 (empty), hex island = 3 (solid)
+// Every contour comes from a loop. The star is concave, which rules out
+// GL_POLYGON, and the holes rule out a triangle fan from the centre.
+static float points = 7; // @tune star points, 4 to 10
+static float thick = 0.22; // @tune half the plate thickness
+static float arms, notch, spin; // star points in use, notch radius, island angle
+
+// A closed ring of sides corners, as one contour of the open polygon.
+ring(cx, cy, r, sides, turn, z) {
+  float a;
+  gluBegin(GLU_CONTOUR);
+    for(i, 0, sides) {
+      a = turn + i*TAU/sides;
+      gluVertex(cx + r*cos(a), cy + r*sin(a), z);
+    }
+  gluEnd();
+}
+
+// The plate's front or back face; dir is 1 or -1 and also aims the normal.
+face(dir) {
+  float a, r;
+  gluBegin(GLU_POLYGON);
+    gluNormal(0, 0, dir);
+    gluBegin(GLU_CONTOUR);
+      for(i, 0, 2*arms) {
+        a = i*PI/arms;
+        if(i % 2 == 0) {
+          r = 2.1;
+          gluColor(1, 0.35, 0.2);
+        } else {
+          r = notch;
+          gluColor(1, 0.85, 0.15);
+        }
+        gluVertex(r*cos(a), r*sin(a), dir*thick);
+      }
+    gluEnd();
+    // The hole, then the island inside the hole.
+    gluColor(1, 0.85, 0.15);
+    ring(0, 0, 0.85, 40, 0, dir*thick);
+    gluColor(0.1, 0.95, 0.85);
+    ring(0, 0, 0.55, 6, spin, dir*thick);
+    // One more hole through each arm. Yellow like the notches: the triangles
+    // run from hole to hole, and red ones would streak across the middle.
+    gluColor(1, 0.85, 0.15);
+    for(k, 0, arms) {
+      ring(1.45*cos(k*TAU/arms), 1.45*sin(k*TAU/arms), 0.14, 10, 0, dir*thick);
+    }
+  gluEnd();
+}
+
+// The plate's edge along a ring. dir is 1 to face away from the ring's
+// centre, -1 to face into the hole.
+edge(cx, cy, r, sides, turn, dir) {
+  float a, b, m;
+  glBegin(GL_QUADS);
+    for(i, 0, sides) {
+      a = turn + i*TAU/sides;
+      b = a + TAU/sides;
+      m = (a + b)/2;
+      glNormal3f(dir*cos(m), dir*sin(m), 0);
+      glVertex3f(cx + r*cos(a), cy + r*sin(a), thick);
+      glVertex3f(cx + r*cos(a), cy + r*sin(a), -thick);
+      glVertex3f(cx + r*cos(b), cy + r*sin(b), -thick);
+      glVertex3f(cx + r*cos(b), cy + r*sin(b), thick);
+    }
+  glEnd();
+}
+
+// The edge along the star: radius r0 at angle a out or in to r1 at b.
+flank(r0, a, r1, b) {
+  glNormal3f(r1*sin(b) - r0*sin(a), r0*cos(a) - r1*cos(b), 0);
+  glVertex3f(r0*cos(a), r0*sin(a), thick);
+  glVertex3f(r0*cos(a), r0*sin(a), -thick);
+  glVertex3f(r1*cos(b), r1*sin(b), -thick);
+  glVertex3f(r1*cos(b), r1*sin(b), thick);
+}
+display() {
+  glTranslatef(0.0000f, 0.0000f, -7.0000f);   // @camera dist
+  glRotatef(18.0000f, 1.0f, 0.0f, 0.0f);   // @camera rx
+  glRotatef(-28.0000f, 0.0f, 1.0f, 0.0f);   // @camera ry
+  glTranslatef(0.0000f, 0.0000f, 0.0000f);   // @camera pan
+
+  glClearColor(0.05, 0.06, 0.08, 1);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_DEPTH_TEST);
+  glEnable(GL_NORMALIZE);
+  glEnable(GL_LIGHTING);
+  glEnable(GL_LIGHT0);
+  glEnable(GL_COLOR_MATERIAL);
+  glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+
+  // The clamp keeps a face well inside the tessellator's 256 vertices.
+  arms = floor(clamp(points, 4, 10));
+  notch = 1.2 + 0.2*sin(1.4*t);
+  spin = 0.8*t;
+
+  glRotatef(12*sin(0.5*t), 0, 1, 0);
+  face(1);
+  face(-1);
+
+  glColor3f(0.55, 0.3, 1);
+  glBegin(GL_QUADS);
+    for(i, 0, arms) {
+      flank(2.1, i*TAU/arms, notch, (i + 0.5)*TAU/arms);
+      flank(notch, (i + 0.5)*TAU/arms, 2.1, (i + 1)*TAU/arms);
+    }
+  glEnd();
+  edge(0, 0, 0.85, 40, 0, -1);
+  for(i, 0, arms) {
+    edge(1.45*cos(i*TAU/arms), 1.45*sin(i*TAU/arms), 0.14, 10, 0, -1);
+  }
+  glColor3f(0.15, 0.55, 1);
+  edge(0, 0, 0.55, 6, spin, 1);
+}

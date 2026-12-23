@@ -1,0 +1,175 @@
+// @cfg grid = GRID_THEME_OFF
+// @cfg axes = AXES_THEME_OFF
+// @cfg light_theme = LIGHT_THEME_STUDIO
+// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF
+// @cfg vertex_points = 0
+// @cfg vertex_outlines = 0
+// @cfg polygon_highlight = 0
+// An inline-four engine. The crank pin runs round a circle, but the rod
+// leans as it goes, so the piston does not follow a plain cosine: it drops
+// away from the top faster than it leaves the bottom. The chart over the
+// engine and the plot that opens with the scene both show the difference.
+static float rpm = 24; // @tune crank speed in turns per minute
+static float crank = 0.5; // crank radius, half the stroke
+static float rod = 1.3; // @tune rod length, 1.3 to 2.2: longer is nearer a cosine
+static float len, turn; // rod length in use, crank angle in degrees
+static float angle, piston, cosine; // the plotted pair, equal at top and bottom
+
+// A drum of radius r along the x axis, centred on the origin.
+drum(r, half, sides) {
+  float c, s;
+  glBegin(GL_QUAD_STRIP);
+    for(i, 0, sides + 1) {
+      c = cos(i*TAU/sides);
+      s = sin(i*TAU/sides);
+      glNormal3f(0, c, s);
+      glVertex3f(half, r*c, r*s);
+      glVertex3f(-half, r*c, r*s);
+    }
+  glEnd();
+  glNormal3f(1, 0, 0);
+  glBegin(GL_POLYGON);
+    for(i, 0, sides) {
+      glVertex3f(half, r*cos(i*TAU/sides), r*sin(i*TAU/sides));
+    }
+  glEnd();
+  glNormal3f(-1, 0, 0);
+  glBegin(GL_POLYGON);
+    for(i, 0, sides) {
+      glVertex3f(-half, r*cos(i*TAU/sides), -r*sin(i*TAU/sides));
+    }
+  glEnd();
+}
+
+box(y, sx, sy, sz) {
+  glPushMatrix();
+    glTranslatef(0, y, 0);
+    glScalef(sx, sy, sz);
+    glutSolidCube(1);
+  glPopMatrix();
+}
+
+// One cylinder. phase runs 0 to 720 degrees from the moment it fires.
+cylinder(phase) {
+  float lean, wrist, heat;
+  // The rod spans the pin's sideways offset, which fixes its lean, and the
+  // rest of its length is the height it adds.
+  lean = asin(crank*sin(phase*PI/180)/len);
+  wrist = crank*cos(phase*PI/180) + len*cos(lean);
+  heat = max(0, 1 - phase/180);
+
+  // Crank: two webs with counterweights, and the pin between them.
+  glPushMatrix();
+    glRotatef(phase, 1, 0, 0);
+    glColor3f(0.55, 0.3, 1);
+    for(side, -1, 2, 2) {
+      glPushMatrix();
+        glTranslatef(0.2*side, 0, 0);
+        box(0.1, 0.1, 1.15, 0.32);
+        box(-0.4, 0.1, 0.36, 0.8);
+      glPopMatrix();
+    }
+    glTranslatef(0, crank, 0);
+    glColor3f(0.92, 0.95, 0.98);
+    drum(0.11, 0.2, 12);
+    // Undo the crank angle, then lean, so the rod reaches up to the piston.
+    glRotatef(-phase - lean*180/PI, 1, 0, 0);
+    glColor3f(0.1, 0.95, 0.85);
+    box(len/2, 0.12, len, 0.16);
+  glPopMatrix();
+
+  // Piston: a drum stood on end, glowing through the power stroke.
+  glPushMatrix();
+    glTranslatef(0, wrist + 0.1, 0);
+    glRotatef(90, 0, 0, 1);
+    glColor3f(lerp(0.15, 1, heat), lerp(0.55, 0.35, heat), lerp(1, 0.2, heat));
+    drum(0.36, 0.22, 20);
+  glPopMatrix();
+}
+
+// The back half of a cylinder wall, so the piston stays in view.
+sleeve(y0, y1) {
+  float c, s;
+  glBegin(GL_QUAD_STRIP);
+    for(i, 0, 13) {
+      c = cos(i*PI/12);
+      s = -sin(i*PI/12);
+      glNormal3f(-c, 0, -s);
+      glVertex3f(0.4*c, y0, 0.4*s);
+      glVertex3f(0.4*c, y1, 0.4*s);
+    }
+  glEnd();
+}
+display() {
+  glTranslatef(0.0000f, 0.0000f, -9.0000f);   // @camera dist
+  glRotatef(16.0000f, 1.0f, 0.0f, 0.0f);   // @camera rx
+  glRotatef(-32.0000f, 0.0f, 1.0f, 0.0f);   // @camera ry
+  glTranslatef(0.0000f, -1.2000f, 0.0000f);   // @camera pan
+
+  glClearColor(0.05, 0.06, 0.08, 1);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_DEPTH_TEST);
+  glEnable(GL_NORMALIZE);
+  glEnable(GL_LIGHTING);
+  glEnable(GL_LIGHT0);
+  glEnable(GL_COLOR_MATERIAL);
+  glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+  glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);
+
+  // Any shorter and the counterweights would swing up into the pistons.
+  len = clamp(rod, 1.3, 2.2);
+  turn = 6*rpm*t;
+
+  // Degrees into the cycle at which each cylinder fires: order 1-3-4-2. The
+  // same table places the crank throws, since every cylinder fires at the top.
+  A[0] = {0, 540, 180, 360};
+  for(i, 0, 4) {
+    glPushMatrix();
+      glTranslatef(1.05*(i - 1.5), 0, 0);
+      cylinder(fmod(turn + 720 - A[i], 720));
+    glPopMatrix();
+  }
+
+  // Main journals on the crank axis, between and outside the webs.
+  glColor3f(0.92, 0.95, 0.98);
+  for(i, 0, 5) {
+    glPushMatrix();
+      glTranslatef(1.05*(i - 2), 0, 0);
+      drum(0.14, 0.28, 12);
+    glPopMatrix();
+  }
+
+  // Sleeves last: they blend over what is behind them.
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glDepthMask(GL_FALSE);
+  glColor4f(0.15, 0.55, 1, 0.22);
+  for(i, 0, 4) {
+    glPushMatrix();
+      glTranslatef(1.05*(i - 1.5), 0, 0);
+      sleeve(len - crank - 0.15, len + crank + 0.45);
+    glPopMatrix();
+  }
+  glDepthMask(GL_TRUE);
+  glDisable(GL_BLEND);
+
+  // The next full turn of the first cylinder, starting from now at the left.
+  // Blue bars reach from mid stroke to the piston. The yellow tips are what a
+  // plain cosine adds: never negative, and largest near mid stroke.
+  glDisable(GL_LIGHTING);
+  glDisable(GL_DEPTH_TEST);
+  glLineWidth(2);
+  glBegin(GL_LINES);
+    for(i, 0, 65) {
+      angle = (turn + i*360/64)*PI/180;
+      cosine = crank*cos(angle); // @plot
+      piston = cosine + sqrt(len*len - pow(crank*sin(angle), 2)) - len; // @plot
+      glColor3f(0.15, 0.55, 1);
+      glVertex3f(4.2*(i/64 - 0.5), len + 1.9, 0);
+      glVertex3f(4.2*(i/64 - 0.5), len + 1.9 + piston, 0);
+      glColor3f(1, 0.85, 0.15);
+      glVertex3f(4.2*(i/64 - 0.5), len + 1.9 + piston, 0);
+      glVertex3f(4.2*(i/64 - 0.5), len + 1.9 + cosine, 0);
+    }
+  glEnd();
+}

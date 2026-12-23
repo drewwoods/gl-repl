@@ -1,0 +1,100 @@
+// @cfg grid = GRID_THEME_OFF
+// @cfg axes = AXES_THEME_OFF
+// @cfg light_theme = LIGHT_THEME_STUDIO
+// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF
+// @cfg vertex_points = 0
+// @cfg vertex_outlines = 0
+// @cfg polygon_highlight = 0
+// The same three solids, drawn after three different depth clears:
+//   LEFT   clear to 1, GL_LESS     the nearest surface wins
+//   MID    clear to 0, GL_GREATER  the farthest wins: you see the far walls
+//   RIGHT  clear to a moving depth, GL_LESS  the empty buffer is itself an
+//          occluder, a plane facing the screen that hides all behind it
+// The second and third clears touch depth only, so the panels already drawn
+// keep their color.
+static float eye = 11; // camera distance, the same as the dist row below
+static float reach = 1.2; // @tune how far the plane sweeps each way
+static float cut, depth; // plane position, and the depth value it maps to
+
+solids() {
+  glPushMatrix();
+    glRotatef(25*t, 0.3, 1, 0.2);
+    glColor3f(1, 0.35, 0.2);
+    glutSolidTorus(0.27, 0.95, 18, 36);
+    glColor3f(0.15, 0.55, 1);
+    glutSolidSphere(0.5, 22, 16);
+    glColor3f(1, 0.85, 0.15);
+    glPushMatrix();
+      glRotatef(90, 1, 0, 0);
+      glTranslatef(0, 0, -1.3);
+      glutSolidCone(0.3, 2.6, 20, 6);
+    glPopMatrix();
+  glPopMatrix();
+}
+display() {
+  glTranslatef(0.0000f, 0.0000f, -11.0000f);   // @camera dist
+  glRotatef(0.0000f, 1.0f, 0.0f, 0.0f);   // @camera rx
+  glRotatef(0.0000f, 0.0f, 1.0f, 0.0f);   // @camera ry
+  glTranslatef(0.0000f, 0.0000f, 0.0000f);   // @camera pan
+
+  // glClear writes whatever value glClearDepth set last, so set it first.
+  glClearColor(0.05, 0.06, 0.08, 1);
+  glClearDepth(1);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_DEPTH_TEST);
+  glEnable(GL_NORMALIZE);
+  glEnable(GL_LIGHTING);
+  glEnable(GL_LIGHT0);
+  glEnable(GL_COLOR_MATERIAL);
+  glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+  // The middle panel shows inside walls, so light both sides.
+  glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);
+
+  // LEFT: the usual pairing.
+  glDepthFunc(GL_LESS);
+  glPushMatrix();
+    glTranslatef(-3.4, 0, 0);
+    solids();
+  glPopMatrix();
+
+  // MID: both halves of the pairing flipped. Flip only one of them and
+  // every fragment fails, which leaves the panel empty.
+  glClearDepth(0);
+  glClear(GL_DEPTH_BUFFER_BIT);
+  glDepthFunc(GL_GREATER);
+  glPushMatrix();
+    solids();
+  glPopMatrix();
+
+  // RIGHT: the depth of a point d in front of the eye, for the 0.1 near and
+  // 200 far planes, is 200/199.9 * (1 - 0.1/d).
+  cut = reach*sin(0.8*t);
+  depth = 200/199.9*(1 - 0.1/(eye - cut));
+  glClearDepth(depth);
+  glClear(GL_DEPTH_BUFFER_BIT);
+  glDepthFunc(GL_LESS);
+  glPushMatrix();
+    glTranslatef(3.4, 0, 0);
+    solids();
+    // The whole ring again as a wireframe that skips the depth test, to show
+    // where the hidden part is.
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_LIGHTING);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    glColor4f(0.55, 0.3, 1, 0.35);
+    glRotatef(25*t, 0.3, 1, 0.2);
+    glutSolidTorus(0.27, 0.95, 10, 24);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    glDisable(GL_BLEND);
+  glPopMatrix();
+
+  glColor3f(0.92, 0.95, 0.98);
+  glRasterPos3f(-4.5, -1.9, 0);
+  label("nearest wins");
+  glRasterPos3f(-1.2, -1.9, 0);
+  label("farthest wins");
+  glRasterPos3f(1.8, -1.9, 0);
+  label("cleared to %f", depth);
+}
