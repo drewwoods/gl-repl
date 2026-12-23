@@ -266,14 +266,19 @@ __attribute__((constructor)) void gl4es_bootstrap(void) {
                      key === "`" || key === "~")) {
                     return event['shiftKey'] ? 126 : 96;
                 }
-                /* Emscripten's stock GLUT returns raw digit keyCodes for
-                 * Shift+0..9 (`1` instead of `!`, etc.; its source has a TODO
-                 * for this case). Match the US keyboard symbols that native
-                 * GLUT receives from the OS for shifted number-row keys. */
-                if (event['shiftKey'] && !event['ctrlKey'] &&
-                    !event['altKey'] && !event['metaKey'] &&
-                    kc >= 48 && kc <= 57) {
-                    return ")!@#$%^&*(".charCodeAt(kc - 48);
+                /* Plain or shifted typing: deliver the character the browser
+                 * says was typed. Stock getASCIIKey rebuilds it from the legacy
+                 * keyCode through a table of Chrome's US-layout values, and
+                 * Firefox numbers three of those keys differently: ';' is 59
+                 * (not 186), '-' is 173 (not 189) and '=' is 61 (not 187). So
+                 * ';' ':' '-' '_' never arrived there and '+' arrived as '='.
+                 * The same table returns bare digits for Shift+0..9 and '/' for
+                 * backslash, and is wrong for any non-US layout. Named keys
+                 * ("Enter", "Tab", "Dead") are longer than one character and
+                 * still take the stock path. */
+                if (!event['ctrlKey'] && !event['altKey'] && !event['metaKey'] &&
+                    key.length === 1 && key >= " " && key <= "~") {
+                    return key.charCodeAt(0);
                 }
                 /* Ctrl+slash: the editor's comment toggle is native GLUT's
                  * ASCII '/' plus CTRL modifier, not a KEY_CTRL_* control byte.

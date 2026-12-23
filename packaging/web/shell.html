@@ -1074,6 +1074,8 @@
             glrClipboardPaste(glrClipboardSnapshot.text,
                               glrClipboardSnapshot.kind);
           }
+        } else if (e.shiftKey) {
+          return;  // Ctrl+Shift+S / Ctrl+Shift+O are the app's own bindings.
         } else if (key === 's') {
           e.preventDefault();
           e.stopPropagation();
