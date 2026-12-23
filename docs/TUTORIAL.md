@@ -1,15 +1,17 @@
-# Tutorial (rough draft)
+# Tutorial
 
-Material moved out of [`USER_GUIDE.md`](USER_GUIDE.md), which documents what
-gl-repl *is* - its commands, its syntax, its deviations from GL. What lands
-here instead is the teaching layer: OpenGL techniques you can build with the
-commands the REPL supports, and the parts of the expression language that are
-worth a worked explanation rather than a reference entry.
+Worked explanations of OpenGL techniques you can build with the commands
+gl-repl supports, and of the parts of its expression language that need more
+than a reference entry.
 
-Nothing below is unique to gl-repl. Each section is a GL feature the REPL
-happens to expose; the user guide's [Supported GL
-commands](USER_GUIDE.md#supported-gl-commands) list is the authority on exact
-arguments and on the handful of places the REPL's spelling differs.
+This page is for reading. To learn by typing instead, open the
+[**Tutorials** menu](USER_GUIDE.md#tutorials) in the app: *Clip Planes*,
+*Blending & Transparency*, *Expressions & Motion* and the other built-in
+lessons walk through one idea at a time.
+
+The techniques themselves are ordinary fixed-function OpenGL. The user guide's
+[Supported GL commands](USER_GUIDE.md#supported-gl-commands) list is the
+authority on exact arguments and on the few places gl-repl's spelling differs.
 
 ---
 
@@ -20,9 +22,9 @@ arguments and on the handful of places the REPL's spelling differs.
 - [Clearing mid-scene](#clearing-mid-scene)
 - [Stencil masks](#stencil-masks)
 - [Wireframe & decals - glPolygonMode, glPolygonOffset](#wireframe--decals---glpolygonmode-glpolygonoffset)
+- [Planar shadows](#planar-shadows)
 - [Math expressions](#math-expressions)
 - [Where expressions differ from C](#where-expressions-differ-from-c)
-- [Planar shadows](#planar-shadows)
 - [Working without state](#working-without-state)
 
 ---
@@ -36,21 +38,24 @@ rest of the scene:
 ```c
 glColor3f(0.2, 0.6, 1);
 glPushAttrib(GL_CURRENT_BIT | GL_LINE_BIT);
-  glColor3f(1, 0.3, 0.3);   // red, and…
-  glLineWidth(4);           // …fat lines, but only until the pop
-  glBegin(GL_LINE_LOOP); glVertex3f(-1, 0, 0); glVertex3f(1, 0, 0); glEnd();
-glPopAttrib();              // colour and line width snap back to blue / 1
+  glColor3f(1, 0.3, 0.3);   // red, and...
+  glLineWidth(4);           // ...thick lines, but only until the pop
+  glBegin(GL_LINES);
+    glVertex3f(-1, 0, 0);
+    glVertex3f(1, 0, 0);
+  glEnd();
+glPopAttrib();              // color and line width snap back to blue / 1
 ```
 
 `mask` names which *groups* of state to save, one or more of `GL_CURRENT_BIT`
-(colour, normal, raster position, edge flag), `GL_POINT_BIT`, `GL_LINE_BIT`,
+(color, normal, raster position, edge flag), `GL_POINT_BIT`, `GL_LINE_BIT`,
 `GL_POLYGON_BIT` (cull + winding + polygon mode/offset), `GL_LIGHTING_BIT`
 (materials, shade model, lights), `GL_FOG_BIT` (fog mode / density / start /
-end / colour), `GL_DEPTH_BUFFER_BIT`, `GL_STENCIL_BUFFER_BIT` (stencil
+end / color), `GL_DEPTH_BUFFER_BIT`, `GL_STENCIL_BUFFER_BIT` (stencil
 func/ref/mask, the three `glStencilOp` slots, the write mask and the clear
 value), `GL_TRANSFORM_BIT` (clip planes), `GL_ENABLE_BIT` (every
-`glEnable`/`glDisable` toggle), and `GL_COLOR_BUFFER_BIT` (blend, clear colour,
-colour mask). The `GL_FOG` and `GL_STENCIL_TEST` enable flags are saved by both
+`glEnable`/`glDisable` toggle), and `GL_COLOR_BUFFER_BIT` (blend, clear color,
+color mask). The `GL_FOG` and `GL_STENCIL_TEST` enable flags are saved by both
 their group bit and `GL_ENABLE_BIT`, matching real GL. `GL_ALL_ATTRIB_BITS` is
 a compact alias for the union of every group the REPL can currently change.
 
@@ -129,6 +134,28 @@ actions for stencil failure, depth failure, and a full pass; `glStencilMask`
 limits which stencil bits can be written. Use `glStencilMask(0)` to protect a
 completed mask while later geometry tests it.
 
+This draws a teapot only where a sphere would have been:
+
+```c
+glClear(GL_STENCIL_BUFFER_BIT);
+glEnable(GL_STENCIL_TEST);
+
+// Pass 1: write 1 wherever the sphere covers, but draw nothing visible.
+glStencilFunc(GL_ALWAYS, 1, 255);
+glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+glDepthMask(GL_FALSE);
+glutSolidSphere(1, 32, 24);
+glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+glDepthMask(GL_TRUE);
+
+// Pass 2: draw where the mask holds 1, and leave the mask alone.
+glStencilFunc(GL_EQUAL, 1, 255);
+glStencilMask(0);
+glutSolidTeapot(1);             // spout and handle are cut off at the circle
+glDisable(GL_STENCIL_TEST);
+```
+
 All of it - comparison, ops, write mask and clear value - is scoped by
 `GL_STENCIL_BUFFER_BIT` on the attribute stack, so a masked pass can be
 wrapped in `glPushAttrib(GL_STENCIL_BUFFER_BIT)` / `glPopAttrib()` and leave
@@ -160,7 +187,7 @@ glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
 `glPolygonOffset(factor, units)` exists for the pass you draw *on top of*
 another. Two coplanar surfaces have mathematically equal depth, so the depth
-test can't order them and the result speckles - the artefact known as
+test can't order them and the result speckles - the artifact known as
 z-fighting. The offset shifts polygon depths a hair before the test, and
 negative values pull toward the viewer:
 
@@ -168,7 +195,12 @@ negative values pull toward the viewer:
 glEnable(GL_POLYGON_OFFSET_FILL);
 glPolygonOffset(-1, -1);          // pull the decal in front of the wall
 glColor3f(1, 0.4, 0.2);
-glBegin(GL_QUADS); /* … the decal, drawn on the wall's plane … */ glEnd();
+glBegin(GL_QUADS);                // the decal, drawn on the wall's plane
+  glVertex3f(-0.5, -0.5, 0);
+  glVertex3f(0.5, -0.5, 0);
+  glVertex3f(0.5, 0.5, 0);
+  glVertex3f(-0.5, 0.5, 0);
+glEnd();
 glDisable(GL_POLYGON_OFFSET_FILL);
 ```
 
@@ -185,6 +217,34 @@ The two commands are made for each other: a wireframe drawn over its own solid
 is the same z-fight, so `glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)` plus
 `glEnable(GL_POLYGON_OFFSET_LINE)` is how an outlined-solid pass stays clean.
 
+## Planar shadows
+
+The classic use of `glMultMatrixf` is the planar shadow projection - the
+matrix that squashes geometry onto a plane as seen from a light, so drawing
+the shape a second time through it draws its shadow. The *Planar shadows
+(glMultMatrixf)* example is this, animated:
+
+```c
+float lx, ly, lz;         // light position, over a floor at y = 0
+lx = 2*cos(t);
+ly = 4;
+lz = 2*sin(t);
+glPushMatrix();
+glMultMatrixf((GLfloat[]){ly, 0, 0, 0, -lx, 0, -lz, -1, 0, 0, ly, 0, 0, 0, 0, ly});
+glColor3f(0.1, 0.1, 0.12);   // draw the geometry again, flattened and dark
+glutSolidTeapot(1);
+glPopMatrix();
+```
+
+The shadow lands exactly on the floor, so the two z-fight. The example draws
+the floor first, then disables the depth test and masks depth writes for the
+shadow pass, and finally draws the lit object over both.
+
+The layout is OpenGL's **column-major** order: the first four values are the
+first column, and cells 12, 13, 14 hold the translation. Signatures and the
+scratch-array form live under [Arbitrary
+matrices](USER_GUIDE.md#arbitrary-matrices).
+
 ## Math expressions
 
 Every numeric argument is a full expression, evaluated when the line runs:
@@ -198,28 +258,29 @@ Every numeric argument is a full expression, evaluated when the line runs:
   `rand2(seed[, iter])`. `fmod` is the C `fmodf` (result takes the sign of the
   dividend); `rem` is the IEEE remainder via `remainderf` (rounds the quotient
   to nearest, so the result can differ in sign).
-- **Constants:** `PI`, `TAU`, `e`.
+- **Constants:** `PI`, `TAU`, `e`, and `NAN` / `INFINITY` for the cases under
+  [NaN and infinity](#nan-and-infinity).
 
 `rand` returns a deterministic value in `[0, 1]` for a given (seed, iter)
-pair; `rand2` is the same hash mapped to `[-1, 1]` — useful for centered
+pair; `rand2` is the same hash mapped to `[-1, 1]` - useful for centered
 jitter. Determinism means particle systems look the same every frame and
-every run — it is the stateless substitute for storing random values, a
+every run - it is the stateless substitute for storing random values, a
 pattern covered in [Working without state](#working-without-state).
 
 `atan2(y, x)` is the inverse of the polar pair: it returns the angle in
 `[-PI, PI]` from the +X axis to `(x, y)`, using both signs to pick the right
 quadrant (unlike a plain `y/x` ratio). It is how a shape turns to face
-something — `glRotatef(atan2(tz, tx) * 180 / PI, 0, 1, 0)` aims the local +X
+something - `glRotatef(atan2(tz, tx) * 180 / PI, 0, 1, 0)` aims the local +X
 axis at the target `(tx, tz)`, and `atan2` of a vertex's own coordinates
 recovers the polar angle a ring was built from. Plain `atan(x)` takes a slope
-instead of a pair, so it can only answer within `(-PI/2, PI/2)` — reach for it
+instead of a pair, so it can only answer within `(-PI/2, PI/2)` - reach for it
 when you already have a ratio (a tilt from `rise/run`), and for anything built
 from two coordinates prefer `atan2`. `asin` and `acos` invert the other two:
 both clamp their argument to `[-1, 1]` first, so a dot product that drifts a
 hair past 1 returns `0` rather than a NaN that would erase the geometry
 mid-edit.
 
-`clamp`, `lerp`, `smoothstep`, and `sign` are the animation-shaping set — the
+`clamp`, `lerp`, `smoothstep`, and `sign` are the animation-shaping set - the
 things most scenes end up spelling out by hand:
 
 ```c
@@ -232,7 +293,7 @@ sign(x)                  // -1, 0, or 1
 `lerp` is the one to reach for whenever something moves *from* one value *to*
 another: `lerp(1, 3, s)` grows a radius, and nesting a `sin` in the blend
 factor gives an oscillation between two poses. It is deliberately **not**
-clamped, so `s` past 1 (or below 0) overshoots the endpoints — that is how
+clamped, so `s` past 1 (or below 0) overshoots the endpoints - that is how
 springy easings are written, and `clamp(s, 0, 1)` is the hard stop when you
 don't want it.
 
@@ -243,12 +304,12 @@ glow in as geometry approaches) or a *time* for an entrance
 (`smoothstep(0, 1, t)`). Its edges may run either direction: passing `e0 > e1`
 ramps from 1 down to 0.
 
-`sign` returns exactly `0` at `0` — it is not a rounding function, it answers
+`sign` returns exactly `0` at `0` - it is not a rounding function, it answers
 "which side". Multiplying by it mirrors a value about the origin
 (`sign(x) * 0.5` snaps to one side or the other), and it turns a comparison
 into arithmetic without an `if`.
 
-The user guide has a concise [“not C”
+The user guide has a concise ["not C"
 reference](USER_GUIDE.md#where-expressions-differ-from-c). Worked versions
 of the most surprising differences live below.
 
@@ -278,9 +339,6 @@ should land back inside `[0, y)` - spell out the `floor` form above.
 nearest rather than toward zero and so can differ in sign from both:
 `rem(5, 3)` is `-1` where `fmod(5, 3)` is `2`.
 
-`lerp` is deliberately **not** clamped (`s` outside `[0, 1]` overshoots), and
-`smoothstep` accepts `e0 > e1`, ramping from 1 down to 0.
-
 ### NaN and infinity
 
 The guards listed in the user guide cover the cases that come up while
@@ -306,30 +364,6 @@ whether they pass a NaN along:
   the other operand when one side is NaN, so `min(x, 1)` quietly yields `1`
   and the NaN disappears somewhere upstream of the symptom.
 - `sign` returns `0` for a NaN, the same as it does for exactly zero.
-
-## Planar shadows
-
-The classic use of `glMultMatrixf` is the planar shadow projection - the
-matrix that squashes geometry onto a plane as seen from a light, so drawing
-the shape a second time through it draws its shadow. The *Planar shadows
-(glMultMatrixf)* example is this, animated:
-
-```c
-float lx, ly, lz;         // light position, over a floor at y = 0
-lx = 2*cos(t);
-ly = 4;
-lz = 2*sin(t);
-glPushMatrix();
-glMultMatrixf((GLfloat[]){ly, 0, 0, 0, -lx, 0, -lz, -1, 0, 0, ly, 0, 0, 0, 0, ly});
-glColor3f(0.1, 0.1, 0.12);   // draw the geometry again, flattened and dark
-glutSolidTeapot(1);
-glPopMatrix();
-```
-
-The layout is OpenGL's **column-major** order: the first four values are the
-first column, and cells 12, 13, 14 hold the translation. Signatures and the
-scratch-array form live under [Arbitrary
-matrices](USER_GUIDE.md#arbitrary-matrices).
 
 ## Working without state
 
@@ -358,7 +392,7 @@ independent.
 `vel += accel*dt; pos += vel*dt`. Statelessly, position must instead be
 the *integral* of the velocity function, evaluated at the particle's age.
 For constant acceleration that is the familiar projectile polynomial; for
-dampened (decaying) velocity it is the integral of the decay curve. The
+damped (decaying) velocity it is the integral of the decay curve. The
 *Whale (particle system + lit model)* example does both, with the math
 worked out in its comments: `computeVerticalMotion` integrates gravity
 (`launchY + gravityY/2*age^2 + launchVelY*age`), and
