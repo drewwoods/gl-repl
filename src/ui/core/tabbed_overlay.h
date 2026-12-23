@@ -4,7 +4,11 @@
  * A generic full-screen modal that draws a titled, tabbed reference card.
  * Lines are split into left (key/command) and right (description) columns
  * on the first '\t'; lines without '\t' render in a single colour based
- * on indent level.
+ * on indent level. Text word-wraps to the panel, so a source line is a
+ * paragraph and may cover several rows; `scroll` counts wrapped rows.
+ *
+ * Lines with a '\t' are items and alternate between two grays. A '\t'
+ * line with a blank left column continues the item above it.
  *
  * The renderer is feature-agnostic: callers supply title, tabs, and
  * cursor (visible / tab_idx / scroll) through `UiOverlayState`. The
@@ -21,7 +25,7 @@
 
 typedef struct {
     const char        *label;     /* tab label drawn in the tab bar */
-    const char *const *lines;     /* NULL-terminated lines */
+    const char *const *lines;     /* NULL-terminated source lines */
 } UiOverlayTab;
 
 typedef struct UiOverlayContent {
@@ -33,7 +37,7 @@ typedef struct UiOverlayContent {
 typedef struct {
     int                     visible;
     int                     tab_idx;
-    int                     scroll;
+    int                     scroll;     /* wrapped rows, not lines */
     int                     viewport_w;
     int                     viewport_h;
     const UiOverlayContent *content;

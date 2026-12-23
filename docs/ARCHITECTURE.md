@@ -1802,7 +1802,7 @@ for replay buttons). `repl_state_*_mut()` accessors directly from
 `ui_*` files are not permitted. Feature-specific mutable behavior lives
 in peer subsystems (`color_picker`, `variable_panel`, `replay`) or in
 generic renderers fed by controller-built content (`ui_tabbed_overlay`
-consuming [`UiOverlayContent`](../src/ui/core/tabbed_overlay.h#L27) adapted by `glr_ctrl` from
+consuming [`UiOverlayContent`](../src/ui/core/tabbed_overlay.h#L31) adapted by `glr_ctrl` from
 `repl_help_text`).
 
 `ui_*.c` files include [`src/repl/state_views.h`](../src/repl/state_views.h) only, not [`src/repl/state.h`](../src/repl/state.h)

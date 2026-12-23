@@ -125,9 +125,9 @@ typedef struct {
     const char *params[MAX_FUNC_HINT_PARAMS];
     /* Help-overlay description. NULL => entry is skipped in the
      * Commands tab (covered by a hand-written language section, or
-     * just an autocomplete-only entry like `glPushMatrix()`). May
-     * include `\n` to emit indented continuation rows under the
-     * command's signature line. */
+     * just an autocomplete-only entry like `glPushMatrix()`). The
+     * overlay word-wraps to the window, so write prose as one long
+     * paragraph; `\n` is a paragraph break, not a line wrap. */
     const char   *help_desc;
     ReplHelpGroup help_group;
 } ReplFuncCompletion;

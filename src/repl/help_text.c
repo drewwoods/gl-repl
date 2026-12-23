@@ -160,15 +160,15 @@ static const char *const k_lang_sections_tail[] = {
     "",
     "Comments & Tags:",
     "  // text                   \tType directly to add a comment line",
-    "  // @tune                  \tOn a float decl: mark as a tunable knob",
-    "  Tunable vars get a badge in the variable panel and keyboard",
-    "  controls (+ HUD overlay) when exported as standalone C",
-    "  // @config                \tOn a float decl: keep the var bright in",
-    "  the variable panel even though the program assigns it (the panel",
-    "  normally dims assigned vars as state; use for clamp/floor writes)",
-    "  // @plot                  \tOn an assignment: open its value plot when",
-    "  the scene loads - same as right-clicking the row; tag several rows to",
-    "  overlay them (extra rows past the plot's series limit are ignored)",
+    "  // @tune                  \tOn a float decl: mark as a tunable knob. "
+        "Tunable vars get a badge in the variable panel and keyboard "
+        "controls (+ HUD overlay) when exported as standalone C",
+    "  // @config                \tOn a float decl: keep the var bright in "
+        "the variable panel even though the program assigns it (the panel "
+        "normally dims assigned vars as state; use for clamp/floor writes)",
+    "  // @plot                  \tOn an assignment: open its value plot when "
+        "the scene loads - same as right-clicking the row; tag several rows to "
+        "overlay them (extra rows past the plot's series limit are ignored)",
     "",
     "Save / Load:",
     "  File > Save Scene as .c exports a standalone C program",
@@ -236,7 +236,9 @@ static int         g_key_tab_build_idx = 0;
 /* Bumped from 192 when the single "Supported Commands" group was split
  * into 7 sub-sections (+6 headers, +6 blank separators). */
 #define HELP_CMD_LINES_MAX 224
-#define HELP_CMD_LINE_BUF  120
+/* Holds a whole description paragraph: the overlay word-wraps, so
+ * help_desc prose is not split into screen-width pieces here. */
+#define HELP_CMD_LINE_BUF  448
 
 static char        g_cmd_strbuf[HELP_CMD_LINES_MAX][HELP_CMD_LINE_BUF];
 static const char *g_tab_commands[HELP_CMD_LINES_MAX];
@@ -280,14 +282,19 @@ static int cmd_emit(int n, const char *fmt, ...) {
     }
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(g_cmd_strbuf[n], HELP_CMD_LINE_BUF, fmt, ap);
+    int len = vsnprintf(g_cmd_strbuf[n], HELP_CMD_LINE_BUF, fmt, ap);
     va_end(ap);
+    if (len >= HELP_CMD_LINE_BUF)
+        fprintf(stderr, "repl_help: warning: HELP_CMD_LINE_BUF (%d) exceeded, line truncated: %.40s...\n",
+                HELP_CMD_LINE_BUF, g_cmd_strbuf[n]);
     g_tab_commands[n] = g_cmd_strbuf[n];
     return n + 1;
 }
 
-/* Emit one group: header, then `  hint\tdesc-line-1` per entry plus
- * `       \tcontinuation` rows for any `\n`-separated continuations. */
+/* Emit one group: header, then `  hint\tparagraph-1` per entry plus
+ * `       \tparagraph` rows for any further `\n`-separated paragraphs.
+ * The '\t' is always present, even with no description: it is what marks
+ * the row as an item the overlay stripes, rather than prose. */
 static int cmd_emit_group(int n, ReplHelpGroup group) {
     const char *header = help_group_header(group);
     if (header) n = cmd_emit(n, "%s", header);
@@ -299,10 +306,7 @@ static int cmd_emit_group(int n, ReplHelpGroup group) {
         const char *desc = c->help_desc ? c->help_desc : "";
         const char *nl = strchr(desc, '\n');
         int seg_len = nl ? (int)(nl - desc) : (int)strlen(desc);
-        if (seg_len > 0)
-            n = cmd_emit(n, "  %s\t%.*s", c->display_text, seg_len, desc);
-        else
-            n = cmd_emit(n, "  %s", c->display_text);
+        n = cmd_emit(n, "  %s\t%.*s", c->display_text, seg_len, desc);
         while (nl) {
             desc = nl + 1;
             nl = strchr(desc, '\n');

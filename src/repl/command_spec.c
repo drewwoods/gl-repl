@@ -331,8 +331,8 @@ static const ReplFuncCompletion k_func_completions[] = {
     /* --- Render state --- */
     { "glEnable(",           "glEnable(cap)",                                            1, { "cap" },
         "Enable a GL capability\n"
-        "GL_BLEND, GL_CLIP_PLANE0..GL_CLIP_PLANE5, GL_COLOR_MATERIAL\n"
-        "GL_CULL_FACE, GL_DEPTH_TEST, GL_FOG, GL_LIGHTING, GL_LIGHT0..GL_LIGHT3\n"
+        "GL_BLEND, GL_CLIP_PLANE0..GL_CLIP_PLANE5, GL_COLOR_MATERIAL, "
+        "GL_CULL_FACE, GL_DEPTH_TEST, GL_FOG, GL_LIGHTING, GL_LIGHT0..GL_LIGHT3, "
         "GL_LINE_SMOOTH, GL_LINE_STIPPLE, GL_MULTISAMPLE, GL_NORMALIZE, GL_POINT_SMOOTH, GL_POLYGON_SMOOTH, GL_STENCIL_TEST",
         REPL_HELP_GROUP_STATE },
     { "glDisable(",          "glDisable(cap)",                                           1, { "cap" },
@@ -344,14 +344,14 @@ static const ReplFuncCompletion k_func_completions[] = {
     { "glLineWidth(",        "glLineWidth(width)",                                       1, { "width" },
         "Rasterized line width", REPL_HELP_GROUP_STATE },
     { "glLineStipple(",      "glLineStipple(factor, pattern)",                           2, { "factor", "pattern" },
-        "Dashed lines: factor stretches the 16-bit pattern bitmask, written as an\n"
-        "expression or as a 0..65535 decimal or 0xNNNN literal (0xAAAA = dots).\n"
+        "Dashed lines: factor stretches the 16-bit pattern bitmask, written as an "
+        "expression or as a 0..65535 decimal or 0xNNNN literal (0xAAAA = dots). "
         "Enable with glEnable(GL_LINE_STIPPLE).",
         REPL_HELP_GROUP_STATE },
     { "glClipPlane(",        "glClipPlane(plane, (GLdouble[]){a, b, c, d})",             2, { "plane", "(GLdouble[]){a, b, c, d}" },
-        "Set a clip plane equation a*x + b*y + c*z + d >= 0 (kept half-space),\n"
-        "in the coordinate frame active at the call. plane: GL_CLIP_PLANE0..5.\n"
-        "Enable with glEnable(GL_CLIP_PLANEi). Flat shorthand accepted:\n"
+        "Set a clip plane equation a*x + b*y + c*z + d >= 0 (kept half-space), "
+        "in the coordinate frame active at the call. plane: GL_CLIP_PLANE0..5. "
+        "Enable with glEnable(GL_CLIP_PLANEi). Flat shorthand accepted: "
         "glClipPlane(plane, a, b, c, d).",
         REPL_HELP_GROUP_STATE },
     { "glFogi(",             "glFogi(GL_FOG_MODE, mode)",                                2, { "GL_FOG_MODE", "mode" },
@@ -359,7 +359,7 @@ static const ReplFuncCompletion k_func_completions[] = {
         "Enable with glEnable(GL_FOG).",
         REPL_HELP_GROUP_STATE },
     { "glFogf(",             "glFogf(pname, value)",                                     2, { "pname", "value" },
-        "Scalar fog parameter: GL_FOG_DENSITY (GL_EXP/GL_EXP2 modes) or\n"
+        "Scalar fog parameter: GL_FOG_DENSITY (GL_EXP/GL_EXP2 modes) or "
         "GL_FOG_START / GL_FOG_END (GL_LINEAR mode).",
         REPL_HELP_GROUP_STATE },
     { "glFogfv(",            "glFogfv(GL_FOG_COLOR, (GLfloat[]){r, g, b, a})",           2, { "GL_FOG_COLOR", "(GLfloat[]){r, g, b, a}" },
@@ -367,7 +367,7 @@ static const ReplFuncCompletion k_func_completions[] = {
         "Flat shorthand accepted: glFogfv(GL_FOG_COLOR, r, g, b, a).",
         REPL_HELP_GROUP_STATE },
     { "glStencilFunc(",      "glStencilFunc(func, ref, mask)",                           3, { "func", "ref", "mask" },
-        "Choose the stencil comparison. ref is a 0..255 expression; mask is a\n"
+        "Choose the stencil comparison. ref is a 0..255 expression; mask is a "
         "0..255 decimal or 0xNN literal. Enable GL_STENCIL_TEST to apply it.",
         REPL_HELP_GROUP_STATE },
     { "glStencilOp(",        "glStencilOp(sfail, dpfail, dppass)",                       3, { "sfail", "dpfail", "dppass" },
@@ -378,9 +378,9 @@ static const ReplFuncCompletion k_func_completions[] = {
         REPL_HELP_GROUP_STATE },
     { "glPushAttrib(",       "glPushAttrib(mask)",                                       1, { "mask" },
         "Save a group of state onto the attribute stack; restore with glPopAttrib.\n"
-        "mask: GL_CURRENT_BIT, GL_POINT_BIT, GL_LINE_BIT, GL_POLYGON_BIT, GL_LIGHTING_BIT,\n"
-        "GL_FOG_BIT, GL_DEPTH_BUFFER_BIT, GL_STENCIL_BUFFER_BIT, GL_TRANSFORM_BIT,\n"
-        "GL_ENABLE_BIT, GL_COLOR_BUFFER_BIT,\n"
+        "mask: GL_CURRENT_BIT, GL_POINT_BIT, GL_LINE_BIT, GL_POLYGON_BIT, GL_LIGHTING_BIT, "
+        "GL_FOG_BIT, GL_DEPTH_BUFFER_BIT, GL_STENCIL_BUFFER_BIT, GL_TRANSFORM_BIT, "
+        "GL_ENABLE_BIT, GL_COLOR_BUFFER_BIT, "
         "several OR'd with |, or GL_ALL_ATTRIB_BITS for all supported groups.",
         REPL_HELP_GROUP_STATE },
     { "glPopAttrib()",       "glPopAttrib()",                                            0, { NULL },
@@ -408,12 +408,12 @@ static const ReplFuncCompletion k_func_completions[] = {
         "Distance attenuation: size *= 1/sqrt(const + linear*d + quadratic*d*d)",
         REPL_HELP_GROUP_BLEND },
     { "glBlendFunc(",        "glBlendFunc(sfactor, dfactor)",                            2, { "sfactor", "dfactor" },
-        "Pixel = src*sfactor + dst*dfactor. Common: GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA (alpha)\n"
+        "Pixel = src*sfactor + dst*dfactor. Common: GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA (alpha) "
         "or GL_SRC_ALPHA, GL_ONE (additive glow).\n"
-        "sfactor: GL_ZERO/GL_ONE, GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA,\n"
-        "  GL_ONE_MINUS_SRC_ALPHA, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_SRC_ALPHA_SATURATE\n"
-        "dfactor: GL_ZERO/GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA,\n"
-        "  GL_ONE_MINUS_SRC_ALPHA, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA",
+        "sfactor: GL_ZERO/GL_ONE, GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA, "
+        "GL_ONE_MINUS_SRC_ALPHA, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_SRC_ALPHA_SATURATE\n"
+        "dfactor: GL_ZERO/GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA, "
+        "GL_ONE_MINUS_SRC_ALPHA, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA",
         REPL_HELP_GROUP_BLEND },
     /* --- Matrix transforms --- */
     { "glTranslatef(",       "glTranslatef(x, y, z)",                                    3, { "x", "y", "z" },
@@ -429,11 +429,11 @@ static const ReplFuncCompletion k_func_completions[] = {
     { "glLoadIdentity()",    "glLoadIdentity()",                                         0, { NULL },
         "Reset the current matrix to identity", REPL_HELP_GROUP_TRANSFORM },
     { "glMultMatrixf(",      "glMultMatrixf((GLfloat[]){m0, ..., m15})",                 1, { "(GLfloat[]){m0, ..., m15}" },
-        "Post-multiply the current matrix by 16 column-major values - the\n"
-        "escape hatch for transforms translate/rotate/scale cannot express,\n"
+        "Post-multiply the current matrix by 16 column-major values - the "
+        "escape hatch for transforms translate/rotate/scale cannot express, "
         "such as a planar shadow projection or a shear.\n"
         "Flat shorthand accepted: glMultMatrixf(m0, ..., m15).\n"
-        "glMultMatrixf(A) instead reads a scratch array (A, B, or C), whose\n"
+        "glMultMatrixf(A) instead reads a scratch array (A, B, or C), whose "
         "cells the A[k] = ... lines above it fill.",
         REPL_HELP_GROUP_TRANSFORM },
     /* --- Depth & write-mask state --- */
@@ -441,14 +441,14 @@ static const ReplFuncCompletion k_func_completions[] = {
         "GL_BACK, GL_FRONT, GL_FRONT_AND_BACK (which faces glEnable(GL_CULL_FACE) discards)",
         REPL_HELP_GROUP_DEPTH_MASK },
     { "glPolygonMode(",      "glPolygonMode(face, mode)",                                2, { "face", "mode" },
-        "GL_FILL, GL_LINE, or GL_POINT rasterization for GL_FRONT / GL_BACK /\n"
-        "GL_FRONT_AND_BACK faces - per-face wireframe without rebuilding the\n"
+        "GL_FILL, GL_LINE, or GL_POINT rasterization for GL_FRONT / GL_BACK / "
+        "GL_FRONT_AND_BACK faces - per-face wireframe without rebuilding the "
         "geometry as lines.",
         REPL_HELP_GROUP_DEPTH_MASK },
     { "glPolygonOffset(",    "glPolygonOffset(factor, units)",                           2, { "factor", "units" },
-        "Nudge polygon depth values before the depth test, so coplanar\n"
-        "surfaces stop fighting: draw the decal or outline pass with a small\n"
-        "negative offset (-1, -1) to pull it in front. Needs\n"
+        "Nudge polygon depth values before the depth test, so coplanar "
+        "surfaces stop fighting: draw the decal or outline pass with a small "
+        "negative offset (-1, -1) to pull it in front. Needs "
         "glEnable(GL_POLYGON_OFFSET_FILL) (or the _LINE / _POINT variant).",
         REPL_HELP_GROUP_DEPTH_MASK },
     { "glFrontFace(",        "glFrontFace(mode)",                                        1, { "mode" },
@@ -543,12 +543,12 @@ static const ReplFuncCompletion k_func_completions[] = {
         "Arc cosine of x in radians, [0, PI] (x is clamped to [-1, 1])",
         REPL_HELP_GROUP_MATH },
     { "atan(",               "atan(x)",                                                  1, { "x" },
-        "Arc tangent of x in radians, (-PI/2, PI/2). Takes a slope, so it\n"
+        "Arc tangent of x in radians, (-PI/2, PI/2). Takes a slope, so it "
         "cannot tell which quadrant the point was in - use atan2 for that.",
         REPL_HELP_GROUP_MATH },
     { "atan2(",              "atan2(y, x)",                                              2, { "y", "x" },
         "Angle in radians from +X to the point (x, y), in [-PI, PI].\n"
-        "The way to recover a heading from coordinates: atan2(tz, tx) aims\n"
+        "The way to recover a heading from coordinates: atan2(tz, tx) aims "
         "at a target, atan2(y, x) is the polar angle of a vertex.",
         REPL_HELP_GROUP_MATH },
     { "sqrt(",               "sqrt(x)",                                                  1, { "x" },
@@ -566,13 +566,16 @@ static const ReplFuncCompletion k_func_completions[] = {
         "x limited to the range [lo, hi]. Replaces min(max(x, lo), hi).",
         REPL_HELP_GROUP_MATH },
     { "lerp(",               "lerp(a, b, s)",                                            3, { "a", "b", "s" },
-        "Blend from a to b by s: a at s=0, b at s=1. Not clamped, so s\n"
+        "Blend from a to b by s: a at s=0, b at s=1. Not clamped, so s "
         "outside [0, 1] extrapolates past the endpoints (overshoot easings).",
         REPL_HELP_GROUP_MATH },
     { "smoothstep(",         "smoothstep(e0, e1, x)",                                    3, { "e0", "e1", "x" },
-        "Eased 0-to-1 ramp as x crosses from e0 to e1: 0 below e0, 1 above\n"
-        "e1, and a curve that leaves and arrives at zero slope in between.\n"
-        "The fade that doesn't visibly start or stop.",
+        "Eased 0-to-1 ramp as x crosses from e0 to e1: 0 below e0, 1 above "
+        "e1, and a curve that leaves and arrives at zero slope in between. "
+        "The fade that doesn't visibly start or stop.\n"
+        "u = clamp((x - e0) / (e1 - e0), 0, 1)\n"
+        "smoothstep = u*u*(3 - 2*u)\n"
+        "When e0 equals e1 it is a hard step: 0 below e0, otherwise 1.",
         REPL_HELP_GROUP_MATH },
     { "sign(",               "sign(x)",                                                  1, { "x" },
         "-1, 0, or 1 by the sign of x (exactly 0 gives 0)", REPL_HELP_GROUP_MATH },
@@ -600,7 +603,7 @@ static const ReplFuncCompletion k_func_completions[] = {
         REPL_HELP_GROUP_MATH },
     { "rand2(",              "rand2(seed[, iter])",                                      2, { "seed", "iter" },
         "Deterministic pseudo-random float in [-1, 1] (signed variant of rand).\n"
-        "Shares the same hash, so rand and rand2 are correlated for the same\n"
+        "Shares the same hash, so rand and rand2 are correlated for the same "
         "(seed, iter) pair - useful for centred jitter and signed offsets.",
         REPL_HELP_GROUP_MATH },
     { "PI",                  "PI",                                                       0, { NULL },
