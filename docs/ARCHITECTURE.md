@@ -1236,7 +1236,7 @@ before code-panel/camera wheel handlers so scroll does not leak behind menus.
 is `src/repl/tutorials.{c,h}`. Each tutorial entry declares a null-terminated
 `tag_names` string list; the synthetic `ALL` tag (index 0) is returned as a
 member of every entry unconditionally, so catalog literals only name real
-domain tags. Top-level visible rows are tags ([`repl_tutorial_visible_tag_count()`](../src/repl/tutorials.h#L354)
+domain tags. Top-level visible rows are tags ([`repl_tutorial_visible_tag_count()`](../src/repl/tutorials.h#L365)
 hides unused tags), followed by `Restart Tutorial` / `Exit Tutorial` rows while
 a tutorial is active. Tag rows are inert hover-only parents; selecting a flyout
 tutorial routes through the controller to `tutorial_start(index)` and dismisses
@@ -3127,7 +3127,7 @@ checklist above (its steps 1-2), a structured command touches:
 
 ### Adding A New Tutorial Step Kind
 
-Tutorial step kinds ([`TutorialStepKind`](../src/repl/tutorials.h#L164) in [`src/repl/tutorials.h`](../src/repl/tutorials.h)) name the
+Tutorial step kinds ([`TutorialStepKind`](../src/repl/tutorials.h#L175) in [`src/repl/tutorials.h`](../src/repl/tutorials.h)) name the
 contract between a catalog entry and the runtime: what extra fields the
 step carries, what UI it shows, what user action advances it, and which
 guard rails apply. Current kinds are:
@@ -3144,6 +3144,19 @@ The step-array sentinel is the record with BOTH `comment` and
 `expected` NULL (`repl_tutorial_step_is_sentinel` in [`src/repl/tutorials.h`](../src/repl/tutorials.h));
 every real step carries at least one of the two - COMMAND requires
 `expected`, every other kind requires a non-empty `comment`.
+
+Where a step writes is its placement, separate from its kind. Append is the
+default. Label placement (`STEP_AT`) inserts above the row an earlier labeled
+step committed. Replace placement (`STEP_EDIT`, COMMAND steps only) rewrites
+that row, which must have no comment of its own: the cursor parks in it with
+its text loaded, in overwrite mode, and the commit replaces it. `tutorial_step_replaces_line()` is how the editor tells
+the two mid-document cases apart - the other one must insert, so returning to
+its row turns insert mode on. The row may be one the lesson has locked;
+`tutorial_line_is_locked()` lifts the lock while its edit step is active.
+
+A `float` declaration is a legal COMMAND step only at the top of a function
+body. Anywhere else the commit would hoist the row away from the cursor and
+desync the tracked lines; globals use `REQUIRE_VAR` instead.
 
 Orthogonal to step kinds, a tutorial may declare a `setup` scaffold
 (`TutorialEntry.setup`): starting code preloaded locked into the
@@ -3252,8 +3265,8 @@ land in roughly the order below.
 
 #### 1. Catalog layer (`src/repl/tutorials.{h,c}`)
 
-- Add the new enum value to [`TutorialStepKind`](../src/repl/tutorials.h#L164).
-- Add any extra fields to [`TutorialStep`](../src/repl/tutorials.h#L199). **Place new fields AFTER all
+- Add the new enum value to [`TutorialStepKind`](../src/repl/tutorials.h#L175).
+- Add any extra fields to [`TutorialStep`](../src/repl/tutorials.h#L210). **Place new fields AFTER all
   existing ones** so positional initializers in `STEP_APPEND` / `STEP_AT`
   / `STEP_SET` / `STEP_REQUIRE` / `STEP_SENTINEL` keep zero-initializing
   to the new defaults - adding fields mid-struct silently shifts other

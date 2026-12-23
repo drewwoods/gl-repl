@@ -450,7 +450,8 @@ static void navigate_to_line_raw_resolved(int target) {
      * completions from the previous row don't linger. */
     if (tutorial_active() && target == tutorial_expected_commit_line()) {
         if (target < repl_state_document_count() &&
-            tutorial_current_step_kind() == TUTORIAL_STEP_KIND_COMMAND) {
+            tutorial_current_step_kind() == TUTORIAL_STEP_KIND_COMMAND &&
+            !tutorial_step_replaces_line()) {
             /* Mid-document commit rows (block bodies, label splices)
              * only accept pure inserts, and the row that currently
              * sits there is tutorial-locked (the shifted `}` / the
@@ -1715,9 +1716,10 @@ static int tutorial_precheck_current_input(void) {
     /* If the expected line is mid-document, the commit must insert
      * a new row rather than overwrite the line that currently sits
      * there (typically the originally-labeled command shifted down
-     * by the runner's instruction-comment splice). */
+     * by the runner's instruction-comment splice). An edit step is the
+     * one exception: overwriting that row is what it asks for. */
     if (tutorial_expected_commit_line() < repl_state_document_count() &&
-        !editor_insert_mode()) {
+        !editor_insert_mode() && !tutorial_step_replaces_line()) {
         repl_set_status("Tutorial step must insert at the fading line");
         editor_completion_clear();
         return 0;

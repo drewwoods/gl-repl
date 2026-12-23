@@ -14,6 +14,10 @@
  * instruction comment above the earlier labeled command line so
  * tutorials can teach "draw first, then insert setup before the batch".
  *
+ * Replace-targeted steps rewrite an earlier command's own row: the learner
+ * edits text that is already there and commits it over the original. That
+ * is how a lesson practises editing rather than only adding.
+ *
  * Placement is independent of kind. A label-targeted COMMAND step is the
  * "insert setup above the batch" case; a label-targeted NOTE (no command
  * to type) splices its narration above the labeled row and then parks the
@@ -131,6 +135,13 @@ int repl_tutorial_anchor_name(const char *line, char *name, int name_sz);
 typedef enum {
     TUTORIAL_STEP_APPEND = 0,
     TUTORIAL_STEP_LABEL,
+    /* Rewrite the row an earlier labeled COMMAND step committed: the
+     * instruction splices in above that row (which must have no comment of
+     * its own), the cursor parks IN it with its text loaded, and `expected`
+     * is what the row must read when it is committed. The commit overwrites
+     * the row, so the document grows by the instruction only. COMMAND steps
+     * only. */
+    TUTORIAL_STEP_REPLACE,
 } TutorialStepPlacementKind;
 
 typedef enum {

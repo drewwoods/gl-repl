@@ -228,18 +228,19 @@ discards it and puts back the settings the lesson changed.
 
 The built-in lessons, in order:
 
-- **Beginner:** *First Triangle*, *Color & Transform*, *Points & Lines*,
-  *GLUT Solids Tour*, *Scene Chrome & Overlays*, *First Animation*,
-  *Expressions & Motion*, *Variable Slider*, and *First Loop*.
+- **Beginner:** *First Triangle*, *Color & Transform*, *Editing Your Code*,
+  *Points & Lines*, *GLUT Solids Tour*, *Moving the Camera*,
+  *Scene Chrome & Overlays*, *First Animation*, *Expressions & Motion*,
+  *Variable Slider*, and *First Loop*.
 - **Intermediate:** *Lighting Basics*, *Normals*, *Flat & Smooth Shading*,
-  *Materials & Shininess*, *Culling & Winding*, *Wireframe & Polygon Offset*,
-  *Two-Sided Lighting*, *Color Interpolation*, *Blending & Transparency*,
-  *Depth Mask & Draw Order*, *Fog*, *Clip Planes*, *Stencil Masks*,
-  *Line Stipple*, *Bitmap Text*, *Console Output*,
-  *Transform Stacks & Hierarchy*, *Watching a Program Run*, and
-  *Keeping Your Work*.
-- **Advanced:** *Functions*, *If & Conditionals*, *Scratch Arrays*, and
-  *Loops Beyond the Ring*.
+  *Materials & Shininess*, *Triangle Strips*, *Culling & Winding*,
+  *Wireframe & Polygon Offset*, *Two-Sided Lighting*, *Color Interpolation*,
+  *Blending & Transparency*, *Additive Blending*, *Depth Mask & Draw Order*,
+  *Fog*, *Clip Planes*, *Stencil Masks*, *Line Stipple*, *Bitmap Text*,
+  *Console Output*, *Transform Stacks & Hierarchy*, *Saving State*,
+  *Watching a Program Run*, and *Keeping Your Work*.
+- **Advanced:** *Functions*, *Function Locals & Return*, *If & Conditionals*,
+  *Scratch Arrays*, *Loops Beyond the Ring*, and *Building a Surface*.
 
 For longer written explanations of the same ground, see
 [`TUTORIAL.md`](TUTORIAL.md).

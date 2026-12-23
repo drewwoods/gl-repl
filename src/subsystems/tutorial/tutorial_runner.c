@@ -190,8 +190,11 @@ static void format_step_entry_hint(int step, int total,
     char prefix[TUTORIAL_STATUS_MAX];
     get_tutorial_prefix(prefix, sizeof(prefix));
     snprintf(out, out_size,
-             "%.*sstep %d/%d - type the command or press Tab to autocomplete",
-             TUTORIAL_PREFIX_CLIP, prefix, step + 1, total);
+             "%.*sstep %d/%d - %s",
+             TUTORIAL_PREFIX_CLIP, prefix, step + 1, total,
+             tutorial_step_replaces_line()
+                 ? "edit the line, or press Tab to fill in the change"
+                 : "type the command or press Tab to autocomplete");
 }
 
 static void format_step_commit_hint(int step, int total,
@@ -454,7 +457,8 @@ static int tutorial_step_instruction_line(int tutorial_idx, int step,
         }
         return 1;
     }
-    if (placement != TUTORIAL_STEP_LABEL) {
+    if (placement != TUTORIAL_STEP_LABEL &&
+        placement != TUTORIAL_STEP_REPLACE) {
         repl_set_status("Tutorial step has unknown placement");
         return 0;
     }
@@ -1144,7 +1148,20 @@ static TutorialStepResult tutorial_enter_step_command(int idx, int step, int com
     return TUTORIAL_STEP_PAUSED;
 }
 
-/* Where a NOTE step parks its cursor.
+/* An edit step: the row already exists, so the cursor goes IN it with its
+ * text loaded, in overwrite mode - the state a learner reaches by clicking
+ * the row. The commit then replaces the row instead of inserting one. */
+static TutorialStepResult tutorial_enter_step_replace(int idx, int step,
+                                                      int target_row,
+                                                      TutorialRuntimeState *state) {
+    state->expected_commit_line = target_row;
+    repl_dispatch_host_focus_line(target_row);
+    tutorial_set_step_status(idx, step);
+    repl_dispatch_completion_update();
+    return TUTORIAL_STEP_PAUSED;
+}
+
+/* Where a NOTE step parks its cursor, and which row an edit step rewrites.
  *
  * An APPEND note parks one row past the comment it just wrote. A
  * LABEL-placed one has no command to type - the park IS the step, sending
@@ -1160,10 +1177,10 @@ static TutorialStepResult tutorial_enter_step_command(int idx, int step, int com
  * them as targets). A setup `@anchor` target (label_target_step < 0)
  * resolves to the anchor comment, and the code it marks is the row below
  * it - the same shape, so it counts too. */
-static int tutorial_note_park_line(int idx, int step, int instruction_line,
+static int tutorial_step_park_line(int idx, int step, int instruction_line,
                                    int label_target_step, int emitted_comment) {
     int park = instruction_line + (emitted_comment ? 1 : 0);
-    if (repl_tutorial_step_placement(idx, step) != TUTORIAL_STEP_LABEL)
+    if (repl_tutorial_step_placement(idx, step) == TUTORIAL_STEP_APPEND)
         return park;
     if (label_target_step < 0)
         return park + 1;               /* @anchor row -> the code below it */
@@ -1406,6 +1423,12 @@ static TutorialStepResult tutorial_enter_step(int step) {
 
     switch (kind) {
     case TUTORIAL_STEP_KIND_COMMAND:
+        if (repl_tutorial_step_placement(idx, step) == TUTORIAL_STEP_REPLACE)
+            return tutorial_enter_step_replace(
+                idx, step,
+                tutorial_step_park_line(idx, step, instruction_line,
+                                        label_target_step, emitted_comment),
+                state);
         /* Commit row: below the instruction comment when one was
          * emitted; the insertion row itself when the step has none. */
         return tutorial_enter_step_command(idx, step,
@@ -1414,7 +1437,7 @@ static TutorialStepResult tutorial_enter_step(int step) {
                                            state);
     case TUTORIAL_STEP_KIND_NOTE:
         return tutorial_enter_step_note(
-            tutorial_note_park_line(idx, step, instruction_line,
+            tutorial_step_park_line(idx, step, instruction_line,
                                     label_target_step, emitted_comment),
             repl_tutorial_step_placement(idx, step) == TUTORIAL_STEP_LABEL,
             state);
@@ -1560,10 +1583,24 @@ const char *tutorial_current_expected_text(void) {
 
 
 
+int tutorial_step_replaces_line(void) {
+    TutorialRuntimeState state = tutorial_state_view();
+
+    return state.active &&
+           repl_tutorial_step_placement(state.tutorial_idx, state.step) ==
+               TUTORIAL_STEP_REPLACE;
+}
+
 int tutorial_line_is_locked(int line_idx) {
     TutorialRuntimeState state = tutorial_state_view();
 
     if (!state.active || line_idx < 0)
+        return 0;
+    /* The row an edit step is waiting on has to load into the input buffer
+     * like any other, even when its own step locked it (comment-less
+     * commands do). It stays in the table, so it locks again by itself once
+     * the step advances. */
+    if (line_idx == state.expected_commit_line && tutorial_step_replaces_line())
         return 0;
     for (int i = 0; i < state.locked_line_count; i++) {
         if (state.locked_lines[i] == line_idx)
@@ -1604,14 +1641,20 @@ int tutorial_guard_source_change(int pos, int delete_count, int insert_count) {
         return 0;
 
     /* Narrow allow-list for the in-flight matched expected commit:
-     * only the matched step may insert at its captured commit row,
-     * and only as a pure insert (delete_count == 0). Keying off the
+     * only the matched step may write at its captured commit row, and
+     * only in its own shape: a pure insert (delete_count == 0), or for an
+     * edit step one row over the one it names. Keying off the
      * immutable pending.commit_line - rather than the ambient
      * expected_commit_line - keeps the exception scoped to the one
      * commit attempt the precheck already authorized. */
-    if (state.pending.step_idx >= 0 && delete_count == 0 &&
-        insert_count > 0 && pos == state.pending.commit_line)
-        return 1;
+    if (state.pending.step_idx >= 0 && pos == state.pending.commit_line) {
+        if (tutorial_step_replaces_line()) {
+            if (delete_count == 1 && insert_count == 1)
+                return 1;
+        } else if (delete_count == 0 && insert_count > 0) {
+            return 1;
+        }
+    }
 
     /* Block any other mutation that would land at the row reserved
      * for the next expected user commit. Without this, a paste or

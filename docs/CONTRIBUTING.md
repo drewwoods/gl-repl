@@ -229,7 +229,8 @@ Scene menu. It also takes tags outside the built-in `2D` / `3D` / `Polygons` /
 [`src/repl/tutorials.c`](../src/repl/tutorials.c) with a `.tag_names` list; the metadata tests fail if you
 forget it. Use the catalog macros for the intended step shape:
 `STEP_APPEND` / `STEP_AT` for commented command steps, `STEP_CMD` for a
-comment-less command taught by ghost text, `STEP_NOTE` / `STEP_NOTE_AT` for
+comment-less command taught by ghost text, `STEP_EDIT` for rewriting a row an
+earlier step committed, `STEP_NOTE` / `STEP_NOTE_AT` for
 comment-only acknowledgement, and `STEP_SET` / `STEP_REQUIRE` /
 `STEP_REQUIRE_VAR` for state-driven steps (`STEP_SET_QUIET` stages a setting
 without pausing). End the array with `STEP_SENTINEL`. Then play the lesson

@@ -40,6 +40,16 @@
       .cfg_value = 0, .cfg_value_name = NULL, .var_name = NULL, \
       .var_target = 0.0f }
 
+/* NOTE whose comment names a key (`%s`), for things the learner should try
+ * that no config row can check. */
+#define STEP_NOTE_KEY(c, key_code, mods, is_special) \
+    { .label = NULL, .comment = (c), .expected = NULL, \
+      .placement = TUTORIAL_STEP_APPEND, .target_label = NULL, \
+      .kind = TUTORIAL_STEP_KIND_NOTE, .cfg_slug = NULL, \
+      .cfg_value = 0, .cfg_value_name = NULL, .var_name = NULL, \
+      .var_target = 0.0f, .comment_binding_key = (key_code), \
+      .comment_binding_mods = (mods), .comment_binding_is_special = (is_special) }
+
 #define STEP_AT(step_label, c, e, target) \
     { .label = (step_label), .comment = (c), .expected = (e), \
       .placement = TUTORIAL_STEP_LABEL, .target_label = (target), \
@@ -68,6 +78,17 @@
     { .label = NULL, .comment = (c), .expected = NULL, \
       .placement = TUTORIAL_STEP_LABEL, .target_label = (target), \
       .kind = TUTORIAL_STEP_KIND_NOTE, .cfg_slug = NULL, \
+      .cfg_value = 0, .cfg_value_name = NULL, .var_name = NULL, \
+      .var_target = 0.0f }
+
+/* Edit step: send the learner back INTO the row an earlier labeled step
+ * committed and have them rewrite it as `e`. No ghost can be drawn over a row
+ * that is already full, so the comment has to say what to change; Tab still
+ * fills in the whole line. The target must be a STEP_CMD row (no comment). */
+#define STEP_EDIT(c, e, target) \
+    { .label = NULL, .comment = (c), .expected = (e), \
+      .placement = TUTORIAL_STEP_REPLACE, .target_label = (target), \
+      .kind = TUTORIAL_STEP_KIND_COMMAND, .cfg_slug = NULL, \
       .cfg_value = 0, .cfg_value_name = NULL, .var_name = NULL, \
       .var_target = 0.0f }
 
@@ -173,6 +194,9 @@
 #define PRESS_AUTO_TIME PRESS_OR_CHOOSE("Config -> TIME & REPLAY -> Auto time")
 #define PRESS_NORMALS   PRESS_OR_CHOOSE("Config -> OVERLAYS -> Normal vectors")
 #define PRESS_WINDING   PRESS_OR_CHOOSE("Config -> GEOMETRY -> Winding")
+#define PRESS_VIEW_MODE PRESS_OR_CHOOSE("Config -> CAMERA -> View mode")
+/* Ctrl+Shift+C opens the element inspector in every major browser. */
+#define PRESS_RESET_CAMERA PRESS_OR_CHOOSE("Config -> CAMERA -> Reset camera")
 
 /* Sentinel: comment, expected AND cfg_slug all NULL
  * (repl_tutorial_step_is_sentinel). Every real step carries at least one of
@@ -1380,21 +1404,27 @@ static const TutorialStep g_tutorial_conditionals_steps[] = {
     STEP_NOTE(
         "// An if block can select drawing state from a live expression such as sin(t)."),
     STEP_APPEND(NULL,
-        "// Use green while the sine wave is positive.",
-        "if(sin(t) > 0) {"),
+        "// Use green while the sine wave is high.",
+        "if(sin(t) > 0.5) {"),
     STEP_CMD(NULL, "glColor3f(0.2, 1, 0.4)"),
     STEP_APPEND(NULL,
-        "// Otherwise switch to a warm red until the condition becomes true again.",
+        "// else if asks a second question, but only when the first answer was no. Yellow covers the middle.",
+        "} else if(sin(t) > -0.5) {"),
+    STEP_CMD(NULL, "glColor3f(1, 0.8, 0.2)"),
+    STEP_APPEND(NULL,
+        "// A plain else catches everything that is left: red while the wave is low.",
         "} else {"),
     STEP_CMD(NULL, "glColor3f(1, 0.3, 0.2)"),
     STEP_APPEND(NULL,
         "// Close the conditional; its selected color remains current.",
         "}"),
     STEP_APPEND(NULL,
-        "// Draw one cube whose color changes as sin(t) crosses zero.",
+        "// Draw one cube whose color follows the wave: green, yellow, red, and back.",
         "glutSolidCube(2)"),
     STEP_NOTE(
-        "// if selects which block runs this frame; the color set inside stays current for later commands."),
+        "// Exactly one of the three blocks runs each frame, and the color it sets stays current for later commands."),
+    STEP_NOTE(
+        "// Conditions combine with && (and), || (or), and ! (not)."),
     STEP_SENTINEL,
 };
 
@@ -1441,10 +1471,7 @@ static const TutorialStep g_tutorial_scratch_arrays_steps[] = {
  * column makes the difference the picture: continue would leave a one-cell hole,
  * break takes everything above it too. 5 is odd, so that cell is never on the
  * i == j diagonal, where continue would skip the test. Yaw 0 so the grid reads
- * square.
- * Function Scope & Locals is the other Tier 2 language lesson; it is
- * not here because COMMAND steps cannot carry a `float` declaration
- * (the validator rejects them - decls relocate). */
+ * square. */
 static const char *const g_tutorial_nested_loops_setup[] = {
     "display() {",
     "glTranslatef(0.0f, 0.0f, -10.00f); // @camera dist",
@@ -1580,7 +1607,7 @@ static const TutorialStep g_tutorial_transform_stacks_steps[] = {
     STEP_CMD(NULL, "glPopMatrix()"),
     STEP_CMD(NULL, "glPopMatrix()"),
     STEP_NOTE(
-        "// Each pop restores the parent frame. glPushAttrib / glPopAttrib is the same idea for enable and material state."),
+        "// Each pop restores the parent frame. glPushAttrib / glPopAttrib is the same idea for color and lighting; the next lesson uses it."),
     STEP_SENTINEL,
 };
 
@@ -1644,6 +1671,335 @@ static const TutorialStep g_tutorial_keeping_work_steps[] = {
     STEP_SENTINEL,
 };
 
+/* "Editing Your Code" - every other lesson adds rows; this one goes back and
+ * changes them, which is what a learner does with a program from then on. Each
+ * edit is a single number, so the change is quicker to make by hand than to
+ * replace with Tab, and each one shows at once. The rotation is about Z: the
+ * shared pose is yawed 30 degrees, and a cube turned another 30 about Y looks
+ * the same mirrored. */
+static const TutorialStep g_tutorial_editing_steps[] = {
+    STEP_NOTE(
+        "// Two rows are enough for a small red cube. Type them, then go back and change them."),
+    STEP_CMD("color", "glColor3f(1, 0.2, 0.2)"),
+    STEP_CMD("cube", "glutSolidCube(1)"),
+    STEP_EDIT(
+        "// The cursor is back in the color row. Change the first 0.2 to 0.9, then press ; to commit the row.",
+        "glColor3f(1, 0.9, 0.2)", "color"),
+    STEP_EDIT(
+        "// The scene follows each commit. Now make the cube bigger: change its 1 to 2.",
+        "glutSolidCube(2)", "cube"),
+    STEP_AT(NULL,
+        "// Rows can also go in the middle. Tilt the cube by adding a rotation above it.",
+        "glRotatef(30, 0, 0, 1)", "cube"),
+    STEP_NOTE(
+        "// Rows run from top to bottom, so the rotation has to come before the cube it turns."),
+    STEP_NOTE(
+        "// To do this yourself, click a row or reach it with Up / Down, edit it, and press ;. Enter at the end of a row opens an empty one below."),
+    STEP_NOTE_KEY(
+        "// Rows are locked during a lesson. Once it ends they are all yours, and %s undoes a change.",
+        KM_KEY(GLR_UNDO), KM_MODS(GLR_UNDO), 0),
+    STEP_SENTINEL,
+};
+
+/* "Moving the Camera" - the camera is an app view, not program state, so
+ * there is nothing to type past the one solid. Orbit, zoom, and pan have no
+ * config row a REQUIRE could watch, so those steps ask and wait for Enter; the
+ * view mode does, so it is checked. The setup authors the pose because that is
+ * what Reset camera returns to. */
+static const char *const g_tutorial_camera_setup[] = {
+    "display() {",
+    "glTranslatef(0.0f, 0.0f, -8.00f); // @camera dist",
+    "glRotatef(20.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
+    "glRotatef(30.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
+    "glTranslatef(0.0f, 0.0f, 0.0f); // @camera pan",
+    "// These locked lines enable lighting so the teapot reads as 3D; Lighting Basics teaches each call.",
+    "glEnable(GL_DEPTH_TEST)",
+    "glEnable(GL_LIGHTING)",
+    "glEnable(GL_LIGHT0)",
+    "glEnable(GL_COLOR_MATERIAL)",
+    "glColor3f(0.8, 0.7, 0.3)",
+    "}",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_camera_steps[] = {
+    STEP_NOTE(
+        "// The camera is not part of the program: moving it never changes a line of your code."),
+    STEP_APPEND(NULL,
+        "// Draw a teapot, so it is easy to tell the front from the back.",
+        "glutSolidTeapot(1)"),
+    STEP_NOTE(
+        "// Drag in the scene to orbit. Look at the teapot from behind, then press Enter."),
+    STEP_NOTE(
+        "// Scroll over the scene to zoom in and out."),
+    STEP_NOTE(
+        "// Drag with the right button to slide the view along the ground. Hold Shift as well to slide it up and down."),
+    STEP_NOTE_KEY(
+        "// Lost? " PRESS_RESET_CAMERA " to go back to where this lesson started.",
+        KM_KEY(GLR_RESET_CAMERA), KM_MODS(GLR_RESET_CAMERA), 0),
+    STEP_REQUIRE_KEY(NULL,
+        "// " PRESS_VIEW_MODE " for the 2D view: straight on, with no perspective.",
+        "view_mode", 1,
+        KM_KEY(GLR_VIEW_MODE), KM_MODS(GLR_VIEW_MODE), 0),
+    STEP_REQUIRE_KEY(NULL,
+        "// " PRESS_VIEW_MODE " again to return to 3D.",
+        "view_mode", 0,
+        KM_KEY(GLR_VIEW_MODE), KM_MODS(GLR_VIEW_MODE), 0),
+    STEP_NOTE(
+        "// 2D suits flat drawings and 3D suits solids. Lessons pick one to start in, and you can switch at any time."),
+    STEP_SENTINEL,
+};
+
+/* "Triangle Strips" - the first geometry built by a loop inside glBegin. Every
+ * bound and step is a multiple of 0.5, which a float holds exactly, so the
+ * loop runs the 13 passes the closing note counts. The top vertex comes first:
+ * that order winds the strip counter-clockwise. The outline overlay (on by
+ * default) is what shows the individual triangles. */
+static const char *const g_tutorial_strips_cfg[] = {
+    "// @cfg view_mode = RENDER3D_VIEW_2D",
+    "// @cfg auto_time = 1",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_strips_steps[] = {
+    STEP_NOTE(
+        "// In a strip, neighboring triangles share an edge: after the first two vertices, each new one completes another triangle."),
+    STEP_APPEND(NULL,
+        "// Open a triangle strip.",
+        "glBegin(GL_TRIANGLE_STRIP)"),
+    STEP_APPEND(NULL,
+        "// Walk x across the view. The last argument is the step; the loop stops before 3.5, so x ends at 3.",
+        "for(x, -3, 3.5, 0.5) {"),
+    STEP_APPEND(NULL,
+        "// Color each pass by its position.",
+        "glColor3f((x + 3) / 6, 0.5, 1)"),
+    STEP_APPEND(NULL,
+        "// Add a vertex on the top edge, then one on the bottom edge. sin gives both the same wave.",
+        "glVertex2f(x, sin(x + t) + 0.6)"),
+    STEP_CMD(NULL, "glVertex2f(x, sin(x + t) - 0.6)"),
+    STEP_CMD(NULL, "}"),
+    STEP_APPEND(NULL,
+        "// Close the batch: one ribbon, built from triangles that zigzag between the two edges.",
+        "glEnd()"),
+    STEP_NOTE(
+        "// 13 passes make 26 vertices and 24 triangles. Drawn one by one, those triangles would need 72 vertices."),
+    STEP_NOTE(
+        "// GL_QUAD_STRIP reads the same pairs of vertices as four-sided pieces."),
+    STEP_SENTINEL,
+};
+
+/* "Building a Surface" - Triangle Strips plus Loops Beyond the Ring: one strip
+ * per row of a height field y = 0.6 * sin(x + t) * cos(z). It is drawn first
+ * with no normals, where every vertex inherits the default +Z and the whole
+ * sheet comes out one brightness, and the label-targeted steps add the real
+ * ones. Those are (-dy/dx, 1, -dy/dz), so GL_NORMALIZE does the rescaling.
+ * Steps are 0.5 for the reason Triangle Strips gives. */
+static const char *const g_tutorial_surface_cfg[] = {
+    "// @cfg auto_time = 1",
+    "// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF",
+    "// @cfg vertex_points = 0",
+    "// @cfg vertex_outlines = 0",
+    NULL,
+};
+
+static const char *const g_tutorial_surface_setup[] = {
+    "display() {",
+    "glTranslatef(0.0f, 0.0f, -9.00f); // @camera dist",
+    "glRotatef(35.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
+    "glRotatef(20.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
+    "glTranslatef(0.0f, 0.0f, 0.0f); // @camera pan",
+    "// These locked lines are the minimal lit pipeline from the Lighting Basics tutorial.",
+    "glEnable(GL_DEPTH_TEST)",
+    "glEnable(GL_LIGHTING)",
+    "glEnable(GL_LIGHT0)",
+    "glEnable(GL_COLOR_MATERIAL)",
+    "// GL_NORMALIZE rescales every normal to length 1.",
+    "glEnable(GL_NORMALIZE)",
+    "glColor3f(0.2, 0.6, 1)",
+    "}",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_surface_steps[] = {
+    STEP_NOTE(
+        "// A surface is strips laid side by side: the outer loop picks a row, the inner loop walks along it."),
+    STEP_APPEND(NULL,
+        "// Lay rows from back to front, each 0.5 deep.",
+        "for(z, -2, 2, 0.5) {"),
+    STEP_APPEND(NULL,
+        "// Every row is a strip of its own, so the batch opens inside the outer loop.",
+        "glBegin(GL_TRIANGLE_STRIP)"),
+    STEP_CMD(NULL, "for(x, -3, 3.5, 0.5) {"),
+    STEP_APPEND("back",
+        "// The back edge of the row. Its height comes from a formula: one wave along x times another along z.",
+        "glVertex3f(x, sin(x + t) * cos(z) * 0.6, z)"),
+    STEP_APPEND("front",
+        "// The front edge is the same formula at z + 0.5, which is where the next row begins.",
+        "glVertex3f(x, sin(x + t) * cos(z + 0.5) * 0.6, z + 0.5)"),
+    STEP_CMD(NULL, "}"),
+    STEP_CMD(NULL, "glEnd()"),
+    STEP_APPEND(NULL,
+        "// Close the outer loop to see all eight rows join up.",
+        "}"),
+    STEP_NOTE(
+        "// The sheet moves, but it is one brightness all over: with no normals, lighting cannot tell a slope from level ground."),
+    STEP_AT(NULL,
+        "// A normal points straight out of the surface: minus the slope along x, then 1, then minus the slope along z.",
+        "glNormal3f(-cos(x + t) * cos(z) * 0.6, 1, sin(x + t) * sin(z) * 0.6)",
+        "back"),
+    STEP_AT(NULL,
+        "// The front edge needs its own, again at z + 0.5.",
+        "glNormal3f(-cos(x + t) * cos(z + 0.5) * 0.6, 1, sin(x + t) * sin(z + 0.5) * 0.6)",
+        "front"),
+    STEP_NOTE(
+        "// Now the light follows the waves. Any height formula works here, as long as the normals use its slopes."),
+    STEP_SENTINEL,
+};
+
+/* "Additive Blending" - Blending & Transparency with one factor changed. It
+ * draws twelve overlapping triangles under the ordinary equation first, then
+ * edits that row, so the two results share every other line. Under the
+ * ordinary equation the overlap can only approach the source color; added
+ * together, twelve layers at a quarter strength pass 1 in red and green. The
+ * 12 turns of 30 degrees leave the matrix where it started. */
+static const char *const g_tutorial_additive_cfg[] = {
+    "// @cfg view_mode = RENDER3D_VIEW_2D",
+    "// @cfg vertex_points = 0",
+    "// @cfg vertex_outlines = 0",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_additive_steps[] = {
+    STEP_APPEND(NULL,
+        "// Turn blending on, with the ordinary transparency equation to begin with.",
+        "glEnable(GL_BLEND)"),
+    STEP_CMD("equation", "glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)"),
+    STEP_APPEND(NULL,
+        "// Choose a faint orange: a quarter opaque.",
+        "glColor4f(1, 0.5, 0.2, 0.25)"),
+    STEP_APPEND(NULL,
+        "// Draw twelve triangles, turning 30 degrees further each time, so they all overlap in the middle.",
+        "for(i, 0, 12) {"),
+    STEP_CMD(NULL, "glRotatef(30, 0, 0, 1)"),
+    STEP_CMD(NULL, "glBegin(GL_TRIANGLES)"),
+    STEP_CMD(NULL, "glVertex2f(0, 2.8)"),
+    STEP_CMD(NULL, "glVertex2f(-0.7, -0.5)"),
+    STEP_CMD(NULL, "glVertex2f(0.7, -0.5)"),
+    STEP_CMD(NULL, "glEnd()"),
+    STEP_CMD(NULL, "}"),
+    STEP_NOTE(
+        "// The overlap gets more solid, but it never gets brighter than the orange itself."),
+    STEP_EDIT(
+        "// Change GL_ONE_MINUS_SRC_ALPHA to GL_ONE. Each triangle now adds its color to what is already there.",
+        "glBlendFunc(GL_SRC_ALPHA, GL_ONE)", "equation"),
+    STEP_NOTE(
+        "// The middle climbs past orange to a pale yellow glow. Additive blending suits fire, sparks, and beams of light."),
+    STEP_NOTE(
+        "// Sums come out the same in any order, so additive shapes do not need sorting the way transparent ones do."),
+    STEP_SENTINEL,
+};
+
+/* "Saving State" - glPushAttrib as the state twin of Transform Stacks. It
+ * draws the leak first: two changes meant for the middle sphere carry on into
+ * the right one. GL_LIGHTING_BIT rather than GL_ENABLE_BIT, because the middle
+ * glColor3f also rewrites the material while GL_COLOR_MATERIAL is on, and only
+ * the lighting group saves that. Yaw 0 so the row reads evenly. */
+static const char *const g_tutorial_saving_state_setup[] = {
+    "display() {",
+    "glTranslatef(0.0f, 0.0f, -10.00f); // @camera dist",
+    "glRotatef(16.0f, 1.0f, 0.0f, 0.0f); // @camera rx",
+    "glRotatef(0.0f, 0.0f, 1.0f, 0.0f); // @camera ry",
+    "glTranslatef(0.0f, 0.0f, 0.0f); // @camera pan",
+    "// These locked lines are the minimal lit pipeline from the Lighting Basics tutorial.",
+    "glEnable(GL_DEPTH_TEST)",
+    "glEnable(GL_LIGHTING)",
+    "glEnable(GL_LIGHT0)",
+    "glEnable(GL_COLOR_MATERIAL)",
+    "glColor3f(0.9, 0.6, 0.2)",
+    "}",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_saving_state_steps[] = {
+    STEP_NOTE(
+        "// A setting such as the color lasts until something changes it, even when the next object wants the old one."),
+    STEP_APPEND(NULL,
+        "// Draw an amber sphere on the left.",
+        "glTranslatef(-3, 0, 0)"),
+    STEP_CMD(NULL, "glutSolidSphere(1, 32, 24)"),
+    STEP_APPEND("changes",
+        "// Make the middle sphere a flat blue disc: lighting off, new color.",
+        "glDisable(GL_LIGHTING)"),
+    STEP_CMD(NULL, "glColor3f(0.2, 0.6, 1)"),
+    STEP_CMD(NULL, "glTranslatef(3, 0, 0)"),
+    STEP_CMD(NULL, "glutSolidSphere(1, 32, 24)"),
+    STEP_APPEND("right",
+        "// The right sphere is meant to be lit and amber again.",
+        "glTranslatef(3, 0, 0)"),
+    STEP_CMD(NULL, "glutSolidSphere(1, 32, 24)"),
+    STEP_NOTE(
+        "// It is flat and blue as well: both changes leaked into it."),
+    STEP_AT(NULL,
+        "// Go back above the changes and save the settings they touch. GL_CURRENT_BIT is the color; GL_LIGHTING_BIT is everything about lighting.",
+        "glPushAttrib(GL_CURRENT_BIT | GL_LIGHTING_BIT)", "changes"),
+    STEP_AT(NULL,
+        "// Put them back before the right sphere.",
+        "glPopAttrib()", "right"),
+    STEP_NOTE(
+        "// The changes now stay with the middle sphere. The right one did not move: glPushAttrib saves settings, glPushMatrix saves position."),
+    STEP_SENTINEL,
+};
+
+/* "Function Locals & Return" - the local has to be declared at the top of the
+ * body, which is also the only place the validator lets a `float` step go (it
+ * cannot be hoisted from there). The zero-height bar is what makes return
+ * visible: without it a flat plate would sit in the gap. */
+static const char *const g_tutorial_locals_cfg[] = {
+    "// @cfg vertex_points = 0",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_locals_steps[] = {
+    STEP_NOTE(
+        "// A float declared inside a function is local: each call gets its own, and it is gone when the call ends."),
+    STEP_APPEND(NULL,
+        "// Define bar with two arguments: where it stands and how tall it is.",
+        "bar(x, h) {"),
+    STEP_APPEND(NULL,
+        "// Declare a local at the top of the body. It starts every call at 0.",
+        "float mid"),
+    STEP_APPEND(NULL,
+        "// With no height there is nothing to draw, so leave: return skips the rest of this call.",
+        "if(h <= 0) {"),
+    STEP_CMD(NULL, "return"),
+    STEP_CMD(NULL, "}"),
+    STEP_APPEND(NULL,
+        "// A cube grows from its center, so lift the bar by half its height to stand it on the ground.",
+        "mid = h * 0.5"),
+    STEP_APPEND(NULL,
+        "// Use the local again to give taller bars more red.",
+        "glColor3f(mid * 0.7, 0.5, 1)"),
+    STEP_CMD(NULL, "glPushMatrix()"),
+    STEP_CMD(NULL, "glTranslatef(x, mid, 0)"),
+    STEP_CMD(NULL, "glScalef(1, h, 1)"),
+    STEP_CMD(NULL, "glutSolidCube(1)"),
+    STEP_CMD(NULL, "glPopMatrix()"),
+    STEP_APPEND(NULL,
+        "// Close the function body.",
+        "}"),
+    STEP_APPEND(NULL,
+        "// Draw a small bar chart, one call per bar.",
+        "bar(-2.25, 1)"),
+    STEP_CMD(NULL, "bar(-0.75, 2.5)"),
+    STEP_APPEND(NULL,
+        "// A height of 0 takes the early return and leaves a gap.",
+        "bar(0.75, 0)"),
+    STEP_CMD(NULL, "bar(2.25, 1.5)"),
+    STEP_NOTE(
+        "// mid means nothing outside bar. A float declared outside every function is global: any line can use it, and it gets a slider."),
+    STEP_SENTINEL,
+};
+
 /* REPL_TUTORIAL_TAG_ALL is a synthetic tag: every tutorial is a member.
  * It is not listed in any g_tutorials[] `.tag_names` literal; instead
  * tutorial_catalog_entry_has_tag() returns true for index 0
@@ -1697,6 +2053,12 @@ static const TutorialEntry g_tutorials[] = {
         .subheading = "Beginner",
     },
     {
+        .name       = "Editing Your Code",
+        .steps      = g_tutorial_editing_steps,
+        .tag_names  = (const char *const []){ "REPL Language", NULL },
+        .subheading = "Beginner",
+    },
+    {
         .name       = "Points & Lines",
         .steps      = g_tutorial_points_lines_steps,
         .cfg        = g_tutorial_points_lines_cfg,
@@ -1709,6 +2071,14 @@ static const TutorialEntry g_tutorials[] = {
         .setup      = g_tutorial_glut_solids_setup,
         .cfg        = g_tutorial_dense_solid_cfg,
         .tag_names  = (const char *const []){ "Geometry", NULL },
+        .subheading = "Beginner",
+    },
+    {
+        .name       = "Moving the Camera",
+        .steps      = g_tutorial_camera_steps,
+        .setup      = g_tutorial_camera_setup,
+        .cfg        = g_tutorial_dense_solid_cfg,
+        .tag_names  = (const char *const []){ NULL },
         .subheading = "Beginner",
     },
     {
@@ -1775,6 +2145,13 @@ static const TutorialEntry g_tutorials[] = {
         .subheading = "Intermediate",
     },
     {
+        .name       = "Triangle Strips",
+        .steps      = g_tutorial_strips_steps,
+        .cfg        = g_tutorial_strips_cfg,
+        .tag_names  = (const char *const []){ "Geometry", NULL },
+        .subheading = "Intermediate",
+    },
+    {
         .name       = "Culling & Winding",
         .steps      = g_tutorial_culling_steps,
         .setup      = g_tutorial_culling_setup,
@@ -1808,6 +2185,13 @@ static const TutorialEntry g_tutorials[] = {
         .name       = "Blending & Transparency",
         .steps      = g_tutorial_blending_steps,
         .cfg        = g_tutorial_blending_cfg,
+        .tag_names  = (const char *const []){ "Effects", NULL },
+        .subheading = "Intermediate",
+    },
+    {
+        .name       = "Additive Blending",
+        .steps      = g_tutorial_additive_steps,
+        .cfg        = g_tutorial_additive_cfg,
         .tag_names  = (const char *const []){ "Effects", NULL },
         .subheading = "Intermediate",
     },
@@ -1872,6 +2256,14 @@ static const TutorialEntry g_tutorials[] = {
         .subheading = "Intermediate",
     },
     {
+        .name       = "Saving State",
+        .steps      = g_tutorial_saving_state_steps,
+        .setup      = g_tutorial_saving_state_setup,
+        .cfg        = g_tutorial_dense_solid_cfg,
+        .tag_names  = (const char *const []){ "Color & Transforms", "Depth & Lighting", NULL },
+        .subheading = "Intermediate",
+    },
+    {
         .name       = "Watching a Program Run",
         .steps      = g_tutorial_replay_steps,
         .cfg        = g_tutorial_replay_cfg,
@@ -1888,6 +2280,13 @@ static const TutorialEntry g_tutorials[] = {
         .name       = "Functions",
         .steps      = g_tutorial_functions_steps,
         .cfg        = g_tutorial_unlit_solid_cfg,
+        .tag_names  = (const char *const []){ "REPL Language", NULL },
+        .subheading = "Advanced",
+    },
+    {
+        .name       = "Function Locals & Return",
+        .steps      = g_tutorial_locals_steps,
+        .cfg        = g_tutorial_locals_cfg,
         .tag_names  = (const char *const []){ "REPL Language", NULL },
         .subheading = "Advanced",
     },
@@ -1911,6 +2310,14 @@ static const TutorialEntry g_tutorials[] = {
         .steps      = g_tutorial_nested_loops_steps,
         .setup      = g_tutorial_nested_loops_setup,
         .tag_names  = (const char *const []){ "REPL Language", NULL },
+        .subheading = "Advanced",
+    },
+    {
+        .name       = "Building a Surface",
+        .steps      = g_tutorial_surface_steps,
+        .setup      = g_tutorial_surface_setup,
+        .cfg        = g_tutorial_surface_cfg,
+        .tag_names  = (const char *const []){ "Geometry", NULL },
         .subheading = "Advanced",
     },
 };
@@ -2217,12 +2624,15 @@ static int setup_defines_anchor(const TutorialEntry *entry,
  *     kernels claim those regardless of a trailing `{`, so the
  *     commit would still insert header + auto `}` (two rows) while
  *     the runner expected one;
- *   - any `float ` declaration (single- or multi-name) - the
- *     CMD_VAR_DECLARE placement rule can relocate a decl typed below the
- *     declaration prologue to the top of non-decl code, so
- *     pending.commit_line would not match the actual landing row
- *     and committed_line_for_step would point at the wrong source
- *     line for any later label-targeted step.
+ *   - any `float ` declaration (single- or multi-name) that could move -
+ *     the CMD_VAR_DECLARE placement rule hoists a decl typed below the
+ *     declaration prologue up to its end, so pending.commit_line would not
+ *     match the actual landing row and committed_line_for_step would point
+ *     at the wrong source line for any later label-targeted step. The one
+ *     place it cannot move is the prologue itself, so a function-body local
+ *     is allowed while nothing but comments and other locals precede it
+ *     (`in_func_prologue`). Globals use REQUIRE_VAR, whose instruction
+ *     travels with the row.
  *
  * Known-shallow gaps (commit-time failures, not catastrophic): an
  * unknown GL call or one with wrong arity validates here but fails
@@ -2231,6 +2641,7 @@ static int setup_defines_anchor(const TutorialEntry *entry,
  * through the tutorial. */
 static int expected_is_single_command(const char *expected,
                                       TutorialExpectedShape shape,
+                                      int in_func_prologue,
                                       char *err, int err_size) {
     if (!expected) {
         if (err_size > 0)
@@ -2284,23 +2695,87 @@ static int expected_is_single_command(const char *expected,
         return 0;
     }
 
-    /* Reject every `float ` declaration. Single-name decls like
-     * `float x` parse fine but the commit path can relocate them to
-     * the top of non-decl code (CLAUDE.md: declarations typed below
-     * the prologue are hoisted up), which means
-     * pending.commit_line drifts away from the actual landing row
-     * and any later label-targeted step that targets this decl
-     * would resolve to the wrong source line. Multi-name decls
-     * additionally expand into one CMD_VAR_DECLARE per name. */
+    /* A `float ` declaration is accepted only where hoisting is an
+     * identity: the prologue of a function body (see the contract above).
+     * Anywhere else the commit path moves the row to the end of the
+     * prologue (CLAUDE.md: declarations typed below it are hoisted up),
+     * pending.commit_line drifts away from the actual landing row, and any
+     * later label-targeted step would resolve to the wrong source line. A
+     * local cannot carry an initializer, so one here could never commit. */
     if (expected_starts_with_keyword(expected, "float")) {
-        if (err_size > 0)
-            snprintf(err, (size_t)err_size,
-                     "expected `float` declarations are not allowed in "
-                     "tutorial steps (placement rule relocates them): %s",
-                     expected);
-        return 0;
+        if (!in_func_prologue) {
+            if (err_size > 0)
+                snprintf(err, (size_t)err_size,
+                         "expected `float` declarations are only allowed at "
+                         "the top of a function body (placement rule "
+                         "relocates them elsewhere): %s",
+                         expected);
+            return 0;
+        }
+        if (strchr(expected, '=')) {
+            if (err_size > 0)
+                snprintf(err, (size_t)err_size,
+                         "expected local declaration cannot have an "
+                         "initializer: %s", expected);
+            return 0;
+        }
     }
     return 1;
+}
+
+/* An edit step (TUTORIAL_STEP_REPLACE) overwrites the one row its target
+ * committed, so both sides have to be plain one-row commands, and the text
+ * has to actually change: a row re-committed as it already reads is not a
+ * commit to the editor, and the step would never advance. The comment is
+ * required because no ghost text can show the change over a row that is
+ * already full, and a label is refused because the step has no row of its
+ * own for a later step to anchor on. The target must be comment-less: the
+ * instruction splices in above a target's own comment, so the two would read
+ * out of order, and the older one would describe a command that is gone.
+ * Setup `@anchor`s are not targets either:
+ * scaffold rows are locked for the whole lesson. Returns NULL when valid, or
+ * the reason. */
+static const char *replace_step_problem(const TutorialEntry *entry, int idx) {
+    const TutorialStep *step = &entry->steps[idx];
+    const char *current = NULL;
+
+    if (step->kind != TUTORIAL_STEP_KIND_COMMAND)
+        return "must be a COMMAND step";
+    if (label_is_empty(step->comment))
+        return "needs a non-empty comment";
+    if (!label_is_empty(step->label))
+        return "cannot carry a label";
+    if (label_is_empty(step->target_label))
+        return "needs a non-empty target_label";
+    if (repl_tutorial_expected_shape(step->expected) !=
+            TUTORIAL_EXPECTED_ORDINARY ||
+        expected_starts_with_keyword(step->expected, "float"))
+        return "must rewrite the row as a plain command";
+
+    for (int j = 0; j < idx; j++) {
+        const TutorialStep *prev = &entry->steps[j];
+
+        if (!label_is_empty(prev->label) &&
+            strcmp(prev->label, step->target_label) == 0) {
+            if (prev->kind != TUTORIAL_STEP_KIND_COMMAND ||
+                repl_tutorial_expected_shape(prev->expected) !=
+                    TUTORIAL_EXPECTED_ORDINARY ||
+                expected_starts_with_keyword(prev->expected, "float"))
+                return "target is not a plain command row";
+            if (!label_is_empty(prev->comment))
+                return "target must not have a comment of its own";
+            current = prev->expected;
+        } else if (prev->placement == TUTORIAL_STEP_REPLACE &&
+                   !label_is_empty(prev->target_label) &&
+                   strcmp(prev->target_label, step->target_label) == 0) {
+            current = prev->expected;   /* edited once already */
+        }
+    }
+    if (!current)
+        return "target_label is missing or forward-referenced";
+    if (strcmp(current, step->expected) == 0)
+        return "leaves the row unchanged";
+    return NULL;
 }
 
 int repl_tutorial_validate(int idx, char *err, int err_size) {
@@ -2352,6 +2827,10 @@ int repl_tutorial_validate_entry(const TutorialEntry *entry,
      * runner's pending.commit_line stays truthful - afterwards it is
      * not, so later func-opens are rejected. */
     int saw_topline_nonfunc = 0;
+    /* Set by a func-open and cleared by the first thing in its body that is
+     * not a declaration: while it holds, a local commits exactly where the
+     * cursor is. Funcs cannot nest, so one flag covers the walk. */
+    int in_func_prologue = 0;
     unsigned char open_is_if[TUTORIAL_MAX_STEPS];
     for (int i = 0;; i++) {
         const TutorialStep *step = &entry->steps[i];
@@ -2373,7 +2852,7 @@ int repl_tutorial_validate_entry(const TutorialEntry *entry,
          * in-block insertion point, so they are rejected until the
          * block closes. */
         if (depth > 0) {
-            if (step->placement == TUTORIAL_STEP_LABEL) {
+            if (step->placement != TUTORIAL_STEP_APPEND) {
                 if (err_size > 0)
                     snprintf(err, (size_t)err_size,
                              "tutorial '%s' step %d label placement not "
@@ -2406,8 +2885,13 @@ int repl_tutorial_validate_entry(const TutorialEntry *entry,
             TutorialExpectedShape shape =
                 repl_tutorial_expected_shape(step->expected);
             if (!expected_is_single_command(step->expected, shape,
+                                            in_func_prologue,
                                             err, err_size))
                 return 0;
+            in_func_prologue =
+                repl_tutorial_expected_is_func_open(step->expected) ||
+                (in_func_prologue &&
+                 expected_starts_with_keyword(step->expected, "float"));
             if (shape == TUTORIAL_EXPECTED_BLOCK_OPEN) {
                 if (step->placement != TUTORIAL_STEP_APPEND) {
                     if (err_size > 0)
@@ -2702,6 +3186,15 @@ int repl_tutorial_validate_entry(const TutorialEntry *entry,
                              "missing or forward-referenced",
                              entry->name ? entry->name : "?", i,
                              step->target_label);
+                return 0;
+            }
+        } else if (step->placement == TUTORIAL_STEP_REPLACE) {
+            const char *problem = replace_step_problem(entry, i);
+            if (problem) {
+                if (err_size > 0)
+                    snprintf(err, (size_t)err_size,
+                             "tutorial '%s' step %d edit step %s",
+                             entry->name ? entry->name : "?", i, problem);
                 return 0;
             }
         } else {

@@ -1221,6 +1221,10 @@ static void test_catalog_cfg_lines(void) {
                      strcmp(name, "Expressions & Motion") == 0 ||
                      strcmp(name, "Transform Stacks & Hierarchy") == 0 ||
                      strcmp(name, "Watching a Program Run") == 0 ||
+                     strcmp(name, "Triangle Strips") == 0 ||
+                     strcmp(name, "Building a Surface") == 0 ||
+                     strcmp(name, "Additive Blending") == 0 ||
+                     strcmp(name, "Function Locals & Return") == 0 ||
                      strcmp(name, "Points & Lines") == 0 ||
                      strcmp(name, "Line Stipple") == 0 ||
                      strcmp(name, "Blending & Transparency") == 0 ||
@@ -1232,6 +1236,8 @@ static void test_catalog_cfg_lines(void) {
                       * switch the vertex overlays off - see the staging
                       * comment in src/repl/tutorials.c. */
                      strcmp(name, "GLUT Solids Tour") == 0 ||
+                     strcmp(name, "Moving the Camera") == 0 ||
+                     strcmp(name, "Saving State") == 0 ||
                      strcmp(name, "Lighting Basics") == 0 ||
                      strcmp(name, "Depth Mask & Draw Order") == 0 ||
                      strcmp(name, "Clip Planes") == 0 ||
@@ -1413,10 +1419,13 @@ static void test_catalog_tag_metadata(void) {
         snprintf(label, sizeof(label),
                  "tutorial %d ('%s') has at least one real tag",
                  idx, entry->name ? entry->name : "?");
-        /* Scene Chrome & Overlays is the orientation lesson: it teaches
-         * app view settings, which match no topic tag, so it lives in All
-         * only. Every other entry must name at least one real tag. */
-        if (entry->name && strcmp(entry->name, "Scene Chrome & Overlays") == 0)
+        /* Scene Chrome & Overlays and Moving the Camera are orientation
+         * lessons: they teach the app's view, which matches no topic tag, so
+         * they live in All only. Every other entry must name at least one
+         * real tag. */
+        if (entry->name &&
+            (strcmp(entry->name, "Scene Chrome & Overlays") == 0 ||
+             strcmp(entry->name, "Moving the Camera") == 0))
             ASSERT_INT(label, named, 0);
         else
             ASSERT_TRUE(label, named > 0);
@@ -1729,8 +1738,8 @@ static void test_validate_rejects_multi_row_expected(void) {
     ASSERT_TRUE("unclosed block diagnostic mentions the open block",
                 strstr(err, "open block") != NULL);
 
-    /* Multi-name float decls expand into one CMD_VAR_DECLARE per
-     * name, which is several source rows. */
+    /* Float decls outside a function body are relocated to the end of the
+     * declaration prologue, however many names they carry. */
     static const TutorialStep multi_decl_steps[] = {
         { NULL, "// declares multiple",
                 "float a, b, c",
@@ -2500,11 +2509,14 @@ static void assert_step_functions_survive_commit(const char *tutorial, int step,
 
 static void test_phase_c_catalog_full_walk(void) {
     static const char *const names[] = {
+        "Editing Your Code",
         "Points & Lines",
         "GLUT Solids Tour",
+        "Moving the Camera",
         "First Loop",
         "Line Stipple",
         "Blending & Transparency",
+        "Additive Blending",
         "Depth Mask & Draw Order",
         "Fog",
         "Clip Planes",
@@ -2514,24 +2526,27 @@ static void test_phase_c_catalog_full_walk(void) {
         "Flat & Smooth Shading",
         "Normals",
         "Two-Sided Lighting",
+        "Triangle Strips",
         "Culling & Winding",
         "Bitmap Text",
         "Console Output",
         "Expressions & Motion",
         "Transform Stacks & Hierarchy",
+        "Saving State",
         "Watching a Program Run",
         "Keeping Your Work",
         "Functions",
+        "Function Locals & Return",
         "If & Conditionals",
         "Scratch Arrays",
         "Loops Beyond the Ring",
+        "Building a Surface",
     };
 
-    /* 32 shipped entries: Depth Test Triangle retired, plus Tier 1,
-     * Loops Beyond the Ring, Console Output, Wireframe & Polygon Offset
-     * and Stencil Masks. Function Scope is blocked (no float decls). */
-    ASSERT_INT("catalog contains 32 tutorials",
-               repl_tutorial_count(), 32);
+    /* A dropped entry would otherwise go unnoticed: the walk below only
+     * covers the names it is given. */
+    ASSERT_INT("catalog contains 39 tutorials",
+               repl_tutorial_count(), 39);
 
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         char label[160];
@@ -2568,6 +2583,264 @@ static void test_phase_c_catalog_full_walk(void) {
         if (tutorial_active())
             tutorial_stop();
     }
+}
+
+/* Walk Editing Your Code to its nth edit step (TUTORIAL_STEP_REPLACE): 0 is
+ * the color row, 1 the cube's. Neither row carries a comment, so the step
+ * that committed it also locked it. */
+static int walk_to_edit_step(int nth) {
+    int idx = find_tutorial_idx("Editing Your Code");
+    if (idx < 0)
+        return -1;
+    reset_fixture();
+    tutorial_start(idx);
+    int guard = 0;
+    int limit = repl_tutorial_step_count(idx) + 4;
+    while (tutorial_active() && guard++ < limit) {
+        if (tutorial_step_replaces_line() && nth-- == 0)
+            return idx;
+        if (!phase_c_complete_current_step())
+            break;
+    }
+    return -1;
+}
+
+static void test_edit_step_parks_in_the_row_it_names(void) {
+    ASSERT_TRUE("walk reaches the first edit step", walk_to_edit_step(0) >= 0);
+
+    int row = editor_state_edit_line();
+    ASSERT_INT("the edit commits at the cursor's row",
+               tutorial_expected_commit_line(), row);
+    ASSERT_INT("edit step overwrites rather than inserts",
+               editor_insert_mode(), 0);
+    ASSERT_STR("the row's current text is loaded for editing",
+               editor_input_text(), "glColor3f(1, 0.2, 0.2)");
+    char hint[REPL_STATUS_TEXT_MAX];
+    ASSERT_TRUE("edit step has a status hint",
+                tutorial_status_hint(hint, sizeof(hint)));
+    ASSERT_TRUE("the hint says to edit, not to type a command",
+                strstr(hint, "edit the line") != NULL);
+}
+
+static void test_edit_step_commit_rewrites_the_row(void) {
+    /* Both commit keys, because they reach the document by different paths. */
+    static const unsigned char keys[] = { ';', '\r' };
+    for (size_t k = 0; k < sizeof(keys); k++) {
+        int idx = walk_to_edit_step(0);
+        ASSERT_TRUE("walk reaches the first edit step", idx >= 0);
+        if (idx < 0)
+            return;
+        int step = tutorial_state_view().step;
+        int row = editor_state_edit_line();
+        int doc_before = repl_state_document_count();
+
+        /* A wrong edit is refused, and the learner's text survives. */
+        set_input_text("glColor3f(1, 0.2, 0.9)");
+        editor_handle_key(keys[k], 0, 0);
+        ASSERT_INT("a different edit does not advance",
+                   tutorial_state_view().step, step);
+        ASSERT_STR("a refused edit stays in the input row",
+                   editor_input_text(), "glColor3f(1, 0.2, 0.9)");
+        ASSERT_TRUE("a refused edit leaves the row as it was",
+                    strstr(source_text_line(source_document_view(), row),
+                           "glColor3f(1, 0.2, 0.2)") != NULL);
+
+        set_input_text("glColor3f(1, 0.9, 0.2)");
+        editor_handle_key(keys[k], 0, 0);
+        ASSERT_INT("the requested edit advances",
+                   tutorial_state_view().step, step + 1);
+        ASSERT_TRUE("the row was rewritten in place",
+                    strstr(source_text_line(source_document_view(), row),
+                           "glColor3f(1, 0.9, 0.2)") != NULL);
+        /* The next step is another edit, so all it adds is its comment. */
+        ASSERT_INT("the edit added no row of its own",
+                   repl_state_document_count(), doc_before + 1);
+    }
+}
+
+/* The row stays in the lock table throughout; only the edit step opens it. */
+static void test_edit_step_opens_a_locked_row(void) {
+    ASSERT_TRUE("walk reaches the second edit step", walk_to_edit_step(1) >= 0);
+
+    int row = tutorial_expected_commit_line();
+    ASSERT_STR("the locked cube row is loaded",
+               editor_input_text(), "glutSolidCube(1)");
+    ASSERT_TRUE("the row edited before it is locked again",
+                tutorial_line_is_locked(row - 2));
+
+    /* Leaving the row and coming back has to load it again: the generic
+     * mid-document path would open an empty insert row above it. */
+    editor_navigate_to_line(row - 1);
+    ASSERT_INT("cursor left the row", editor_state_edit_line(), row - 1);
+    editor_navigate_to_line(row);
+    ASSERT_STR("returning loads the row's text",
+               editor_input_text(), "glutSolidCube(1)");
+    ASSERT_INT("returning does not turn insert mode on",
+               editor_insert_mode(), 0);
+
+    /* Nothing but the expected commit may touch the row meanwhile. */
+    ASSERT_TRUE("an unmatched overwrite is refused",
+                !tutorial_guard_source_change(row, 1, 1));
+    ASSERT_TRUE("deleting the row is refused",
+                !tutorial_guard_source_change(row, 1, 0));
+
+    editor_handle_key('\t', 0, 0);
+    ASSERT_STR("Tab fills in the edited line",
+               editor_input_text(), "glutSolidCube(2)");
+    editor_handle_key(';', 0, 0);
+    ASSERT_TRUE("the row now holds the edit",
+                document_command_contains("glutSolidCube(2)"));
+    ASSERT_TRUE("the old command is gone",
+                !document_command_contains("glutSolidCube(1)"));
+}
+
+static int edit_entry_valid(const TutorialStep *steps, char *err, int err_size) {
+    TutorialEntry entry = { .name = "edit_rules", .steps = steps };
+    err[0] = '\0';
+    return repl_tutorial_validate_entry(&entry, err, err_size);
+}
+
+static void test_validate_edit_step_rules(void) {
+    char err[160];
+#define EDIT_END { NULL, NULL, NULL, TUTORIAL_STEP_APPEND, NULL }
+#define EDIT_ROW(text) { "row", NULL, text, TUTORIAL_STEP_APPEND, NULL }
+
+    static const TutorialStep good[] = {
+        EDIT_ROW("glPointSize(1)"),
+        { NULL, "// bigger", "glPointSize(2)", TUTORIAL_STEP_REPLACE, "row" },
+        { NULL, "// and back", "glPointSize(1)", TUTORIAL_STEP_REPLACE, "row" },
+        EDIT_END,
+    };
+    ASSERT_TRUE("editing a row twice validates",
+                edit_entry_valid(good, err, sizeof(err)));
+
+    static const TutorialStep unchanged[] = {
+        EDIT_ROW("glPointSize(1)"),
+        { NULL, "// bigger", "glPointSize(2)", TUTORIAL_STEP_REPLACE, "row" },
+        { NULL, "// again", "glPointSize(2)", TUTORIAL_STEP_REPLACE, "row" },
+        EDIT_END,
+    };
+    ASSERT_TRUE("an edit that changes nothing is rejected",
+                !edit_entry_valid(unchanged, err, sizeof(err)));
+    ASSERT_TRUE("the reason names the unchanged row",
+                strstr(err, "unchanged") != NULL);
+
+    static const TutorialStep silent[] = {
+        EDIT_ROW("glPointSize(1)"),
+        { NULL, NULL, "glPointSize(2)", TUTORIAL_STEP_REPLACE, "row" },
+        EDIT_END,
+    };
+    ASSERT_TRUE("an edit with no comment is rejected",
+                !edit_entry_valid(silent, err, sizeof(err)));
+
+    static const TutorialStep narrated[] = {
+        { "row", "// a point", "glPointSize(1)", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, "// bigger", "glPointSize(2)", TUTORIAL_STEP_REPLACE, "row" },
+        EDIT_END,
+    };
+    ASSERT_TRUE("a target with its own comment is rejected",
+                !edit_entry_valid(narrated, err, sizeof(err)));
+
+    static const TutorialStep missing[] = {
+        EDIT_ROW("glPointSize(1)"),
+        { NULL, "// bigger", "glPointSize(2)", TUTORIAL_STEP_REPLACE, "other" },
+        EDIT_END,
+    };
+    ASSERT_TRUE("an unknown target is rejected",
+                !edit_entry_valid(missing, err, sizeof(err)));
+
+    static const TutorialStep block_target[] = {
+        { "row", NULL, "for(i, 0, 3) {", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "}", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, "// fewer", "glPointSize(2)", TUTORIAL_STEP_REPLACE, "row" },
+        EDIT_END,
+    };
+    ASSERT_TRUE("a block header cannot be edited",
+                !edit_entry_valid(block_target, err, sizeof(err)));
+
+    static const TutorialStep in_block[] = {
+        EDIT_ROW("glPointSize(1)"),
+        { NULL, NULL, "for(i, 0, 3) {", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, "// bigger", "glPointSize(2)", TUTORIAL_STEP_REPLACE, "row" },
+        { NULL, NULL, "}", TUTORIAL_STEP_APPEND, NULL },
+        EDIT_END,
+    };
+    ASSERT_TRUE("an edit inside an open block is rejected",
+                !edit_entry_valid(in_block, err, sizeof(err)));
+#undef EDIT_ROW
+}
+
+/* A local is accepted exactly where its row cannot be hoisted away from the
+ * cursor: at the top of a function body. */
+static void test_validate_local_declaration_steps(void) {
+    char err[160];
+
+    static const TutorialStep local_first[] = {
+        { NULL, NULL, "bar(h) {", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, "// a local", "float mid", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "float low, high", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "mid = h * 0.5", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "}", TUTORIAL_STEP_APPEND, NULL },
+        EDIT_END,
+    };
+    ASSERT_TRUE("locals at the top of a function body validate",
+                edit_entry_valid(local_first, err, sizeof(err)));
+
+    static const TutorialStep local_late[] = {
+        { NULL, NULL, "bar(h) {", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "glPointSize(h)", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "float mid", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "}", TUTORIAL_STEP_APPEND, NULL },
+        EDIT_END,
+    };
+    ASSERT_TRUE("a local below another command is rejected",
+                !edit_entry_valid(local_late, err, sizeof(err)));
+
+    static const TutorialStep local_after[] = {
+        { NULL, NULL, "bar(h) {", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "}", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "float mid", TUTORIAL_STEP_APPEND, NULL },
+        EDIT_END,
+    };
+    ASSERT_TRUE("a declaration after the body is rejected",
+                !edit_entry_valid(local_after, err, sizeof(err)));
+
+    static const TutorialStep local_init[] = {
+        { NULL, NULL, "bar(h) {", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "float mid = 1", TUTORIAL_STEP_APPEND, NULL },
+        { NULL, NULL, "}", TUTORIAL_STEP_APPEND, NULL },
+        EDIT_END,
+    };
+    ASSERT_TRUE("a local with an initializer is rejected",
+                !edit_entry_valid(local_init, err, sizeof(err)));
+#undef EDIT_END
+}
+
+/* The local lands directly under its own instruction, inside the body. */
+static void test_local_declaration_step_commits_in_place(void) {
+    int idx = find_tutorial_idx("Function Locals & Return");
+    ASSERT_TRUE("Function Locals & Return is in the catalog", idx >= 0);
+    if (idx < 0)
+        return;
+    reset_fixture();
+    tutorial_start(idx);
+    int guard = 0;
+    while (tutorial_active() && guard++ < 8) {
+        const char *expected = tutorial_current_expected_text();
+        if (expected && strcmp(expected, "float mid") == 0)
+            break;
+        if (!phase_c_complete_current_step())
+            break;
+    }
+    int row = tutorial_expected_commit_line();
+    ASSERT_TRUE("walk reaches the declaration", row > 0);
+    ASSERT_TRUE("the declaration commits", phase_c_complete_current_step());
+    ASSERT_TRUE("the declaration stayed at the cursor's row",
+                strstr(source_text_line(source_document_view(), row),
+                       "float mid") != NULL);
+    ASSERT_INT("it is a local, not a predefined variable",
+               repl_eval_find_predef_var_idx("mid"), -1);
+    tutorial_stop();
 }
 
 /* Block-step adversarial runtime coverage. The full walk above proves every
@@ -5249,6 +5522,12 @@ int main(void) {
     test_expected_shape_classifier();
     test_validate_accepts_balanced_block_steps();
     test_validate_block_step_rules();
+    test_edit_step_parks_in_the_row_it_names();
+    test_edit_step_commit_rewrites_the_row();
+    test_edit_step_opens_a_locked_row();
+    test_validate_edit_step_rules();
+    test_validate_local_declaration_steps();
+    test_local_declaration_step_commits_in_place();
     /* Post-tutorial scene promotion lifecycle. */
     test_active_tutorial_does_not_promote();
     test_completion_establishes_tutorial_origin();

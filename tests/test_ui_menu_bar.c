@@ -1060,10 +1060,15 @@ static void test_tutorial_submenu_with_stubs(void) {
     gl_stub_counts_reset();
     ui_menu_bar_render_example_dropdown(&snap);
     hover_raster_calls = gl_stub_counts[GL_STUB_glRasterPos2f];
+    /* The first tag is All, which outgrows a 600px window: only the rows
+     * that fit are drawn, and the wheel reaches the rest. */
+    int tutorial_count = repl_tutorial_count_for_tag(tag_idx);
+    int visible_rows = (sh - 2 * DROPDOWN_PAD_Y) / LINE_H;
+    int drawn_rows = tutorial_count < visible_rows ? tutorial_count
+                                                   : visible_rows;
     ASSERT_TRUE("Tutorial tag hover renders submenu rows",
                 hover_raster_calls >=
-                base_raster_calls +
-                (unsigned long long)repl_tutorial_count_for_tag(tag_idx));
+                base_raster_calls + (unsigned long long)drawn_rows);
 
     snap.pointer.mouse_x = sub_mx;
     snap.pointer.mouse_y = sub_my;
@@ -1073,6 +1078,16 @@ static void test_tutorial_submenu_with_stubs(void) {
     ui_menu_bar_render_example_dropdown(&snap);
     ASSERT_TRUE("Tutorial submenu active tutorial render path draws",
                 gl_stub_counts[GL_STUB_glRasterPos2f] > 0);
+
+    ASSERT_INT_EQ("wheel over the Tutorial submenu is consumed",
+                  ui_menu_bar_handle_wheel_scroll(test_menu_bar_view(),
+                                                  sub_mx, sub_my, 1000), 1);
+    ASSERT_TRUE("point on the bottom Tutorial row",
+                submenu_row_point(sx, sy, sw, sh, visible_rows - 1,
+                                  &sub_mx, &sub_my));
+    hit = ui_menu_bar_hit_test(test_menu_bar_view(), sub_mx, sub_my);
+    ASSERT_INT_EQ("scrolling reaches the last tutorial", hit.item_idx,
+                  repl_tutorial_index_for_tag(tag_idx, tutorial_count - 1));
 }
 
 /* Audit #3 (Bug, fd70b4e) regression: ui_menu_bar_render_example_dropdown

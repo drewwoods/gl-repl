@@ -2195,8 +2195,10 @@ static void glr_ctrl_populate_numeric_swatch(UiRenderSnapshot *snap) {
     if (editor_state_autocomplete()->match_count > 0) return;
     if (editor_inline_rename_active()) return;
     /* Pure predicate on purpose - this runs every frame, and the
-     * status-setting twin would stomp the active step's message. */
-    if (tutorial_step_rejects_commit()) return;
+     * status-setting twin would stomp the active step's message. An edit
+     * step waits for one exact line, which a stepped value never commits
+     * (route_numeric_swatch_hit refuses it), so hide the control there. */
+    if (tutorial_step_rejects_commit() || tutorial_step_replaces_line()) return;
 
     d = repl_eval_numeric_arg_at_cursor(in.input, in.cursor_pos);
     if (!d.found) return;

@@ -177,6 +177,10 @@ void                 tutorial_cancel_pending(void);
 /* Lock/source guards used by the editor/commit path. The pure fade math
  * over TutorialFadeView lives in tutorial_animation.{c,h}. */
 int                  tutorial_line_is_locked(int line_idx);
+/* Is the active step waiting for an existing row to be rewritten in place
+ * (TUTORIAL_STEP_REPLACE)? Its expected_commit_line then names a row that is
+ * already there, so the editor overwrites it instead of inserting. */
+int                  tutorial_step_replaces_line(void);
 int                  tutorial_guard_source_change(int pos, int delete_count,
                                                   int insert_count);
 TutorialMatchResult  tutorial_match(const char *expected, const char *got);
