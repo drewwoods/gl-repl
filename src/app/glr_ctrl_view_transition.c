@@ -51,6 +51,27 @@ void glr_ctrl_sync_camera_control_mode(void) {
                                 : GLR_CAMERA_CONTROL_3D);
 }
 
+/* Ease to the face-on 2D pose, keeping `cam`'s zoom and in-plane pan. */
+static void glr_ctrl_ease_camera_flat(const GlrCameraState *cam) {
+    glr_camera_ease_to(0.0f, 0.0f, cam->dist, cam->tx, cam->ty, 0.0f);
+    /* Use a faster decay for this leg only - the orbit flattening
+     * shouldn't drag the projection blend that follows it. The override
+     * is reset by the next glr_camera_ease_to call (drag, scene load,
+     * etc.), so non-view-mode eases keep the global default. */
+    glr_camera_set_target_decay(GLR_VIEW_CAMERA_TO_2D_DECAY);
+    g_view_xn_phase = GLR_VIEW_XN_CAMERA_TO_2D;
+}
+
+/* In 2D, but the camera is heading for (or sitting at) a tilted pose. */
+static int glr_ctrl_camera_needs_flattening(void) {
+    GlrCameraState cam;
+
+    if (!g_view_mode_target_ortho)
+        return 0;
+    cam = glr_camera_destination();
+    return cam.rx != 0.0f || cam.ry != 0.0f || cam.tz != 0.0f;
+}
+
 static void glr_ctrl_start_camera_to_2d(void) {
     /* Use the ease *destination*, not the live pose: an example load one
      * frame earlier may have issued an ease_to toward its `// camera` block
@@ -66,13 +87,7 @@ static void glr_ctrl_start_camera_to_2d(void) {
      * on the next return to 3D. */
     g_saved_3d_camera = cam;
     g_saved_3d_camera_valid = 1;
-    glr_camera_ease_to(0.0f, 0.0f, cam.dist, cam.tx, cam.ty, 0.0f);
-    /* Use a faster decay for this leg only - the orbit flattening
-     * shouldn't drag the projection blend that follows it. The override
-     * is reset by the next glr_camera_ease_to call (drag, scene load,
-     * etc.), so non-view-mode eases keep the global default. */
-    glr_camera_set_target_decay(GLR_VIEW_CAMERA_TO_2D_DECAY);
-    g_view_xn_phase = GLR_VIEW_XN_CAMERA_TO_2D;
+    glr_ctrl_ease_camera_flat(&cam);
 }
 
 static void glr_ctrl_start_camera_to_3d(void) {
@@ -173,6 +188,16 @@ void glr_ctrl_tick_view_transition(float dt) {
 
     glr_ctrl_handle_view_mode_target_change();
 
+    /* The 3D->2D edge above is not the only way to a tilted camera: anything
+     * that eases to a 3D pose while 2D is already on (the next 2D tutorial's
+     * camera reset, Reset camera) produces no edge. Flatten those too. The
+     * saved 3D pose is left alone - whoever moved the camera reports it
+     * through glr_ctrl_view_record_external_3d_pose. */
+    if (glr_ctrl_camera_needs_flattening()) {
+        GlrCameraState cam = glr_camera_destination();
+        glr_ctrl_ease_camera_flat(&cam);
+    }
+
     for (guard = 0; guard < 2; guard++) {
         int phase_changed_without_work = 0;
 
@@ -217,7 +242,8 @@ void glr_ctrl_tick_view_transition(float dt) {
 int glr_ctrl_view_transition_active(void) {
     int target_ortho = glr_state_presentation().ortho_mode ? 1 : 0;
     return target_ortho != g_view_mode_target_ortho ||
-           g_view_xn_phase != GLR_VIEW_XN_IDLE;
+           g_view_xn_phase != GLR_VIEW_XN_IDLE ||
+           glr_ctrl_camera_needs_flattening();
 }
 
 void glr_ctrl_view_transition_finish_reconstruction(void) {

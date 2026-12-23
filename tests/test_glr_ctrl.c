@@ -4552,6 +4552,74 @@ static void test_view_mode_restore_honors_pending_camera_reset(void) {
     editor_input_set_modifier_provider_for_test(NULL);
 }
 
+/* Tick until neither the camera nor the 2D/3D transition is still moving. */
+static void tick_until_camera_and_view_settled(void) {
+    for (int i = 0; i < 600; i++) {
+        glr_ctrl_tick();
+        glr_ctrl_display_frame();
+        if (!glr_camera_target_active() && !glr_ctrl_view_transition_active())
+            return;
+    }
+}
+
+/* The 2D view is face-on whatever moved the camera. Flattening used to hang
+ * off the 3D->2D edge alone, so an ease issued while 2D was already on - the
+ * next 2D tutorial's camera reset, or Reset camera - left it tilted. */
+static void test_2d_view_stays_face_on(void) {
+    static const int order[] = { 0, 1, 0 };
+    GlrCameraState cam;
+
+    printf("--- imrepl_ctrl 2d view stays face-on ---\n");
+    prepare_display_fixture();
+    replay_state_mut()->active = 0;
+    replay_state_mut()->state = REPLAY_OFF;
+    glr_ctrl_display_frame();
+
+    for (int i = 0; i < 3; i++) {
+        tutorial_start(order[i]);
+        ASSERT_INT("precondition: the tutorial opens in 2D",
+                   glr_state_presentation().ortho_mode, RENDER3D_VIEW_2D);
+        tick_until_camera_and_view_settled();
+        cam = glr_camera();
+        ASSERT_FLOAT("2D tutorial is face-on: rx", cam.rx, 0.0f);
+        ASSERT_FLOAT("2D tutorial is face-on: ry", cam.ry, 0.0f);
+        ASSERT_FLOAT("2D tutorial keeps the tutorial distance", cam.dist,
+                     CFG_DEFAULT_TUTORIAL_CAMERA_DIST);
+    }
+
+    editor_input_set_modifier_provider_for_test(simulated_mods_provider);
+    g_simulated_mods = GLUT_ACTIVE_SHIFT;
+    glr_ctrl_keyboard(KEY_CTRL_C, 0, 0);
+    tick_until_camera_and_view_settled();
+    cam = glr_camera();
+    ASSERT_FLOAT("Reset camera stays face-on in 2D: rx", cam.rx, 0.0f);
+    ASSERT_FLOAT("Reset camera stays face-on in 2D: ry", cam.ry, 0.0f);
+
+    /* Flattening must not cost the orbit that 3D returns to. */
+    glr_ctrl_keyboard(KEY_CTRL_V, 0, 0);
+    tick_until_camera_and_view_settled();
+    cam = glr_camera();
+    ASSERT_TRUE("3D returns to the default orbit",
+                fabsf(cam.rx - 20.0f) < 0.05f && fabsf(cam.ry - 30.0f) < 0.05f);
+
+    /* An orbit the user left behind in 3D must not leak through a 2D lesson
+     * into the next 3D one, which resets the camera to its own pose. */
+    glr_camera_set_orbit(50.0f, 75.0f);
+    glr_ctrl_keyboard(KEY_CTRL_V, 0, 0);
+    tick_until_camera_and_view_settled();
+    tutorial_start(2);
+    ASSERT_INT("precondition: the next tutorial opens in 3D",
+               glr_state_presentation().ortho_mode, RENDER3D_VIEW_3D);
+    tick_until_camera_and_view_settled();
+    cam = glr_camera();
+    ASSERT_TRUE("3D tutorial opens at the default orbit",
+                fabsf(cam.rx - 20.0f) < 0.05f && fabsf(cam.ry - 30.0f) < 0.05f);
+
+    g_simulated_mods = 0;
+    editor_input_set_modifier_provider_for_test(NULL);
+    tutorial_teardown();
+}
+
 /* A file loaded from disk carries its authored `// camera` block just like a
  * built-in example does, so "Reset camera" (Ctrl+Shift+C) must return to that
  * pose - not to the global built-in defaults. Import streams the block through
@@ -9141,6 +9209,7 @@ int main(void) {
     test_projection_toggle_free_camera();
     test_view_mode_2d_honors_pending_camera_ease();
     test_view_mode_restore_honors_pending_camera_reset();
+    test_2d_view_stays_face_on();
     test_import_camera_block_becomes_scene_default();
     test_import_without_camera_block_keeps_global_default();
     test_new_scene_from_2d_pose_does_not_poison_reset();

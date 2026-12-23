@@ -3794,6 +3794,9 @@ static void glr_ctrl_reset_tutorial_chrome(void) {
         GlrCameraState d = glr_camera_destination();
         glr_camera_ease_to(d.rx, d.ry, CFG_DEFAULT_TUTORIAL_CAMERA_DIST,
                            d.tx, d.ty, d.tz);
+        /* Coming from 2D, the switch to 3D restores the saved orbit, not
+         * this ease, so the saved one has to be the tutorial's too. */
+        glr_ctrl_view_record_external_3d_pose(d.rx, d.ry, d.tz);
     }
 }
 
