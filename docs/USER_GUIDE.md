@@ -200,21 +200,34 @@ does not.
 
 ## Tutorials
 
-The **Tutorials** menu offers guided, step-by-step lessons rendered directly
-in the code panel - instruction comments appear with a typewriter reveal, and
-each step either asks you to type a command (autocomplete ghost text shows
-the expected call), acknowledge a short note, change a setting, or drag a
-variable slider to a target.
+The **Tutorials** menu offers guided, step-by-step lessons that run in the code
+panel. Each instruction types itself in as a comment, and the lesson waits for
+you to do one of four things:
 
-Run `./gl-repl --list-tutorials` to print the catalog, or start one directly
-with `./gl-repl --tutorial "First Triangle"` (a 1-based index also works).
+- **Type a command.** Ghost text shows the expected call; **Tab** fills it in
+  and **`;`** commits it.
+- **Read a note**, then press **Enter**, **Tab** or **Space** to continue.
+- **Change a setting** with the key the instruction names.
+- **Set a variable**, by dragging its slider or typing the assignment.
 
-- Tutorials are grouped by tag (hover a tag row for its flyout); flyouts
-  group entries under difficulty subheadings.
-- While a tutorial is active, the menu gains **Restart Tutorial** and
-  **Exit Tutorial** entries.
-- Instruction lines are locked - the tutorial guards them against edits
-  until you finish or exit.
+Pick a lesson from the menu, where they are grouped by topic and then by
+difficulty, or step through the catalog with **F11** / **Shift+F11**. While a
+lesson is running, the **&lt; Prev** / **Next &gt;** buttons step it too. From the
+command line:
+
+```bash
+./gl-repl --list-tutorials
+./gl-repl --tutorial "First Triangle"   # a 1-based index also works
+```
+
+While a lesson runs, its instruction and setup lines are locked, and the menu
+gains **Restart Tutorial** and **Exit Tutorial**. When it ends, whether you
+finished or exited, the program stays on screen. Your first edit turns it into
+a [user scene](#scenes--workspaces) you can keep; loading something else
+discards it and puts back the settings the lesson changed.
+
+The built-in lessons, in order:
+
 - **Beginner:** *First Triangle*, *Color & Transform*, *Points & Lines*,
   *GLUT Solids Tour*, *Scene Chrome & Overlays*, *First Animation*,
   *Expressions & Motion*, *Variable Slider*, and *First Loop*.
@@ -226,6 +239,9 @@ with `./gl-repl --tutorial "First Triangle"` (a 1-based index also works).
   *Keeping Your Work*.
 - **Advanced:** *Functions*, *If & Conditionals*, *Scratch Arrays*, and
   *Loops Beyond the Ring*.
+
+For longer written explanations of the same ground, see
+[`TUTORIAL.md`](TUTORIAL.md).
 
 ---
 
