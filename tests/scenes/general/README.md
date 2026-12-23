@@ -93,6 +93,7 @@ Like [`tests/scenes/stress/`](../stress/README.md), this corpus can be loaded dy
 | `clear-depth-three-ways.glr` | General, ClearDepth, DepthFunc, State, 3D | The same solids after three `glClearDepth` values: 1 with `GL_LESS`, 0 with `GL_GREATER` (farthest surface wins), and a moving value that acts as a plane facing the screen. |
 | `slide-rule-log-scales.glr` | General, 2D, Math, Lines, Labels | A slide rule multiplies two numbers by adding lengths: `log` places the C and D ticks, `ln` the Ln scale, `rem` picks the tick heights, and `console()` checks the reading. |
 | `slider-crank-inline-four.glr` | 3D, Hierarchical, Kinematics, Animation | A four-cylinder engine firing 1-3-4-2 from one scratch-array table. Two `// @plot` rows open the value plot on piston travel against a plain cosine. Drum caps use `GL_POLYGON`. |
+| `ridgeline-waterfall-plot.glr` | General, 2D, Lines, Math, Animation | A compact ridgeline plot: 24 rows of one moving curve, each a moment older than the one in front. Every row fills with the background color before its line is drawn, so near ridges hide far ones. |
 
 
 ## How to Run & Validate
@@ -190,4 +191,5 @@ Like [`tests/scenes/stress/`](../stress/README.md), this corpus can be loaded dy
 ./gl-repl tests/scenes/general/clear-depth-three-ways.glr
 ./gl-repl tests/scenes/general/slide-rule-log-scales.glr
 ./gl-repl tests/scenes/general/slider-crank-inline-four.glr
+./gl-repl tests/scenes/general/ridgeline-waterfall-plot.glr
 ```

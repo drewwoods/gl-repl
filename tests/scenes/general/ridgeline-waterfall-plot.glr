@@ -1,0 +1,65 @@
+// @cfg grid = GRID_THEME_OFF
+// @cfg axes = AXES_THEME_OFF
+// @cfg view_mode = RENDER3D_VIEW_2D
+// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF
+// @cfg vertex_points = 0
+// @cfg vertex_outlines = 0
+// @cfg polygon_highlight = 0
+// A ridgeline plot of one moving curve. Each row is the curve a moment
+// earlier than the row in front of it. Rows are drawn back to front, and each
+// fills its area with the background color, so near ridges hide far ones.
+static float height = 0.9; // @tune height of a peak
+static float rate = 4; // @tune new rows per second
+static float v; // the curve's value, set by curve()
+
+// Two wandering peaks and some noise, for i from -24 to 24 in row s.
+curve(i, s) {
+  v = pow(2, -pow(i/5 - 2.2*sin(0.11*s), 2)) + 0.6*pow(2, -pow(i/3 - 5*cos(0.07*s), 2)) + 0.15*rand(i, s)*pow(2, -i*i/150);
+}
+
+// u places the row, from 0 at the front to 1 at the back.
+ridge(u, s) {
+  float wide, base, show;
+  wide = lerp(3.1, 2.2, u)/24;
+  base = lerp(-1.6, 1.1, u);
+  show = smoothstep(0, 0.2, u)*smoothstep(1, 0.7, u);
+  glColor3f(0.05, 0.06, 0.08);
+  glBegin(GL_QUAD_STRIP);
+    for(i, -24, 25) {
+      curve(i, s);
+      glVertex2f(wide*i, base);
+      glVertex2f(wide*i, base + height*show*v);
+    }
+  glEnd();
+  glBegin(GL_LINE_STRIP);
+    for(i, -24, 25) {
+      curve(i, s);
+      glColor4f(lerp(0.55, 1, v), lerp(0.3, 0.85, v), lerp(1, 0.15, v), show);
+      glVertex2f(wide*i, base + height*show*v);
+    }
+  glEnd();
+}
+display() {
+  glTranslatef(0.0000f, 0.0000f, -6.0000f);   // @camera dist
+  glRotatef(0.0000f, 1.0f, 0.0f, 0.0f);   // @camera rx
+  glRotatef(0.0000f, 0.0f, 1.0f, 0.0f);   // @camera ry
+  glTranslatef(0.0000f, 0.0000f, 0.0000f);   // @camera pan
+
+  glClearColor(0.05, 0.06, 0.08, 1);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glEnable(GL_LINE_SMOOTH);
+  glLineWidth(1.8);
+
+  // Rows slide back by the fraction, then take the next row's place.
+  for(k, 23, -1, -1) {
+    ridge((k + fmod(rate*t, 1))/24, floor(rate*t) - k);
+  }
+
+  glColor3f(0.92, 0.95, 0.98);
+  glRasterPos3f(-3.7, -1.65, 0);
+  label("now");
+  glRasterPos3f(-3.1, 1.05, 0);
+  label("-%f s", 24/rate);
+}
