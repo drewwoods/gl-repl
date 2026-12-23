@@ -232,9 +232,10 @@ The built-in lessons, in order:
   *GLUT Solids Tour*, *Scene Chrome & Overlays*, *First Animation*,
   *Expressions & Motion*, *Variable Slider*, and *First Loop*.
 - **Intermediate:** *Lighting Basics*, *Normals*, *Flat & Smooth Shading*,
-  *Materials & Shininess*, *Culling & Winding*, *Two-Sided Lighting*,
-  *Color Interpolation*, *Blending & Transparency*, *Depth Mask & Draw Order*,
-  *Fog*, *Clip Planes*, *Line Stipple*, *Bitmap Text*, *Console Output*,
+  *Materials & Shininess*, *Culling & Winding*, *Wireframe & Polygon Offset*,
+  *Two-Sided Lighting*, *Color Interpolation*, *Blending & Transparency*,
+  *Depth Mask & Draw Order*, *Fog*, *Clip Planes*, *Stencil Masks*,
+  *Line Stipple*, *Bitmap Text*, *Console Output*,
   *Transform Stacks & Hierarchy*, *Watching a Program Run*, and
   *Keeping Your Work*.
 - **Advanced:** *Functions*, *If & Conditionals*, *Scratch Arrays*, and

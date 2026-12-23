@@ -270,9 +270,10 @@ pattern covered in [Working without state](#working-without-state).
 `atan2(y, x)` is the inverse of the polar pair: it returns the angle in
 `[-PI, PI]` from the +X axis to `(x, y)`, using both signs to pick the right
 quadrant (unlike a plain `y/x` ratio). It is how a shape turns to face
-something - `glRotatef(atan2(tz, tx) * 180 / PI, 0, 1, 0)` aims the local +X
-axis at the target `(tx, tz)`, and `atan2` of a vertex's own coordinates
-recovers the polar angle a ring was built from. Plain `atan(x)` takes a slope
+something - `glRotatef(atan2(-tz, tx) * 180 / PI, 0, 1, 0)` aims the local +X
+axis at the target `(tx, tz)`. The minus sign is there because a positive turn
+about Y carries +X toward -Z. `atan2` of a vertex's own coordinates recovers
+the polar angle a ring was built from. Plain `atan(x)` takes a slope
 instead of a pair, so it can only answer within `(-PI/2, PI/2)` - reach for it
 when you already have a ratio (a tilt from `rise/run`), and for anything built
 from two coordinates prefer `atan2`. `asin` and `acos` invert the other two:

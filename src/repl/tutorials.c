@@ -159,6 +159,21 @@
       .cfg_value = 0, .cfg_value_name = NULL, .var_name = (var), \
       .var_target = (target) }
 
+/* How a REQUIRE_KEY instruction names its key. Browsers keep Ctrl+T, Ctrl+N
+ * and Ctrl+W for themselves - Chrome never even delivers them to the page, and
+ * Ctrl+Shift+W can close the whole window - so on the web build a step bound to
+ * one of those names the Config row instead; choosing it satisfies the same
+ * REQUIRE check. Keys the browser does hand over (Ctrl+R, Ctrl+L, Ctrl+Shift+O)
+ * keep the plain "Press %s". */
+#if defined(__EMSCRIPTEN__)
+#define PRESS_OR_CHOOSE(menu_path) "Choose " menu_path
+#else
+#define PRESS_OR_CHOOSE(menu_path) "Press %s"
+#endif
+#define PRESS_AUTO_TIME PRESS_OR_CHOOSE("Config -> TIME & REPLAY -> Auto time")
+#define PRESS_NORMALS   PRESS_OR_CHOOSE("Config -> OVERLAYS -> Normal vectors")
+#define PRESS_WINDING   PRESS_OR_CHOOSE("Config -> GEOMETRY -> Winding")
+
 /* Sentinel: comment, expected AND cfg_slug all NULL
  * (repl_tutorial_step_is_sentinel). Every real step carries at least one of
  * the three - SET/REQUIRE/NOTE have NULL `expected` but a comment;
@@ -249,6 +264,9 @@ static const TutorialStep g_tutorial_first_triangle_steps[] = {
  * tutorial whose figure gets translated, and at 4 units wide a 2-unit shift
  * barely separated it from the origin - it just read as an oversized quad
  * hanging off to the right. Half the size makes the displacement legible.
+ * glScalef lives here because it is the third basic transform and no other
+ * lesson types it; the uneven factors turn the square into a bar, which also
+ * makes the 30-degree tilt easier to read.
  * Forced 2D so the "rotate around Z, the screen-facing axis" step is true
  * under the shared tutorial pose (yaw 30, pitch 20 would make Z oblique). */
 static const char *const g_tutorial_color_transform_cfg[] = {
@@ -270,7 +288,10 @@ static const TutorialStep g_tutorial_color_transform_steps[] = {
         "// Rotate those local axes 30 degrees around Z, the screen-facing axis.",
         "glRotatef(30, 0, 0, 1)"),
     STEP_APPEND(NULL,
-        "// Open a GL_QUADS batch; the next four corners make one filled square.",
+        "// Scale those axes: 1.5 times longer along X, half as tall along Y.",
+        "glScalef(1.5, 0.5, 1)"),
+    STEP_APPEND(NULL,
+        "// Open a GL_QUADS batch; the next four corners describe a plain 2 x 2 square.",
         "glBegin(GL_QUADS)"),
     STEP_APPEND(NULL,
         "// Give the square its lower-left corner in the transformed space.",
@@ -279,13 +300,13 @@ static const TutorialStep g_tutorial_color_transform_steps[] = {
     STEP_CMD(NULL, "glVertex3f(1, 1, 0)"),
     STEP_CMD(NULL, "glVertex3f(-1, 1, 0)"),
     STEP_APPEND(NULL,
-        "// Close the quad batch to draw the rotated cyan square.",
+        "// Close the quad batch: the square arrives moved, tilted, and stretched into a bar.",
         "glEnd()"),
     STEP_APPEND(NULL,
         "// Restore the saved matrix so future commands are not moved or rotated.",
         "glPopMatrix()"),
     STEP_NOTE(
-        "// Transforms apply in source order: translate, then rotate, so the square turned about its own center."),
+        "// Order matters. Translate then rotate turns the bar about its own center; rotate first and it would swing around the origin."),
     STEP_SENTINEL,
 };
 
@@ -463,7 +484,7 @@ static const TutorialStep g_tutorial_first_animation_steps[] = {
         "// Draw the cone. It stays frozen until you start the t clock.",
         "glutSolidCone(1, 2, 12, 1)"),
     STEP_REQUIRE_KEY(NULL,
-        "// Press %s to start the clock and watch the cone spin.",
+        "// " PRESS_AUTO_TIME " to start the clock and watch the cone spin.",
         "auto_time", 1,
         KM_KEY(GLR_AUTO_TIME), KM_MODS(GLR_AUTO_TIME), 0),
     STEP_NOTE(
@@ -659,7 +680,7 @@ static const TutorialStep g_tutorial_line_stipple_steps[] = {
         "// Thicken the line so the pattern is easy to see.",
         "glLineWidth(2)"),
     STEP_APPEND(NULL,
-        "// Repeat each pattern bit once; 0x00FF supplies the 16-bit mask.",
+        "// Each bit of the 16-bit mask covers one pixel: 1 draws, 0 skips.",
         "glLineStipple(1, 0x00FF)"),
     STEP_APPEND(NULL,
         "// Draw a closed outline whose edges all use the stipple mask.",
@@ -672,7 +693,7 @@ static const TutorialStep g_tutorial_line_stipple_steps[] = {
         "// Close the loop and inspect the repeated dash pattern.",
         "glEnd()"),
     STEP_NOTE(
-        "// The mask is 16 bits: 0x00FF is eight on-bits (dashes); 0xAAAA is alternating bits (dots)."),
+        "// 0x00FF draws dashes (eight on / eight off); 0xAAAA draws dots. A first argument of 2 makes each bit cover two pixels."),
     STEP_SENTINEL,
 };
 
@@ -848,7 +869,7 @@ static const char *const g_tutorial_materials_setup[] = {
 
 static const TutorialStep g_tutorial_materials_steps[] = {
     STEP_APPEND(NULL,
-        "// Set the front face's diffuse response to a warm red.",
+        "// Set the front face's diffuse response to a warm red. C wants an array here; the app wraps your four numbers in one.",
         "glMaterialfv(GL_FRONT, GL_DIFFUSE, 0.8, 0.2, 0.2, 1)"),
     STEP_APPEND(NULL,
         "// Give highlights a bright white specular color.",
@@ -965,13 +986,13 @@ static const TutorialStep g_tutorial_normals_steps[] = {
     STEP_SET_QUIET_SYM("vertex_labels", "OVERLAY_VERTEX_LABEL_OFF"),
     STEP_SET_QUIET_SYM("overlay_scope", "OVERLAY_SCOPE_WHOLE_SCENE"),
     STEP_REQUIRE_KEY(NULL,
-        "// Press %s to draw the normal-vector overlay for every face in the scene.",
+        "// " PRESS_NORMALS " to draw the normal-vector overlay for every face in the scene.",
         "normal_vectors", 1,
         KM_KEY(GLR_NORMAL_VECTORS), KM_MODS(GLR_NORMAL_VECTORS), 0),
     STEP_NOTE(
         "// Same geometry, different normals, different brightness - lighting reads the normal, not the vertices."),
     STEP_NOTE(
-        "// Omit glNormal3f entirely and the Auto-normals setting synthesizes a face normal for you."),
+        "// Leave glNormal3f out and a face keeps whatever normal came before. Config -> GEOMETRY -> Auto-normals can write the missing ones for you."),
     STEP_SENTINEL,
 };
 
@@ -1064,7 +1085,7 @@ static const TutorialStep g_tutorial_two_sided_steps[] = {
         "light_indicators", 1,
         KM_KEY(GLR_LIGHT_INDICATORS), KM_MODS(GLR_LIGHT_INDICATORS), 0),
     STEP_REQUIRE_KEY(NULL,
-        "// The key-light direction looks right; inspect GL's front/back classification. Press %s to show the winding overlay.",
+        "// The key-light direction looks right; inspect GL's front/back classification. " PRESS_WINDING " to show the winding overlay.",
         "winding", 1,
         KM_KEY(GLR_WINDING_VIEW), KM_MODS(GLR_WINDING_VIEW), 0),
     STEP_NOTE(
@@ -1072,7 +1093,7 @@ static const TutorialStep g_tutorial_two_sided_steps[] = {
     STEP_NOTE(
         "// Two-sided lighting reverses the back-face normal to -Z, opposite the key-light direction, so the diffuse term is zero."),
     STEP_REQUIRE_KEY(NULL,
-        "// Press %s to hide the winding overlay.",
+        "// " PRESS_WINDING " to hide the winding overlay.",
         "winding", 0,
         KM_KEY(GLR_WINDING_VIEW), KM_MODS(GLR_WINDING_VIEW), 0),
     STEP_NOTE(
@@ -1126,13 +1147,123 @@ static const TutorialStep g_tutorial_culling_steps[] = {
     STEP_CMD(NULL, "glVertex3f(4, -2, 0)"),
     STEP_CMD(NULL, "glEnd()"),
     STEP_REQUIRE_KEY(NULL,
-        "// Press %s to show the winding-direction overlay.",
+        "// " PRESS_WINDING " to show the winding-direction overlay.",
         "winding", 1,
         KM_KEY(GLR_WINDING_VIEW), KM_MODS(GLR_WINDING_VIEW), 0),
     STEP_NOTE(
         "// Green is front-facing, red is back-facing. The overlay shows the red one even though culling hides it."),
     STEP_NOTE(
         "// Reverse the vertex order or glFrontFace mode to decide which side survives culling."),
+    STEP_SENTINEL,
+};
+
+/* "Wireframe & Polygon Offset" - the classic outlined solid. Like Depth Mask,
+ * it draws the mistake first: the same sphere filled and then as lines sits at
+ * equal depth, so the outline comes out broken, and the two label-targeted
+ * steps repair it above the geometry that is already there. The FILL is what
+ * gets offset (away from the eye) rather than the lines (toward it), because
+ * that leaves the lines at their true depth. Vertex overlays are off: the
+ * app's own outlines would hide the very lines the lesson is about. */
+static const char *const g_tutorial_wireframe_setup[] = {
+    "display() {",
+    "// These locked lines are the minimal lit pipeline from the Lighting Basics tutorial.",
+    "glEnable(GL_DEPTH_TEST)",
+    "glEnable(GL_LIGHTING)",
+    "glEnable(GL_LIGHT0)",
+    "glEnable(GL_COLOR_MATERIAL)",
+    "glColor3f(0.9, 0.6, 0.2)",
+    "}",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_wireframe_steps[] = {
+    STEP_APPEND("fill",
+        "// Draw a filled sphere first.",
+        "glutSolidSphere(1.4, 16, 12)"),
+    STEP_APPEND(NULL,
+        "// Draw polygons as outlines from here on: GL_LINE traces their edges instead of filling them.",
+        "glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)"),
+    STEP_APPEND(NULL,
+        "// Turn lighting off so the lines keep one flat, dark color.",
+        "glDisable(GL_LIGHTING)"),
+    STEP_CMD(NULL, "glColor3f(0.1, 0.1, 0.1)"),
+    STEP_APPEND(NULL,
+        "// Draw the same sphere again, this time as a wireframe.",
+        "glutSolidSphere(1.4, 16, 12)"),
+    STEP_NOTE(
+        "// The outline is patchy: lines and fill share one depth and the depth test picks a winner per pixel (z-fighting)."),
+    STEP_AT(NULL,
+        "// Go back above the filled sphere and let filled polygons shift their depth.",
+        "glEnable(GL_POLYGON_OFFSET_FILL)", "fill"),
+    STEP_AT(NULL,
+        "// Positive values push the fill slightly away from you; the lines stay where they are.",
+        "glPolygonOffset(1, 1)", "fill"),
+    STEP_NOTE(
+        "// Same geometry, clean outline: only the fill's depth moved, not its position."),
+    STEP_APPEND(NULL,
+        "// Go back to filled polygons for whatever is drawn next.",
+        "glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)"),
+    STEP_SENTINEL,
+};
+
+/* "Stencil Masks" - two passes: a hidden sphere stamps 1 into the stencil
+ * buffer, then a teapot wider than it draws only where the 1s are. The stamp
+ * leaves nothing on screen, so the stencil view is switched on for one step to
+ * show it. The web build cannot read the stencil buffer back and refuses that
+ * setting, so the step is native-only; the commands work in both. */
+static const char *const g_tutorial_stencil_setup[] = {
+    "display() {",
+    "// These locked lines are the minimal lit pipeline from the Lighting Basics tutorial.",
+    "glEnable(GL_DEPTH_TEST)",
+    "glEnable(GL_LIGHTING)",
+    "glEnable(GL_LIGHT0)",
+    "glEnable(GL_COLOR_MATERIAL)",
+    "glColor3f(0.8, 0.7, 0.3)",
+    "}",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_stencil_steps[] = {
+    STEP_NOTE(
+        "// The stencil buffer holds one small number per pixel. One pass writes a mask into it; a later pass draws only where it matches."),
+    STEP_APPEND(NULL,
+        "// Start every frame with an empty mask: 0 at every pixel.",
+        "glClear(GL_STENCIL_BUFFER_BIT)"),
+    STEP_CMD(NULL, "glEnable(GL_STENCIL_TEST)"),
+    STEP_APPEND(NULL,
+        "// Pass 1: always pass the test. 1 is the reference value; 0xFF means use all eight bits.",
+        "glStencilFunc(GL_ALWAYS, 1, 0xFF)"),
+    STEP_APPEND(NULL,
+        "// Where a fragment passes, replace the stored number with that reference.",
+        "glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE)"),
+    STEP_APPEND(NULL,
+        "// Hide the mask shape itself: no color writes, no depth writes.",
+        "glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE)"),
+    STEP_CMD(NULL, "glDepthMask(GL_FALSE)"),
+    STEP_APPEND(NULL,
+        "// Draw the mask. Nothing appears, but the pixels it covers now hold 1.",
+        "glutSolidSphere(1, 32, 24)"),
+#if !defined(__EMSCRIPTEN__)
+    STEP_SET(NULL,
+        "// The stencil view tints the pixels that hold a 1. It is an app setting, not part of the program.",
+        "stencil_view", 1),
+    STEP_SET_QUIET("stencil_view", 0),
+#endif
+    STEP_APPEND(NULL,
+        "// Turn color and depth writes back on.",
+        "glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE)"),
+    STEP_CMD(NULL, "glDepthMask(GL_TRUE)"),
+    STEP_APPEND(NULL,
+        "// Pass 2: draw only where the stored number equals 1.",
+        "glStencilFunc(GL_EQUAL, 1, 0xFF)"),
+    STEP_APPEND(NULL,
+        "// Draw a teapot wider than the mask.",
+        "glutSolidTeapot(1)"),
+    STEP_NOTE(
+        "// The spout and handle are cut off at the circle. The mask is made of screen pixels, so it cuts what you see, not the geometry."),
+    STEP_APPEND(NULL,
+        "// Turn the test off so whatever comes next draws everywhere.",
+        "glDisable(GL_STENCIL_TEST)"),
     STEP_SENTINEL,
 };
 
@@ -1282,7 +1413,7 @@ static const char *const g_tutorial_scratch_arrays_setup[] = {
 
 static const TutorialStep g_tutorial_scratch_arrays_steps[] = {
     STEP_NOTE(
-        "// Scratch arrays A, B, and C provide temporary numeric storage without declarations."),
+        "// Scratch arrays A, B, and C hold 16 numbers each and need no declaration."),
     STEP_APPEND(NULL,
         "// Store three heights in the first slots of A.",
         "A[0] = 0"),
@@ -1303,8 +1434,14 @@ static const TutorialStep g_tutorial_scratch_arrays_steps[] = {
     STEP_SENTINEL,
 };
 
-/* Nested loops on a 4x4 grid, with continue skipping the diagonal and
- * break cutting the inner walk short. Yaw 0 so the grid reads square.
+/* Nested loops on a 5x5 grid, with continue skipping the diagonal and break
+ * cutting each column short. The numbers matter: a 4x4 grid stopped at
+ * `i + j > 4` drew exactly the same cubes with `continue` in place of `break`,
+ * so the lesson could not show what break adds. Testing `==` for one cell per
+ * column makes the difference the picture: continue would leave a one-cell hole,
+ * break takes everything above it too. 5 is odd, so that cell is never on the
+ * i == j diagonal, where continue would skip the test. Yaw 0 so the grid reads
+ * square.
  * Function Scope & Locals is the other Tier 2 language lesson; it is
  * not here because COMMAND steps cannot carry a `float` declaration
  * (the validator rejects them - decls relocate). */
@@ -1322,30 +1459,30 @@ static const TutorialStep g_tutorial_nested_loops_steps[] = {
     STEP_NOTE(
         "// Nested loops walk a grid. break leaves the innermost loop; continue skips the rest of this iteration."),
     STEP_APPEND(NULL,
-        "// Outer index i walks 0 through 3.",
-        "for(i, 0, 4) {"),
+        "// Outer index i walks five columns, 0 through 4.",
+        "for(i, 0, 5) {"),
     STEP_APPEND(NULL,
-        "// Inner index j walks 0 through 3 for each i.",
-        "for(j, 0, 4) {"),
+        "// Inner index j climbs 0 through 4 in each column.",
+        "for(j, 0, 5) {"),
     STEP_APPEND(NULL,
-        "// Skip the diagonal so i == j leaves a hole.",
+        "// Skip the diagonal: continue leaves a one-cell hole and the column carries on.",
         "if(i == j) {"),
     STEP_CMD(NULL, "continue"),
     STEP_CMD(NULL, "}"),
     STEP_APPEND(NULL,
-        "// Stop this inner walk once i + j is past 4.",
-        "if(i + j > 4) {"),
+        "// Stop the column at the cell where i + j is 5: break drops everything above it too.",
+        "if(i + j == 5) {"),
     STEP_CMD(NULL, "break"),
     STEP_CMD(NULL, "}"),
     STEP_CMD(NULL, "glPushMatrix()"),
-    STEP_CMD(NULL, "glTranslatef((i - 1.5) * 1.5, (j - 1.5) * 1.5, 0)"),
+    STEP_CMD(NULL, "glTranslatef((i - 2) * 1.2, (j - 2) * 1.2, 0)"),
     STEP_CMD(NULL, "glutSolidCube(0.7)"),
     STEP_CMD(NULL, "glPopMatrix()"),
     STEP_APPEND(NULL,
         "// Close the inner loop.",
         "}"),
     STEP_APPEND(NULL,
-        "// Close the outer loop to reveal the filtered grid.",
+        "// Close the outer loop: one-cell holes on the diagonal, and a staircase where break cut the columns.",
         "}"),
     STEP_NOTE(
         "// break and continue always name the innermost enclosing loop in the same function body."),
@@ -1447,9 +1584,15 @@ static const TutorialStep g_tutorial_transform_stacks_steps[] = {
     STEP_SENTINEL,
 };
 
-/* A ring of cubes with a per-iteration assignment so replay has both
- * several draw calls and a value to annotate. auto_time is off: the
- * geometry is still while the learner steps the program counter. */
+/* A ring of cubes whose angle goes through a scratch cell, so replay has both
+ * several draw calls and a value worth annotating (`A[0] = 2 * 45 = 90`; a bare
+ * `A[0] = i` read `= 2 = 2`). auto_time is off: the geometry is still while the
+ * learner steps the program counter.
+ *
+ * Starting replay is the LAST step because replay owns the keyboard while it
+ * runs - Enter would cancel it instead of acknowledging a NOTE - so the keys
+ * the learner needs next are in that step's own instruction, which stays on
+ * screen after the lesson completes. */
 static const char *const g_tutorial_replay_cfg[] = {
     "// @cfg auto_time = 0",
     NULL,
@@ -1462,22 +1605,20 @@ static const TutorialStep g_tutorial_replay_steps[] = {
         "// Repeat the body eight times with i taking values 0 through 7.",
         "for(i, 0, 8) {"),
     STEP_CMD(NULL, "glPushMatrix()"),
-    STEP_CMD(NULL, "glRotatef(i * 45, 0, 0, 1)"),
-    STEP_CMD(NULL, "glTranslatef(2, 0, 0)"),
     STEP_APPEND(NULL,
-        "// Record this iteration so replay can annotate the live value.",
-        "A[0] = i"),
+        "// Keep this cube's angle in A[0]; replay prints an assignment's value beside its row.",
+        "A[0] = i * 45"),
+    STEP_CMD(NULL, "glRotatef(A[0], 0, 0, 1)"),
+    STEP_CMD(NULL, "glTranslatef(2, 0, 0)"),
     STEP_CMD(NULL, "glutSolidCube(0.6)"),
     STEP_CMD(NULL, "glPopMatrix()"),
     STEP_APPEND(NULL,
         "// Close the loop to reveal a ring of eight cubes.",
         "}"),
     STEP_NOTE(
-        "// Left and Right step the program counter. Assignment annotations show the live value at that step."),
-    STEP_NOTE(
-        "// Right-click an assignment row to plot its values over time."),
+        "// Right-click the A[0] row to plot its values: inside a loop, one point per iteration."),
     STEP_REQUIRE_KEY(NULL,
-        "// Press %s to start replay. The highlighted row is the command that just ran.",
+        "// Press %s to start replay. Space pauses it; Left / Right step. The highlighted row is the command that just ran.",
         "replay", 1,
         KM_KEY(GLR_REPLAY), KM_MODS(GLR_REPLAY), 0),
     STEP_SENTINEL,
@@ -1641,6 +1782,14 @@ static const TutorialEntry g_tutorials[] = {
         .subheading = "Intermediate",
     },
     {
+        .name       = "Wireframe & Polygon Offset",
+        .steps      = g_tutorial_wireframe_steps,
+        .setup      = g_tutorial_wireframe_setup,
+        .cfg        = g_tutorial_dense_solid_cfg,
+        .tag_names  = (const char *const []){ "Geometry", NULL },
+        .subheading = "Intermediate",
+    },
+    {
         .name       = "Two-Sided Lighting",
         .steps      = g_tutorial_two_sided_steps,
         .setup      = g_tutorial_two_sided_setup,
@@ -1681,6 +1830,14 @@ static const TutorialEntry g_tutorials[] = {
     {
         .name       = "Clip Planes",
         .steps      = g_tutorial_clip_planes_steps,
+        .cfg        = g_tutorial_dense_solid_cfg,
+        .tag_names  = (const char *const []){ "Effects", NULL },
+        .subheading = "Intermediate",
+    },
+    {
+        .name       = "Stencil Masks",
+        .steps      = g_tutorial_stencil_steps,
+        .setup      = g_tutorial_stencil_setup,
         .cfg        = g_tutorial_dense_solid_cfg,
         .tag_names  = (const char *const []){ "Effects", NULL },
         .subheading = "Intermediate",

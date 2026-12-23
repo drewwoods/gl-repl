@@ -248,7 +248,7 @@ static void test_start_resets_view_to_tutorial_defaults(void) {
 
 static void test_catalog_includes_color_transform_tutorial(void) {
     /* "Color & Transform" exercises push/pop matrix, color, translate,
-     * rotate and quads - a richer set of GL commands than the starter
+     * rotate, scale and quads - a richer set of GL commands than the starter
      * "First Triangle". Pin both tutorials in the catalog so a future
      * catalog rewrite has to keep them. */
     ASSERT_TRUE("at least two starter tutorials available",
@@ -257,14 +257,14 @@ static void test_catalog_includes_color_transform_tutorial(void) {
                repl_tutorial_name(0), "First Triangle");
     ASSERT_STR("second tutorial is Color & Transform",
                repl_tutorial_name(1), "Color & Transform");
-    ASSERT_INT("color-transform tutorial has 12 steps",
-               repl_tutorial_step_count(1), 12);
+    ASSERT_INT("color-transform tutorial has 13 steps",
+               repl_tutorial_step_count(1), 13);
     ASSERT_STR("color-transform first expected command",
                repl_tutorial_step_expected(1, 0), "glPushMatrix()");
     ASSERT_STR("color-transform last command is glPopMatrix",
-               repl_tutorial_step_expected(1, 10), "glPopMatrix()");
+               repl_tutorial_step_expected(1, 11), "glPopMatrix()");
     ASSERT_INT("color-transform closes with a takeaway NOTE",
-               (int)repl_tutorial_step_kind(1, 11),
+               (int)repl_tutorial_step_kind(1, 12),
                (int)TUTORIAL_STEP_KIND_NOTE);
 }
 
@@ -1235,6 +1235,8 @@ static void test_catalog_cfg_lines(void) {
                      strcmp(name, "Lighting Basics") == 0 ||
                      strcmp(name, "Depth Mask & Draw Order") == 0 ||
                      strcmp(name, "Clip Planes") == 0 ||
+                     strcmp(name, "Wireframe & Polygon Offset") == 0 ||
+                     strcmp(name, "Stencil Masks") == 0 ||
                      strcmp(name, "Materials & Shininess") == 0 ||
                      strcmp(name, "Flat & Smooth Shading") == 0 ||
                      /* Two-Sided Lighting pins the DEFAULT theme: its key
@@ -2506,6 +2508,8 @@ static void test_phase_c_catalog_full_walk(void) {
         "Depth Mask & Draw Order",
         "Fog",
         "Clip Planes",
+        "Wireframe & Polygon Offset",
+        "Stencil Masks",
         "Materials & Shininess",
         "Flat & Smooth Shading",
         "Normals",
@@ -2523,11 +2527,11 @@ static void test_phase_c_catalog_full_walk(void) {
         "Loops Beyond the Ring",
     };
 
-    /* 30 shipped entries: Depth Test Triangle retired, plus Tier 1,
-     * Loops Beyond the Ring, and Console Output. Function Scope is
-     * blocked (no float decls). */
-    ASSERT_INT("catalog contains 30 tutorials",
-               repl_tutorial_count(), 30);
+    /* 32 shipped entries: Depth Test Triangle retired, plus Tier 1,
+     * Loops Beyond the Ring, Console Output, Wireframe & Polygon Offset
+     * and Stencil Masks. Function Scope is blocked (no float decls). */
+    ASSERT_INT("catalog contains 32 tutorials",
+               repl_tutorial_count(), 32);
 
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         char label[160];

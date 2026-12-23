@@ -548,8 +548,8 @@ static const ReplFuncCompletion k_func_completions[] = {
         REPL_HELP_GROUP_MATH },
     { "atan2(",              "atan2(y, x)",                                              2, { "y", "x" },
         "Angle in radians from +X to the point (x, y), in [-PI, PI].\n"
-        "The way to recover a heading from coordinates: atan2(tz, tx) aims "
-        "at a target, atan2(y, x) is the polar angle of a vertex.",
+        "The way to recover a heading from coordinates: atan2(y, x) is the "
+        "polar angle of a vertex; atan2(-tz, tx) turns +X about Y to a target.",
         REPL_HELP_GROUP_MATH },
     { "sqrt(",               "sqrt(x)",                                                  1, { "x" },
         "Square root of |x| (negatives are absolute-valued before sqrt)",
