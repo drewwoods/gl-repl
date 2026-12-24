@@ -1718,6 +1718,102 @@ static void test_variable_panel_motion_routes_through_compile_and_coalesces_undo
     ASSERT_FLOAT("undo restores live predef value", g_predef_vars[var_idx].value, 1.0f);
 }
 
+/* Point at the variable-panel row of `var_idx`; 0 if it is not on screen. */
+static int point_at_variable_row(int var_idx, int *out_x, int *out_y) {
+    int px, py, pw, ph, row;
+
+    vp_rect(g_num_predef_vars, &px, &py, &pw, &ph);
+    for (int gl_y = py; gl_y < py + ph; gl_y++) {
+        *out_x = px + pw / 2;
+        *out_y = ui_state_viewport().window_h - gl_y;
+        if (vp_hit_row(g_num_predef_vars, *out_x, *out_y, &row) &&
+            row == var_idx) {
+            ui_state_pointer_set_pos(*out_x, *out_y);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Which variable the code panel marks: hover, caret and drag, and the states
+ * in which each of them must keep quiet. */
+static void test_variable_usage_pick(void) {
+    UiRenderSnapshot snap;
+    int size_idx, x, y;
+
+    printf("--- imrepl_ctrl variable usage pick ---\n");
+    glr_ctrl_reset_all();
+    ui_state_viewport_set_size(1000, 1000);
+    variable_panel_set_visible(1);
+    editor_feed_line("float size = 1;");      /* 0 */
+    editor_feed_line("size = t*2;");          /* 1 */
+    editor_feed_line("glPointSize(size);");   /* 2 */
+    editor_feed_line("glLineWidth(1);");      /* 3 */
+    size_idx = repl_eval_find_predef_var_idx("size");
+    ui_state_pointer_set_pos(1, 1);
+
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("nothing is marked by default", !snap.variable_usage_rows);
+
+    ASSERT_TRUE("t has a row", point_at_variable_row(0, &x, &y));
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("hover shows usage", snap.variable_usage_rows != NULL);
+    ASSERT_INT("of the hovered variable", snap.variable_usage_var, 0);
+    if (snap.variable_usage_rows) {
+        ASSERT_INT("declaration of another variable",
+                   snap.variable_usage_rows[0], UI_VARIABLE_USAGE_NONE);
+        ASSERT_INT("row naming t", snap.variable_usage_rows[1],
+                   UI_VARIABLE_USAGE_NAMED);
+        ASSERT_INT("row reached through size", snap.variable_usage_rows[2],
+                   UI_VARIABLE_USAGE_AFFECTED);
+        ASSERT_INT("unrelated row", snap.variable_usage_rows[3],
+                   UI_VARIABLE_USAGE_NONE);
+    }
+    ASSERT_INT("the hovered panel row is lit",
+               snap.variable_panel_vars.vars[0].usage_shown, 1);
+    ASSERT_INT("and only that one",
+               snap.variable_panel_vars.vars[size_idx].usage_shown, 0);
+
+    /* The caret answers when the pointer is elsewhere, and hover outranks it. */
+    glr_ctrl_set_edit_line(2);
+    editor_insert_mode_set(0);
+    editor_state_input_mut()->cursor_pos = (int)strlen("glPointSize(s");
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_INT("hover outranks the caret", snap.variable_usage_var, 0);
+    ui_state_pointer_set_pos(1, 1);
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("the caret shows usage", snap.variable_usage_rows != NULL);
+    ASSERT_INT("of the name it touches", snap.variable_usage_var, size_idx);
+    editor_insert_mode_set(1);
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("not on a row being inserted", !snap.variable_usage_rows);
+    editor_insert_mode_set(0);
+    replay_state_mut()->active = 1;
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("nor during replay", !snap.variable_usage_rows);
+    replay_state_mut()->active = 0;
+
+    /* A drag keeps its variable wherever the pointer wanders. */
+    ASSERT_TRUE("size has a row", point_at_variable_row(size_idx, &x, &y));
+    glr_ctrl_router_handle_variable_panel_drag_begin(GLUT_LEFT_BUTTON,
+                                                     GLUT_DOWN, x, y);
+    ui_state_pointer_set_pos(1, 1);
+    editor_state_input_mut()->cursor_pos = 0;
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("a drag shows usage", snap.variable_usage_rows != NULL);
+    ASSERT_INT("of the dragged variable", snap.variable_usage_var, size_idx);
+    glr_ctrl_router_handle_variable_panel_drag_release(GLUT_UP);
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("until it ends", !snap.variable_usage_rows);
+
+    /* A hidden panel has no rows to hover. */
+    ASSERT_TRUE("t still has a row", point_at_variable_row(0, &x, &y));
+    variable_panel_set_visible(0);
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("a hidden panel is not hovered", !snap.variable_usage_rows);
+    ui_state_pointer_set_pos(0, 0);
+}
+
 static void test_variable_panel_shift_left_drag_uses_fine_scale(void) {
     int px, py, pw, ph;
     int click_x, click_y;
@@ -9176,6 +9272,7 @@ int main(void) {
     test_variable_panel_shift_left_drag_uses_fine_scale();
     test_variable_panel_motion_preserves_reset_assignment_without_declaration();
     test_variable_panel_motion_initializes_uninitialized_declaration();
+    test_variable_usage_pick();
     test_variable_panel_drag_motion_never_marks_source_dirty();
     test_variable_panel_drag_release_without_motion_is_a_noop();
     test_variable_panel_drag_release_without_declaration_is_a_noop();

@@ -36,6 +36,9 @@ static const float k_var_handle_coarse[4]  = { 1.00f, 0.55f, 0.10f, 0.95f };
 static const float k_var_handle_linear[4]  = { 1.00f, 0.80f, 0.20f, 0.95f };
 static const float k_var_handle_idle[4]    = { 0.55f, 0.70f, 1.00f, 0.90f };
 static const float k_var_handle_written[4] = { 0.34f, 0.42f, 0.60f, 0.70f };
+/* Neutral, like the code-panel markers it pairs with (every hue there already
+ * means something else). */
+static const float k_var_usage_bg[4]       = { 1.00f, 1.00f, 1.00f, 0.10f };
 
 static int clamp_var_count(int count) {
     if (count < 0) return 0;
@@ -383,6 +386,9 @@ void ui_variable_panel_render(const UiVariablePanelView *view) {
         /* Drag highlight - amber tint for coarse mode, blue for normal */
         if (view->drag_active_var == i) {
             glColor4fv(view->drag_coarse ? k_var_drag_coarse_bg : k_var_drag_linear_bg);
+            glRectf((float)(px + 1), (float)row_y, (float)(px + pw - 1), (float)(row_y + VAR_ROW_H));
+        } else if (var->usage_shown) {
+            glColor4fv(k_var_usage_bg);
             glRectf((float)(px + 1), (float)row_y, (float)(px + pw - 1), (float)(row_y + VAR_ROW_H));
         }
 

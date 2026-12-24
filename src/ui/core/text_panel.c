@@ -479,7 +479,14 @@ static void text_panel_draw_row_background(const UiTextPanelSnapshot *snap,
         if (text_panel_color_uses_blend(&row->background_color))
             glDisable(GL_BLEND);
     }
+}
 
+/* Separate from the background so the input row can draw it over the
+ * active-row band, which is opaque enough to change what a marker's colour
+ * says. */
+static void text_panel_draw_left_marker(const UiTextPanelSnapshot *snap,
+                                        const UiTextPanelRow *row,
+                                        int line_y) {
     if (row->left_marker_band_count > 0) {
         /* Segmented marker: split the strip into equal stacked bands, one per
          * covering colour in canonical order (first UI_TEXT_PANEL_MAX_MARKER_BANDS). */
@@ -855,6 +862,7 @@ static int text_panel_draw_input_row(const UiTextPanelSnapshot *snap,
                     (float)(snap->cp_x + snap->cp_w),
                     (float)(*io_line_y - 3 + LINE_H));
             glDisable(GL_BLEND);
+            text_panel_draw_left_marker(snap, row, *io_line_y);
 
             /* Paint the right-action color swatch AFTER the active-row
              * tint. The 70%-opacity highlight spans the full row, so
@@ -978,6 +986,7 @@ static int text_panel_draw_regular_row(const UiTextPanelSnapshot *snap,
     if (row->kind == UI_TEXT_PANEL_ROW_PLACEHOLDER && text[0] == '\0') {
         if (*io_cur >= snap->scroll && *io_cur < snap->scroll + visible_rows) {
             text_panel_draw_row_background(snap, row, *io_line_y);
+            text_panel_draw_left_marker(snap, row, *io_line_y);
             text_panel_draw_line_number(snap, *io_line_y, row->left_gutter_label);
             text_panel_draw_left_aux(snap, row, *io_line_y);
             text_panel_draw_right_action(snap, row, *io_line_y);
@@ -991,6 +1000,7 @@ static int text_panel_draw_regular_row(const UiTextPanelSnapshot *snap,
     while (code_layout_wrap_iter_next(&wrap_it, &wrap_start, &wrap_len, &wrap_x)) {
         if (*io_cur >= snap->scroll && *io_cur < snap->scroll + visible_rows) {
             text_panel_draw_row_background(snap, row, *io_line_y);
+            text_panel_draw_left_marker(snap, row, *io_line_y);
             if (wrap_row == 0) {
                 text_panel_draw_line_number(snap, *io_line_y,
                                             row->left_gutter_label);
@@ -1532,6 +1542,7 @@ void ui_text_panel_render(const UiTextPanelSnapshot *snap,
 
     for (int i = 0; i < snap->row_count; i++) {
         const UiTextPanelRow *row = &snap->rows[i];
+        int first_visual_row = total_rows;
 
         if (row->kind == UI_TEXT_PANEL_ROW_INPUT)
             total_rows += text_panel_draw_input_row(snap, row, i, &bracket_hl,
@@ -1541,6 +1552,15 @@ void ui_text_panel_render(const UiTextPanelSnapshot *snap,
             total_rows += text_panel_draw_regular_row(snap, row, i, &bracket_hl,
                                                       metrics.visible_rows,
                                                       &cur, &line_y);
+
+        if (row->track_group > 0 &&
+            row->track_group <= UI_TEXT_PANEL_TRACK_GROUPS) {
+            int group = row->track_group - 1;
+            if (total_rows <= snap->scroll)
+                out->tracked_above[group]++;
+            else if (first_visual_row >= snap->scroll + metrics.visible_rows)
+                out->tracked_below[group]++;
+        }
     }
 
     glDisable(GL_SCISSOR_TEST);

@@ -3281,6 +3281,143 @@ static void test_marker_priority_cascade(void) {
     replay_state_mut()->src_line_idx = -1;
 }
 
+#define USAGE_TRACE_PATH "build/generated/test_ui_usage.trace"
+
+/* Highest raster y at which the trace draws a string containing `needle`, or
+ * -1 if it never does. */
+static int trace_text_top(const char *path, const char *needle) {
+    char line[128], text[512];
+    size_t len = 0;
+    float x, y = -1.0f, next_y;
+    int best = -1, byte, more;
+    FILE *f = fopen(path, "r");
+
+    if (!f)
+        return -1;
+    do {
+        int raster;
+        more = fgets(line, sizeof(line), f) != NULL;
+        raster = more && sscanf(line, "glRasterPos2f %f %f", &x, &next_y) == 2;
+        if (!more || raster) {
+            text[len] = '\0';
+            if (strstr(text, needle) && (int)y > best)
+                best = (int)y;
+            len = 0;
+            if (raster)
+                y = next_y;
+        } else if (len < sizeof(text) - 1 &&
+                   (sscanf(line, "glutBitmapStringByte %d", &byte) == 1 ||
+                    sscanf(line, "glutBitmapCharacter %d", &byte) == 1)) {
+            text[len++] = (char)byte;
+        }
+    } while (more);
+    fclose(f);
+    return best;
+}
+
+static int trace_draws_text(const char *path, const char *needle) {
+    return trace_text_top(path, needle) >= 0;
+}
+
+/* Usage markers share the strip with whatever else marks the row, and rows
+ * scrolled out of view are reported at the end they left by. */
+static void test_variable_usage_markers(void) {
+    const float c_named[4]    = {1.00f, 1.00f, 1.00f, 0.95f};
+    const float c_affected[4] = {0.62f, 0.64f, 0.70f, 0.75f};
+    const float c_color[4]    = {0.95f, 0.85f, 0.30f, 0.85f};
+    static unsigned char usage[MAX_EDITOR_COMMANDS];
+    UiRenderSnapshot snap;
+    int active = 0, band_count = 0;
+    float rgba[4], bands[4][4];
+
+    printf("Testing variable usage markers...\n");
+    glr_ctrl_reset_all();
+    ui_state_viewport_set_size(800, 600);
+    glr_state_presentation_mut()->code_panel_layout = CODE_PANEL_LAYOUT_LEFT;
+    glr_ctrl_sync_ui_chrome();
+    ui_state_code_panel_mut()->panel_frac = 0.7f;
+    editor_scroll_follow_cursor_set(0);
+    for (int i = 0; i < 80; i++)
+        editor_feed_line("glPointSize(1);");
+    editor_state_highlights_clear();
+    editor_state_highlights_append(2, -1, -1, HIGHLIGHT_FEEDING_COLOR);
+    for (int i = 0; i < 4; i++)
+        editor_state_highlights_append_aux(3, -1, -1,
+                                           HIGHLIGHT_REPLAY_CALL_CHAIN,
+                                           (40 << 16) | (80 << 8) | (i * 50));
+
+    memset(usage, 0, sizeof(usage));
+    usage[0] = UI_VARIABLE_USAGE_NAMED;
+    usage[1] = usage[2] = usage[3] = UI_VARIABLE_USAGE_AFFECTED;
+    usage[78] = UI_VARIABLE_USAGE_AFFECTED;
+    usage[79] = UI_VARIABLE_USAGE_NAMED;
+
+    ui_repl_code_panel_invalidate_row_cache_for_test();
+    make_test_ui_snapshot(&snap);
+    snap.scroll.scroll = 0;
+    snap.variable_usage_rows = usage;
+    snap.variable_usage_var = 0;
+    gl_stub_trace_open(USAGE_TRACE_PATH);
+    ui_repl_code_panel_render_with_chrome(&snap, NULL);
+    gl_stub_trace_close();
+
+    ui_repl_code_panel_row_marker_for_test(0, &active, rgba);
+    ASSERT_TRUE("a naming row is bright", active &&
+                rgba_eq(rgba, c_named[0], c_named[1], c_named[2], c_named[3]));
+    ui_repl_code_panel_row_marker_for_test(1, &active, rgba);
+    ASSERT_TRUE("an affected row is dim", active &&
+                rgba_eq(rgba, c_affected[0], c_affected[1], c_affected[2],
+                        c_affected[3]));
+    ui_repl_code_panel_row_marker_for_test(4, &active, rgba);
+    ASSERT_TRUE("an unrelated row is unmarked", !active);
+    ui_repl_code_panel_row_marker_bands_for_test(2, &active, &band_count,
+                                                 bands, 4);
+    ASSERT_INT("an already marked row gets a second band", band_count, 2);
+    ASSERT_TRUE("the first band keeps its meaning",
+                rgba_eq(bands[0], c_color[0], c_color[1], c_color[2],
+                        c_color[3]));
+    ASSERT_TRUE("the second is the usage",
+                rgba_eq(bands[1], c_affected[0], c_affected[1], c_affected[2],
+                        c_affected[3]));
+    ui_repl_code_panel_row_marker_bands_for_test(3, &active, &band_count,
+                                                 bands, 4);
+    ASSERT_INT("a full strip stays within its bands", band_count, 4);
+    ASSERT_TRUE("and still shows the usage",
+                rgba_eq(bands[3], c_affected[0], c_affected[1], c_affected[2],
+                        c_affected[3]));
+    ASSERT_TRUE("the tail is reported below",
+                trace_draws_text(USAGE_TRACE_PATH,
+                                 "t: 1 use, 1 affected below"));
+    ASSERT_TRUE("nothing is reported above",
+                !trace_draws_text(USAGE_TRACE_PATH, " above"));
+
+    snap.scroll.scroll = 40;
+    gl_stub_trace_open(USAGE_TRACE_PATH);
+    ui_repl_code_panel_render_with_chrome(&snap, NULL);
+    gl_stub_trace_close();
+    ASSERT_TRUE("the head is reported above",
+                trace_draws_text(USAGE_TRACE_PATH,
+                                 "t: 1 use, 3 affected above"));
+    /* The scene tabs are drawn later and right above the first row, so a label
+     * placed any higher would be painted over. */
+    ASSERT_INT("on the first visible row",
+               trace_text_top(USAGE_TRACE_PATH, " above"),
+               trace_text_top(USAGE_TRACE_PATH, "glPointSize"));
+    ASSERT_TRUE("the tail is still below",
+                trace_draws_text(USAGE_TRACE_PATH,
+                                 "t: 1 use, 1 affected below"));
+
+    snap.variable_usage_rows = NULL;
+    gl_stub_trace_open(USAGE_TRACE_PATH);
+    ui_repl_code_panel_render_with_chrome(&snap, NULL);
+    gl_stub_trace_close();
+    ASSERT_TRUE("no variable, no labels",
+                !trace_draws_text(USAGE_TRACE_PATH, " above") &&
+                !trace_draws_text(USAGE_TRACE_PATH, " below"));
+    remove(USAGE_TRACE_PATH);
+    editor_state_highlights_clear();
+}
+
 int main(void) {
 #ifndef GL_STUBS
     printf("This test requires GL stubs (USE_GL_STUBS=1)\n");
@@ -3328,6 +3465,7 @@ int main(void) {
     test_tutorial_fade_handles_wrapped_lines();
     test_render_then_hit_test_row_consistency();
     test_marker_priority_cascade();
+    test_variable_usage_markers();
 
     printf("\nUI Tests: %d/%d passed\n", g_harness.passed, g_harness.run);
     return (g_harness.passed == g_harness.run) ? 0 : 1;

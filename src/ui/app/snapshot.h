@@ -56,6 +56,13 @@ enum { UI_SCENE_TAB_CAP = 9 };         /* == MAX_USER_SCENES + 1 */
 enum { UI_RESHAPE_PROJ_LINES = 4 };    /* == REPL_EXPORT_PROJ_LINES */
 enum { UI_RESHAPE_PROJ_LINE_MAX = 96 };/* == REPL_EXPORT_PROJ_LINE_MAX */
 
+/* How a document row relates to the variable whose usage is being shown. */
+typedef enum {
+    UI_VARIABLE_USAGE_NONE = 0,
+    UI_VARIABLE_USAGE_AFFECTED,   /* changing the variable can change the row */
+    UI_VARIABLE_USAGE_NAMED       /* the row names the variable */
+} UiVariableUsageKind;
+
 enum { UI_LIGHTS_DISPLAY_MAX = 8 };
 enum { UI_INIT_SECTION_MAX = 32 };
 /* Worst-case conditional helper stanza, repeated locally for UI purity and
@@ -168,6 +175,12 @@ typedef struct UiRenderSnapshot {
      * the panel draws a frame stepper on that row, live only while paused. */
     int                         variable_panel_time_row;
     int                         variable_panel_time_playing;
+    /* The variable whose rows the code panel marks: the one under the pointer
+     * in the variable panel, or under the caret. `variable_usage_rows` holds
+     * one UiVariableUsageKind per document row and is NULL when no usage is
+     * shown, in which case `variable_usage_var` is meaningless. */
+    const unsigned char        *variable_usage_rows;
+    int                         variable_usage_var;
 
     /* Document */
     const GLCmd                *document_cmds;

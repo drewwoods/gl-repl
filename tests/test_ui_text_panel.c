@@ -809,6 +809,93 @@ static void test_enclosing_parens_scope(void) {
                                                  &open, &close));
 }
 
+/* The active-row band must not tint the marker of the row it covers. */
+static void test_input_row_marker_over_active_band(void) {
+    UiTextPanelRow row = {
+        .kind = UI_TEXT_PANEL_ROW_INPUT,
+        .left_marker_active = 1,
+        .left_marker_color = { 1.0f, 1.0f, 1.0f, 1.0f, 0 },
+        .color = { 1.0f, 1.0f, 1.0f, 1.0f, 0 },
+    };
+    UiTextPanelSnapshot snap = make_snapshot(&row, 1, 0, 0, 400, 220, 0);
+    UiTextPanelOutput out;
+    char line[256];
+    int band_at = 0, marker_at = 0;
+    FILE *trace;
+
+    printf("--- input row marker ---\n");
+    gl_stub_trace_open(TRACE_PATH);
+    ui_text_panel_render(&snap, &out);
+    gl_stub_trace_close();
+    trace = fopen(TRACE_PATH, "r");
+    ASSERT_TRUE("trace opens", trace != NULL);
+    for (int n = 1; trace && fgets(line, sizeof(line), trace); n++) {
+        float x1, y1, x2, y2;
+        if (sscanf(line, "glRectf %f %f %f %f", &x1, &y1, &x2, &y2) != 4)
+            continue;
+        if (x1 == 0.0f && x2 == 400.0f && y2 - y1 == (float)LINE_H)
+            band_at = n;
+        if (x1 == 1.0f && x2 == 4.0f)
+            marker_at = n;
+    }
+    if (trace)
+        fclose(trace);
+    ASSERT_TRUE("the band is drawn", band_at > 0);
+    ASSERT_TRUE("the marker goes on top", marker_at > band_at);
+}
+
+/* Tracked rows are tallied per group only once they are wholly out of view,
+ * and a wrapped row is out of view only when its last line is. */
+static void test_tracked_rows_outside_viewport(void) {
+    enum { ROW_COUNT = 40 };
+    static UiTextPanelRow rows[ROW_COUNT];
+    static const char *wrapped =
+        "glVertex3f(123456789012345, 234567890123456, 345678901234567, "
+        "456789012345678, 567890123456789, 678901234567890)";
+    UiTextPanelSnapshot snap;
+    UiTextPanelOutput out;
+    int wrapped_lines;
+
+    printf("--- tracked rows ---\n");
+    for (int i = 0; i < ROW_COUNT; i++) {
+        rows[i] = (UiTextPanelRow){
+            .text = i == 0 ? wrapped : "glEnd()",
+            .kind = UI_TEXT_PANEL_ROW_TEXT,
+            .source_line_idx = i,
+            .search_row_idx = i,
+            .color = { 1.0f, 1.0f, 1.0f, 1.0f, 0 },
+        };
+    }
+    rows[0].track_group = 1;
+    rows[1].track_group = 2;
+    rows[ROW_COUNT - 2].track_group = 2;
+    rows[ROW_COUNT - 1].track_group = 2;
+    snap = make_snapshot(rows, ROW_COUNT, 0, 0, 400, 220, 0);
+
+    ui_text_panel_render(&snap, &out);
+    wrapped_lines = out.total_rows - (ROW_COUNT - 1);
+    ASSERT_TRUE("first row wraps", wrapped_lines > 1);
+    ASSERT_INT_EQ("nothing above at the top",
+                  out.tracked_above[0] + out.tracked_above[1], 0);
+    ASSERT_INT_EQ("group 1 has nothing below", out.tracked_below[0], 0);
+    ASSERT_INT_EQ("group 2's tail is below", out.tracked_below[1], 2);
+
+    snap.scroll = wrapped_lines - 1;
+    ui_text_panel_render(&snap, &out);
+    ASSERT_INT_EQ("a partly visible row is not above", out.tracked_above[0], 0);
+    snap.scroll = wrapped_lines;
+    ui_text_panel_render(&snap, &out);
+    ASSERT_INT_EQ("above once its last line is", out.tracked_above[0], 1);
+    ASSERT_INT_EQ("the row now at the top is visible", out.tracked_above[1], 0);
+
+    snap.scroll = out.total_rows - out.visible_rows - 1;
+    ui_text_panel_render(&snap, &out);
+    ASSERT_INT_EQ("one row short of the end", out.tracked_below[1], 1);
+    snap.scroll++;
+    ui_text_panel_render(&snap, &out);
+    ASSERT_INT_EQ("nothing below at the end", out.tracked_below[1], 0);
+}
+
 /* Scrollbar: geometry, click band, and the drag mapping that turns a pointer
  * position back into a scroll row. */
 static void test_scrollbar_hit_and_drag_mapping(void) {
@@ -931,6 +1018,8 @@ int main(void) {
     test_match_paren_pairs();
     test_match_bracket_multiline();
     test_enclosing_parens_scope();
+    test_input_row_marker_over_active_band();
+    test_tracked_rows_outside_viewport();
     test_scrollbar_hit_and_drag_mapping();
 
     printf("\n");

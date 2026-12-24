@@ -956,6 +956,24 @@ Row brightness distinguishes knobs from storage:
   checkbox in place of the numeric slider, shows `YES` or `NO`, and a click
   toggles it between 1 and 0 rather than starting a scrub.
 
+Point at a row to see where that variable matters. The strip at the left edge
+of the code panel marks the lines it reaches, for `t` and every other variable
+in the panel:
+
+- **White** - the line names the variable.
+- **Gray** - the line does not name it, but changing it can change the line's
+  values, whether the line runs, or how often. After `angle = t*20;`, a line
+  reading `angle` is gray for `t`.
+
+When some of those lines are scrolled out of view, a label at the top or bottom
+of the code panel counts them and points the way: `▲ t: 2 uses, 5 affected
+above`. The marks stay up while you drag the row, and placing the caret on a
+variable's name in the code shows the same thing without the mouse.
+
+The marks follow values, not GL state: `glRotatef(angle, 0, 1, 0);` is marked,
+the vertices it turns are not. Lines in a function that is never called are
+marked only if they name the variable.
+
 Slider edits are undoable and go through the normal commit pipeline; when a
 declaration exists, dragging rewrites its initializer.
 

@@ -12,6 +12,7 @@
 #include "repl/source_scope.h"
 #include "repl/state_notify.h"
 #include "repl/state_owners.h"
+#include "repl/variable_usage.h"
 #undef REPL_STATE_IMPLEMENTATION
 
 #include <string.h>  /* snprintf for cam_lines init */
@@ -306,6 +307,7 @@ void repl_state_mark_source_dirty(void) {
      *   on demand.
      * - The compiled-expression cache rebuilds lazily per line on the
      *   next full flatten.
+     * - The variable-usage analysis rebuilds the next time a panel asks.
      *
      * Don't try to invalidate caches independently - every source
      * mutation goes through here, and that's the contract callers rely
@@ -315,6 +317,7 @@ void repl_state_mark_source_dirty(void) {
     g_repl_state.flat_program.dirty = 1;
     repl_source_scope_depth_cache_invalidate();
     repl_expr_cache_invalidate(repl_expr_cache_live());
+    repl_variable_usage_invalidate();
 }
 
 void repl_mark_source_dirty(void) {
@@ -510,6 +513,7 @@ void repl_state_restore(const ReplRuntimeState *snapshot) {
     ensure_t_var_idx();
     g_repl_state.document.source_uses_time_dirty = 1;
     repl_source_scope_depth_cache_invalidate();
+    repl_variable_usage_invalidate();
     /* The restored snapshot carries a different document (and possibly a
      * reshaped predef table), so compiled expressions - line indices and
      * compile-time-resolved predef slots - are stale wholesale. */
@@ -557,6 +561,7 @@ void repl_state_checkpoint_restore(const ReplCheckpointState *snapshot) {
     ensure_t_var_idx();
     g_repl_state.document.source_uses_time_dirty = 1;
     repl_source_scope_depth_cache_invalidate();
+    repl_variable_usage_invalidate();
     /* The restored document (and possibly a reshaped predef table) makes
      * every compiled expression - line indices, compile-time predef slots -
      * stale wholesale. */

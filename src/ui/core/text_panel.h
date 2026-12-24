@@ -109,6 +109,10 @@ typedef struct {
  * more simply caps here. */
 #define UI_TEXT_PANEL_MAX_MARKER_BANDS 4
 
+/* Groups a row can be tallied under when it is scrolled out of view (see
+ * UiTextPanelRow.track_group). */
+#define UI_TEXT_PANEL_TRACK_GROUPS 2
+
 /* Drop-shadow opacity for syntax-highlight "On+Shadow" mode: the white
  * shadow copy is drawn at this fraction of the span's own alpha (so faded
  * spans keep their shadow in step). Bump it to make the halo more visible.
@@ -187,6 +191,10 @@ typedef struct {
  *   color_segments   - Optional ordered per-character color spans. When
  *                      color_segment_count == 0 the renderer uses color for
  *                      the whole row. Gaps fall back to color.
+ *   track_group      - 1..UI_TEXT_PANEL_TRACK_GROUPS to have the renderer
+ *                      count this row in UiTextPanelOutput.tracked_above /
+ *                      _below while it is scrolled fully out of view. 0 (the
+ *                      default) leaves it uncounted. Drawing is unaffected.
  *   hit_eligible     - Non-zero if mouse clicks on this row should generate
  *                      a code-panel hit (UI_HIT_CODE_TEXT etc.). Static
  *                      chrome rows typically set this to 0.
@@ -218,6 +226,7 @@ typedef struct {
     UiTextPanelColor      color;
     UiTextPanelColorSegment color_segments[UI_TEXT_PANEL_MAX_COLOR_SEGMENTS];
     int                   color_segment_count;
+    int                   track_group;
     int                   hit_eligible;
 } UiTextPanelRow;
 
@@ -366,6 +375,10 @@ typedef struct {
  *   total_rows             - total wrapped visual row count across all logical
  *                            rows (used to size the scrollbar).
  *   visible_rows           - how many visual rows fit in the panel height.
+ *   tracked_above / _below - per track group (index = group - 1), how many
+ *                            tracked rows have every wrapped line above or
+ *                            below the viewport. A row partly in view is
+ *                            counted in neither.
  *   text_area              - pixel rect of the text content area (excludes
  *                            gutters and statusbar slot).
  *   statusbar_slot         - pixel rect reserved for the statusbar strip at
@@ -378,6 +391,8 @@ typedef struct {
     int            cursor_valid;
     int            total_rows;
     int            visible_rows;
+    int            tracked_above[UI_TEXT_PANEL_TRACK_GROUPS];
+    int            tracked_below[UI_TEXT_PANEL_TRACK_GROUPS];
     UiTextPanelRect text_area;
     UiTextPanelRect statusbar_slot;
 } UiTextPanelOutput;

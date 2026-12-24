@@ -1126,6 +1126,37 @@ void repl_eval_undeclare_predef_var(const char *name) {
     memset(&g_predef_vars_mut[g_num_predef_vars], 0, sizeof(ExprVar));
 }
 
+const char *repl_eval_next_ident(const char *s, const char *end,
+                                 const char **out_start) {
+    while (s && *s && (!end || s < end)) {
+        const char *next;
+
+        if (s[0] == '/' && s[1] == '/')
+            return NULL;
+        if (*s == '"') {
+            s++;
+            while (*s && *s != '"')
+                s += (*s == '\\' && s[1]) ? 2 : 1;
+            if (*s)
+                s++;
+            continue;
+        }
+        if (isdigit((unsigned char)*s) ||
+            (*s == '.' && isdigit((unsigned char)s[1]))) {
+            next = skip_numeric_literal(s);
+            if (next != s) {
+                s = next;
+                continue;
+            }
+        }
+        next = repl_eval_eat_identifier(s, out_start);
+        if (next)
+            return next;
+        s++;
+    }
+    return NULL;
+}
+
 int repl_eval_source_uses_ident(const char *src, const char *name) {
     int nlen = (int)strlen(name);
     const char *s = src;

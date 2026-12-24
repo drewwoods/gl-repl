@@ -1467,7 +1467,7 @@ same modules** - if you add a file here, add it there.
 [`replace.c`](replace.c)/`.h`, [`comment_toggle.c`](comment_toggle.c)/`.h` (range transactions, §4.5) ·
 [`doc_order.c`](doc_order.c)/`.h` (the `.glr` document-order phase machine, §4.6) ·
 [`camera_header.c`](camera_header.c)/`.h` (the one `@camera` reader, §4.7) ·
-[`visible_vars.c`](visible_vars.c)/`.h`, [`text_helpers.c`](text_helpers.c)/`.h`, [`source_scope.c`](source_scope.c)/`.h`,
+[`visible_vars.c`](visible_vars.c)/`.h`, [`variable_usage.c`](variable_usage.c)/`.h`, [`text_helpers.c`](text_helpers.c)/`.h`, [`source_scope.c`](source_scope.c)/`.h`,
 [`format.c`](format.c)/`.h`, [`reformat.c`](reformat.c)/`.h`, [`bootstrap.c`](bootstrap.c)/`.h`
 
 **Frame flow (program model → GL)**

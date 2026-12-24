@@ -55,6 +55,9 @@ typedef struct {
     int          written; /* 1 if source contains CMD_VAR_ASSIGN writing it
                            * (rendered dimmed as program state); suppressed
                            * for vars on a `// @config` decl line */
+    int          usage_shown; /* 1 while the code panel is marking this
+                               * variable's rows: the row is lit so the two
+                               * panels read as one answer */
 } UiVariable;
 
 typedef struct {

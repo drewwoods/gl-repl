@@ -1165,6 +1165,49 @@ typedef enum {
     MARKER_PRIORITY_TUTORIAL_INSERTION
 } MarkerPriority;
 
+/* Variable-usage markers. Neutral on purpose: every hue in the left strip
+ * already means something (see the MarkerPriority colours), and the bright/dim
+ * step is the whole message - this row names the variable, this row only
+ * follows from it. Same two colours in the off-screen labels. */
+static const float k_clr_usage_named[4]    = { 1.00f, 1.00f, 1.00f, 0.95f };
+static const float k_clr_usage_affected[4] = { 0.62f, 0.64f, 0.70f, 0.75f };
+
+/* Add the usage marker to whatever the strip already shows. It shares the
+ * strip as an extra band instead of joining the priority ladder: the user
+ * asked which rows a variable reaches, and a row that also happens to be, say,
+ * an affecting transform must not drop out of that answer. */
+static void repl_code_panel_apply_variable_usage(const UiRenderSnapshot *snap,
+                                                 int line_idx,
+                                                 UiTextPanelRow *row) {
+    UiVariableUsageKind kind;
+    const float *rgba;
+    UiTextPanelColor color;
+
+    if (!snap->variable_usage_rows || line_idx < 0 ||
+        line_idx >= snap->document_count)
+        return;
+    kind = (UiVariableUsageKind)snap->variable_usage_rows[line_idx];
+    if (kind == UI_VARIABLE_USAGE_NONE)
+        return;
+
+    rgba = kind == UI_VARIABLE_USAGE_NAMED ? k_clr_usage_named
+                                           : k_clr_usage_affected;
+    color = repl_code_panel_rgba(rgba[0], rgba[1], rgba[2], rgba[3]);
+    row->track_group = (int)kind;
+    if (!row->left_marker_active) {
+        row->left_marker_active = 1;
+        row->left_marker_color = color;
+        return;
+    }
+    if (row->left_marker_band_count == 0) {
+        row->left_marker_band_colors[0] = row->left_marker_color;
+        row->left_marker_band_count = 1;
+    } else if (row->left_marker_band_count == UI_TEXT_PANEL_MAX_MARKER_BANDS) {
+        row->left_marker_band_count--;
+    }
+    row->left_marker_band_colors[row->left_marker_band_count++] = color;
+}
+
 /* Decorate one code-panel row with its background band (replay PC /
  * line selection) and at most one left-edge marker. Every marker
  * source is tested independently against the snapshot, and ties
@@ -1307,6 +1350,8 @@ static void repl_code_panel_apply_command_overlays(ReplCodePanelBuilder *builder
         row->left_marker_active = 1;
         row->left_marker_color = color;
     }
+
+    repl_code_panel_apply_variable_usage(builder->snap, line_idx, row);
 }
 
 static int repl_code_panel_line_is_fading(const UiRenderSnapshot *snap, int line_idx) {
@@ -2991,6 +3036,96 @@ static void repl_code_panel_build_rows(ReplCodePanelBuilder *builder) {
     builder->text_snap.row_count = builder->row_count;
 }
 
+/* "t: 2 uses, 5 affected above" - what the usage markers would show past one
+ * end of the viewport. Empty when that side has nothing. */
+static void repl_code_panel_format_usage_label(char *out, size_t out_sz,
+                                               const char *name, int named,
+                                               int affected,
+                                               const char *side) {
+    char uses[32] = "";
+    char reached[32] = "";
+
+    out[0] = '\0';
+    if (named <= 0 && affected <= 0)
+        return;
+    if (named > 0)
+        snprintf(uses, sizeof(uses), "%d use%s", named, named == 1 ? "" : "s");
+    if (affected > 0)
+        snprintf(reached, sizeof(reached), "%d affected", affected);
+    snprintf(out, out_sz, "%s: %s%s%s %s", name, uses,
+             named > 0 && affected > 0 ? ", " : "", reached, side);
+}
+
+#define USAGE_LABEL_INSET  32   /* right edge, clear of the row swatches */
+#define USAGE_LABEL_PAD    5    /* plate edge to arrow / text */
+#define USAGE_LABEL_ARROW  8    /* arrow width; its height is half */
+#define USAGE_LABEL_H      (FONT_SMALL_H + 4)
+#define USAGE_LABEL_DROP   5    /* plate bottom to text baseline */
+
+/* One label at the right end of the text row whose baseline is `baseline`,
+ * with an arrow pointing at the rows it counts. */
+static void repl_code_panel_draw_usage_label(const UiTextPanelSnapshot *text_snap,
+                                             const char *label, int baseline,
+                                             int up) {
+    int y = baseline - USAGE_LABEL_DROP;
+    float w = (float)(3 * USAGE_LABEL_PAD + USAGE_LABEL_ARROW +
+                      gl2d_text_width(FONT_SMALL, label));
+    float x = (float)(text_snap->cp_x + text_snap->cp_w - USAGE_LABEL_INSET) - w;
+    float ax = x + (float)USAGE_LABEL_PAD;
+    float mid = (float)y + (float)USAGE_LABEL_H * 0.5f;
+    float half = (float)USAGE_LABEL_ARROW * 0.25f;
+    float tip = up ? half : -half;
+
+    if (x < (float)text_snap->cp_x)
+        return;    /* no room: the panel is narrower than the sentence */
+    gl2d_panel_frame(x, (float)y, w, (float)USAGE_LABEL_H,
+                     UI_TOK_RAISED, 0.95f, UI_TOK_BORDER, 0.90f);
+    glColor4fv(k_clr_usage_named);
+    glBegin(GL_TRIANGLES);
+    glVertex2f(ax, mid - tip);
+    glVertex2f(ax + (float)USAGE_LABEL_ARROW, mid - tip);
+    glVertex2f(ax + (float)USAGE_LABEL_ARROW * 0.5f, mid + tip);
+    glEnd();
+    ui_clr(UI_TOK_TEXT_PRIMARY);
+    gl2d_draw_string(ax + (float)(USAGE_LABEL_ARROW + USAGE_LABEL_PAD),
+                     (float)baseline, label, FONT_SMALL);
+}
+
+/* Say how much of the shown variable's usage is scrolled out of view, and
+ * which way, at the right end of the first and last visible rows. */
+static void repl_code_panel_draw_offscreen_usage(
+        const UiRenderSnapshot *snap, const UiTextPanelSnapshot *text_snap,
+        const UiTextPanelOutput *text_out) {
+    enum { NAMED = UI_VARIABLE_USAGE_NAMED - 1,
+           AFFECTED = UI_VARIABLE_USAGE_AFFECTED - 1 };
+    int first_baseline = text_snap->cp_y + text_snap->cp_h - CODE_MARGIN_Y -
+                         2 * LINE_H - text_snap->top_chrome_h;
+    char label[96];
+    const char *name;
+
+    if (!snap->variable_usage_rows || snap->variable_usage_var < 0 ||
+        snap->variable_usage_var >= snap->variable_panel_vars.count)
+        return;
+    name = snap->variable_panel_vars.vars[snap->variable_usage_var].name;
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    repl_code_panel_format_usage_label(label, sizeof(label), name,
+                                       text_out->tracked_above[NAMED],
+                                       text_out->tracked_above[AFFECTED],
+                                       "above");
+    if (label[0])
+        repl_code_panel_draw_usage_label(text_snap, label, first_baseline, 1);
+    repl_code_panel_format_usage_label(label, sizeof(label), name,
+                                       text_out->tracked_below[NAMED],
+                                       text_out->tracked_below[AFFECTED],
+                                       "below");
+    if (label[0])
+        repl_code_panel_draw_usage_label(
+            text_snap, label,
+            first_baseline - (text_out->visible_rows - 1) * LINE_H, 0);
+    glDisable(GL_BLEND);
+}
 
 void ui_repl_code_panel_render_with_chrome(const UiRenderSnapshot *snap,
                                UiCodePanelOutput *out) {
@@ -3030,6 +3165,7 @@ void ui_repl_code_panel_render_with_chrome(const UiRenderSnapshot *snap,
 
     prof_begin(PROF_CODE_PANEL_OVERLAYS);
     gl2d_begin(snap->viewport.window_w, snap->viewport.window_h);
+    repl_code_panel_draw_offscreen_usage(snap, &builder.text_snap, &text_out);
     /* Draw the scene tab strip before the menu bar so the closed menu row
      * stays the topmost chrome; the example dropdown is a later controller
      * overlay pass (glr_ctrl.c) and still overpaints both. */

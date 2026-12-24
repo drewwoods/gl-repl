@@ -216,6 +216,7 @@ explicit flag replaces the `REPL_SCENE_CORPUS` set rather than adding to it.
 | `test_repl_flatten_differential` | flatten fast paths vs `force_reparse`, over the whole built-in corpus |
 | `test_repl_flatten_rebake` | in-place value-only rebake reproduces a full flatten, command for command |
 | `test_repl_locals` | function-scoped locals: per-invocation lifetime, innermost-first lexical resolution, structural dep routing |
+| `test_repl_variable_usage` | which rows each global names or can affect, checked against flatten by nudging every variable of every shipped scene |
 | `test_expr_program` | compiled evaluator vs text evaluator, bit-exact (`memcmp`, so NaN parity counts) + dep-mask algebra |
 | `test_eval` | the expression evaluator — **and an interactive REPL**, see above |
 | `test_repl_autonormal` | auto-generated normals |

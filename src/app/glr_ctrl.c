@@ -117,6 +117,7 @@
 #include "app/glr_assign_plot_bridge.h"
 #include "app/glr_color_picker_bridge.h"
 #include "app/glr_variable_panel_bridge.h"
+#include "app/glr_variable_usage.h"
 #include "app/glr_ctrl_internal.h"
 #include "app/glr_overlay_setup.h"   /* overlay pack: hook user_data + per-frame build */
 #include "app/glr_modal.h"
@@ -2660,6 +2661,7 @@ void glr_ctrl_build_ui_snapshot(UiRenderSnapshot *snap) {
     }
 
     glr_ctrl_populate_numeric_swatch(snap);
+    glr_variable_usage_fill_snapshot(snap);
 }
 
 /* Overlay layout inputs from a frame snapshot. The replay band reuses the

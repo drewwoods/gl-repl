@@ -93,7 +93,7 @@ seam is a **narrow installable interface** rather than the snapshot:
 - **`make build-demo-variable-panel`** ([`tools/variable_panel_demo/`](../../tools/variable_panel_demo/)) -
   drives the peer over an in-memory `VariablePanelValueSource` and a
   hand-built `UiVariablePanelView`, so neither the REPL eval table nor
-  [`UiRenderSnapshot`](../ui/app/snapshot.h#L108) is in the link set.
+  [`UiRenderSnapshot`](../ui/app/snapshot.h#L115) is in the link set.
 - **`make build-demo-color-picker`** ([`tools/color_picker_demo/`](../../tools/color_picker_demo/)) -
   drives the peer over a [`ColorPickerHostBridge`](color_picker/color_picker_state.h#L116)
   backed by a plain color array, standing in for the REPL document + commit

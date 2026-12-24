@@ -332,6 +332,14 @@ int  repl_eval_is_reserved_ident(const char *name);
 int  repl_eval_is_c_keyword(const char *name);
 /* Scan source for references to a specific identifier. */
 int  repl_eval_source_uses_ident(const char *src, const char *name);
+/* Step through the identifiers of an expression or a whole source row.
+ * Returns the end of the next identifier at or after `s` with its first
+ * character in *out_start, or NULL when there are no more before `end` (NULL
+ * scans to the terminator). Numeric literals and quoted strings are skipped,
+ * so neither the `e` of `1e5` nor a word inside a label() format reads as a
+ * name, and a `//` comment ends the scan. */
+const char *repl_eval_next_ident(const char *s, const char *end,
+                                 const char **out_start);
 typedef struct {
     const char    *src;
     const char    *end;       /* optional exclusive end; NULL validates whole src */

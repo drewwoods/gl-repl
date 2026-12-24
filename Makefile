@@ -824,6 +824,7 @@ REPL_DEMO_DEP_SRCS = src/repl/format.c \
                      src/repl/time.c \
                      src/repl/tutorials.c \
                      src/repl/vertex_ordinals.c \
+                     src/repl/variable_usage.c \
                      src/repl/visible_vars.c \
                      src/repl/workspace_io.c \
                      src/repl/workspace_transaction.c \
@@ -1062,6 +1063,7 @@ TEST_BINS = \
 	test_repl_flatten_rebake \
 	test_repl_call_frames \
 	test_repl_locals \
+	test_repl_variable_usage \
 	test_expr_program \
 	test_tutorial_match \
 	test_tutorial_runner \
