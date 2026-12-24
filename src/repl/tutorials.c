@@ -691,6 +691,112 @@ static const TutorialStep g_tutorial_first_loop_steps[] = {
     STEP_SENTINEL,
 };
 
+/* "Waves & Easing" - sawtooth, triangle, sine and smoothstep, each built from
+ * the one before and all sharing one 3-second period, so the lanes can be
+ * compared. The locked loop is the plot:
+ *
+ *      x = -4 ............... 2   ball
+ *   saw    /|  /|  /             o    the last point of the loop is "now";
+ *   tri   /\  /\  /              o    the ball outside the loop reuses the
+ *   ...                               value that point left behind
+ *
+ * so the learner types one formula and one vertex per lane, and a ball that sat
+ * still starts to move. time runs ahead of t instead of behind it because fmod
+ * of a negative time is negative, and t starts at 0.
+ *
+ * No opening NOTE: it would land below the scaffold, which is taller than the
+ * code panel, so the scaffold's own comment introduces the plot. */
+static const char *const g_tutorial_waves_cfg[] = {
+    "// @cfg view_mode = RENDER3D_VIEW_2D",
+    "// @cfg auto_time = 1",
+    "// @cfg grid = GRID_THEME_OFF",
+    "// @cfg axes = AXES_THEME_OFF",
+    "// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF",
+    "// @cfg vertex_points = 0",
+    "// @cfg vertex_outlines = 0",
+    NULL,
+};
+
+static const char *const g_tutorial_waves_setup[] = {
+    "static float x, time, saw, tri, wave, ease",
+    "display() {",
+    "// Four lanes, four balls, each waiting for a number that moves between 0 and 1.",
+    "// The loop plots 121 moments, 0.05 seconds apart; the last one is now.",
+    "glPointSize(3)",
+    "glBegin(GL_POINTS)",
+    "for(i, 0, 121) {",
+    "x = i * 0.05 - 4",
+    "time = t + i * 0.05",
+    "glColor3f(1, 0.35, 0.2)",
+    "// @anchor sawtooth",
+    "glColor3f(1, 0.85, 0.15)",
+    "// @anchor triangle",
+    "glColor3f(0.1, 0.95, 0.85)",
+    "// @anchor sine",
+    "glColor3f(0.15, 0.55, 1)",
+    "// @anchor smoothstep",
+    "}",
+    "glEnd()",
+    "// One ball per lane, at the value the last point left behind.",
+    "glPointSize(14)",
+    "glBegin(GL_POINTS)",
+    "glColor3f(1, 0.35, 0.2)",
+    "glVertex2f(2.2, saw + 1.75)",
+    "glColor3f(1, 0.85, 0.15)",
+    "glVertex2f(2.2, tri + 0.25)",
+    "glColor3f(0.1, 0.95, 0.85)",
+    "glVertex2f(2.2, wave - 1.25)",
+    "glColor3f(0.15, 0.55, 1)",
+    "glVertex2f(2.2, ease - 2.75)",
+    "glEnd()",
+    "}",
+    NULL,
+};
+
+static const TutorialStep g_tutorial_waves_steps[] = {
+    STEP_AT(NULL,
+        "// Sawtooth: fmod is the remainder, so this climbs for 3 seconds and snaps back. Dividing by 3 makes it 0 to 1.",
+        "saw = fmod(time, 3) / 3",
+        "sawtooth"),
+    STEP_AT(NULL,
+        "// Plot it. The red ball rides the value: a steady climb, then a jump. Good for anything that starts over.",
+        "glVertex2f(x, saw + 1.75)",
+        "sawtooth"),
+    STEP_AT(NULL,
+        "// Triangle: fold the sawtooth. abs turns its second half into the way back, so nothing jumps.",
+        "tri = 1 - abs(2 * saw - 1)",
+        "triangle"),
+    STEP_AT(NULL,
+        "// Plot it. There and back at one speed, with a hard turn at each end, like a ball between two walls.",
+        "glVertex2f(x, tri + 0.25)",
+        "triangle"),
+    STEP_AT(NULL,
+        "// Sine: one climb of the sawtooth is one full turn, TAU. cos runs 1 to -1, so half of it and a flip give 0 to 1.",
+        "wave = 0.5 - 0.5 * cos(TAU * saw)",
+        "sine"),
+    STEP_AT(NULL,
+        "// Plot it. The same trip in the same time, but it slows into each turn, like a swing.",
+        "glVertex2f(x, wave - 1.25)",
+        "sine"),
+    STEP_AT("ease", NULL,
+        "ease = smoothstep(0.2, 0.8, saw)",
+        "smoothstep"),
+    STEP_AT(NULL,
+        "// Plot it. smoothstep is no wave: it eases the value it is given. The climb is soft now, but the sawtooth still jumps.",
+        "glVertex2f(x, ease - 2.75)",
+        "smoothstep"),
+    STEP_NOTE_AT(
+        "// 0.2 and 0.8 are its edges: 0 below the first, 1 above the second, a soft S between. So the ball also rests at each end.",
+        "ease"),
+    STEP_EDIT(
+        "// Give it the triangle instead: change saw to tri. Now it eases both ways, and nothing jumps.",
+        "ease = smoothstep(0.2, 0.8, tri)",
+        "ease"),
+    STEP_NOTE(
+        "// Use them as the blend in lerp(from, to, v): sawtooth to restart, triangle for steady, sine to swing, smoothstep to rest."),
+    STEP_SENTINEL,
+};
+
 static const char *const g_tutorial_line_stipple_cfg[] = {
     "// @cfg view_mode = RENDER3D_VIEW_2D",
     NULL,
@@ -2112,6 +2218,14 @@ static const TutorialEntry g_tutorials[] = {
         .name       = "First Loop",
         .steps      = g_tutorial_first_loop_steps,
         .tag_names  = (const char *const []){ "REPL Language", NULL },
+        .subheading = "Beginner",
+    },
+    {
+        .name       = "Waves & Easing",
+        .steps      = g_tutorial_waves_steps,
+        .setup      = g_tutorial_waves_setup,
+        .cfg        = g_tutorial_waves_cfg,
+        .tag_names  = (const char *const []){ "Animation", NULL },
         .subheading = "Beginner",
     },
     {

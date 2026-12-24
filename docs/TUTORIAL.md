@@ -24,6 +24,7 @@ authority on exact arguments and on the few places gl-repl's spelling differs.
 - [Wireframe & decals - glPolygonMode, glPolygonOffset](#wireframe--decals---glpolygonmode-glpolygonoffset)
 - [Planar shadows](#planar-shadows)
 - [Math expressions](#math-expressions)
+- [Waves and easing](#waves-and-easing)
 - [Where expressions differ from C](#where-expressions-differ-from-c)
 - [Working without state](#working-without-state)
 
@@ -310,9 +311,68 @@ ramps from 1 down to 0.
 (`sign(x) * 0.5` snaps to one side or the other), and it turns a comparison
 into arithmetic without an `if`.
 
+[Waves and easing](#waves-and-easing) puts `fmod`, `abs`, `cos`, and
+`smoothstep` to work on the clock.
+
 The user guide has a concise ["not C"
 reference](USER_GUIDE.md#where-expressions-differ-from-c). Worked versions
 of the most surprising differences live below.
+
+## Waves and easing
+
+Motion that repeats needs a number that keeps moving between 0 and 1. These
+four build on each other:
+
+```c
+saw  = fmod(t, 3) / 3;              // 0 -> 1, then snaps back
+tri  = 1 - abs(2 * saw - 1);        // 0 -> 1 -> 0 at one speed
+wave = 0.5 - 0.5 * cos(TAU * saw);  // 0 -> 1 -> 0, slowing into each turn
+ease = smoothstep(0.2, 0.8, tri);   // 0 -> 1 -> 0, resting at both ends
+```
+
+![Two periods of each shape: a sawtooth, a triangle, a sine, and a triangle eased by smoothstep into flat tops and bottoms](images/wave-shapes.png)
+
+**Sawtooth.** `fmod(t, 3)` is what is left of `t` after taking out whole
+threes, so it climbs for 3 seconds and starts over. Dividing by the period
+makes it 0 to 1. Use it for what restarts: a particle's life, or a full turn
+(`saw * 360` - the jump from 360 to 0 does not show).
+
+**Triangle.** `2 * saw - 1` runs from -1 to 1, `abs` folds that into a V, and
+`1 -` turns the V over. It goes there and back at one speed and turns hard,
+like a ball between two walls. In seconds instead of 0 to 1, the same fold is
+`H - abs(fmod(t, 2 * H) - H)`: up from 0 to `H`, and back.
+
+**Sine.** One climb of the sawtooth is one full turn, `TAU`. `cos` starts at 1
+and swings to -1; half of it, flipped, starts at 0 and swings to 1. It slows
+into each turn, like a swing, but never rests.
+
+**Smoothstep** is not a wave: it reshapes a value you give it. Below the first
+edge it is 0, above the second it is 1, and between them it follows a soft S.
+Given the triangle, it makes a round trip that rests at both ends. Moving the
+edges apart shortens the rest; `smoothstep(0, 1, tri)` has none and is nearly
+the sine. Given the sawtooth, it softens the climb but keeps the jump.
+
+Easing has a price: the trip takes the same time, so its middle is faster. At
+its fastest, the sine above moves 1.6 times as fast as the triangle, and the
+eased triangle 2.5 times.
+
+All four run from 0 to 1, so they fit the same places:
+
+```c
+x = lerp(-2, 2, ease);                      // between two positions
+glColor3f(1, lerp(0.35, 0.85, wave), 0.2);  // between two colors
+saw = fmod(t + i * 0.2, 3) / 3;             // object i runs 0.2 s ahead
+```
+
+Shift the clock forward (`t + ...`), not back: `fmod` of a negative time is
+negative, for the reason given [below](#where-expressions-differ-from-c).
+
+A triangle wave also plays a whole animation backwards. The *Coiling line
+graph* example computes one `phase` with it and reads `phase` everywhere
+instead of `t`, so the graph unwinds exactly as it wound up.
+
+The *Waves & Easing* lesson in the **Tutorials** menu builds the picture above
+one line at a time.
 
 ## Where expressions differ from C
 

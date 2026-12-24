@@ -1219,6 +1219,7 @@ static void test_catalog_cfg_lines(void) {
                      strcmp(name, "Scene Chrome & Overlays") == 0 ||
                      strcmp(name, "First Animation") == 0 ||
                      strcmp(name, "Expressions & Motion") == 0 ||
+                     strcmp(name, "Waves & Easing") == 0 ||
                      strcmp(name, "Transform Stacks & Hierarchy") == 0 ||
                      strcmp(name, "Watching a Program Run") == 0 ||
                      strcmp(name, "Triangle Strips") == 0 ||
@@ -2496,6 +2497,7 @@ static void assert_step_functions_survive_commit(const char *tutorial, int step,
                                                  const char *expected) {
     static const char *const fns[] = {
         "sin(", "cos(", "lerp(", "smoothstep(", "floor(", "rand(",
+        "fmod(", "abs(",
     };
     for (size_t i = 0; expected && i < sizeof(fns) / sizeof(fns[0]); i++) {
         char label[160];
@@ -2514,6 +2516,7 @@ static void test_phase_c_catalog_full_walk(void) {
         "GLUT Solids Tour",
         "Moving the Camera",
         "First Loop",
+        "Waves & Easing",
         "Line Stipple",
         "Blending & Transparency",
         "Additive Blending",
@@ -2545,8 +2548,8 @@ static void test_phase_c_catalog_full_walk(void) {
 
     /* A dropped entry would otherwise go unnoticed: the walk below only
      * covers the names it is given. */
-    ASSERT_INT("catalog contains 39 tutorials",
-               repl_tutorial_count(), 39);
+    ASSERT_INT("catalog contains 40 tutorials",
+               repl_tutorial_count(), 40);
 
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         char label[160];

@@ -98,6 +98,7 @@ VP_CROP=265x122+935+653       # variable-panel: the panel, header row to last sl
 CP_CROP=320x152+872+616       # console-panel: the floating console panel
 AP_CROP=270x175+933+602       # assign-plot: the bottom-right value panel, one series
 APS_CROP=270x189+933+588      # assign-plot-series: same panel, three series + legend
+WS_CROP=560x400+330+377       # wave-shapes: the four labelled lanes
 
 # Warm-up frames. Every capture helper reads the WARM env var as its warm-up
 # length in frames (~1/60 s of simulation each); set it in a ( subshell )
@@ -158,7 +159,7 @@ PNG_ASSETS=(
     single-polygon-scope label-placement
     vertex-guides cursor-highlight clip-plane autocomplete
     color-picker numeric-stepper gl-state-inspector profile-panels
-    assign-plot assign-plot-series assign-plot-log
+    assign-plot assign-plot-series assign-plot-log wave-shapes
     sc-parametric-torus sc-bezier sc-orbit-plot sc-sunflower sc-gl-repl-logo sc-function-demo
     sc-function-polygons sc-feature-ply sc-feature-export-c
 )
@@ -1695,6 +1696,56 @@ glEnd();
 EOF
 }
 
+# The four lanes of the Waves & Easing lesson, labelled and standing still, for
+# TUTORIAL.md: two 3-second periods of each shape.
+stage_wave_shapes() { stage wave_shapes <<'EOF'
+/* @cfg view_mode = RENDER3D_VIEW_2D */
+/* @cfg grid = GRID_THEME_OFF */
+/* @cfg axes = AXES_THEME_OFF */
+/* @cfg variable_panel = 0 */
+/* @cfg light_indicators = 0 */
+/* @cfg vertex_outlines = 0 */
+/* @cfg vertex_points = 0 */
+/* @cfg vertex_labels = 0 */
+glTranslatef(0.0f, 0.0f, -8.00f);   // @camera dist
+glRotatef(0.0f, 1.0f, 0.0f, 0.0f);   // @camera rx
+glRotatef(0.0f, 0.0f, 1.0f, 0.0f);   // @camera ry
+glTranslatef(0.0f, 0.0f, 0.0f);   // @camera pan
+// Snippet start
+float x, saw, tri, wave, ease;
+glClearColor(0.05, 0.06, 0.08, 1);
+glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+glPointSize(3);
+glBegin(GL_POINTS);
+for(i, 0, 240) {
+x = i * 0.0225 - 1.7;
+saw = fmod(i * 0.025, 3) / 3;
+tri = 1 - abs(2 * saw - 1);
+wave = 0.5 - 0.5 * cos(TAU * saw);
+ease = smoothstep(0.2, 0.8, tri);
+glColor3f(1, 0.35, 0.2);
+glVertex2f(x, saw + 1.75);
+glColor3f(1, 0.85, 0.15);
+glVertex2f(x, tri + 0.25);
+glColor3f(0.1, 0.95, 0.85);
+glVertex2f(x, wave - 1.25);
+glColor3f(0.15, 0.55, 1);
+glVertex2f(x, ease - 2.75);
+}
+glEnd();
+glColor3f(0.92, 0.95, 0.98);
+glRasterPos3f(-3.7, 2.2, 0);
+label("sawtooth");
+glRasterPos3f(-3.7, 0.7, 0);
+label("triangle");
+glRasterPos3f(-3.7, -0.8, 0);
+label("sine");
+glRasterPos3f(-3.7, -2.3, 0);
+label("smoothstep");
+// Snippet end
+EOF
+}
+
 # Same panel on its other X axis: a top-level row runs exactly once per frame,
 # so the plot becomes a time series over successive captures. That needs real
 # elapsed seconds rather than a single frame, which is what the long WARM at
@@ -2530,6 +2581,15 @@ if want assign-plot-log; then
     montage1x2 "$WORK/apl-pair.png" "$WORK/apl-0.png" "$WORK/apl-1.png"
     write_png "$WORK/apl-pair.png" "$OUT/assign-plot-log.png"
     echo "docs-assets: wrote $OUT/assign-plot-log.png"
+fi
+
+if want wave-shapes; then
+    ( WARM=$WARM_FADE
+      export GLR_NO_SPLASH=1
+      still "$WORK/ws-full.png" 16 "$(stage_wave_shapes)" )
+    write_png "$WORK/ws-full.png" "$OUT/wave-shapes.png" \
+        -crop "$WS_CROP" +repage
+    echo "docs-assets: wrote $OUT/wave-shapes.png"
 fi
 
 # Profile panels reflect live performance, so generate this on an otherwise

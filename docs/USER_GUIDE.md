@@ -231,7 +231,7 @@ The built-in lessons, in order:
 - **Beginner:** *First Triangle*, *Color & Transform*, *Editing Your Code*,
   *Points & Lines*, *GLUT Solids Tour*, *Moving the Camera*,
   *Scene Chrome & Overlays*, *First Animation*, *Expressions & Motion*,
-  *Variable Slider*, and *First Loop*.
+  *Variable Slider*, *First Loop*, and *Waves & Easing*.
 - **Intermediate:** *Lighting Basics*, *Normals*, *Flat & Smooth Shading*,
   *Materials & Shininess*, *Triangle Strips*, *Culling & Winding*,
   *Wireframe & Polygon Offset*, *Two-Sided Lighting*, *Color Interpolation*,
