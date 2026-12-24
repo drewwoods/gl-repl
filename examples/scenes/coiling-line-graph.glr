@@ -1,0 +1,98 @@
+// @cfg grid = GRID_THEME_OFF
+// @cfg view_mode = RENDER3D_VIEW_2D
+// @cfg vertex_labels = OVERLAY_VERTEX_LABEL_OFF
+// @cfg vertex_points = 0
+// @cfg vertex_outlines = 0
+static float years = 12; // @tune @config years on the strip, one lap each
+static float size = 1.24; // @tune @config radius of the coil
+static float phase; // seconds into the winding
+static float sweep, radius, top; // the bent strip: total angle, radius, highest point
+static float x, y; // where place() landed
+
+// Bends the strip. bend 0 -> 1 closes it into a ring; wind 0 -> 1 takes it
+// from one lap to one per year. It stays 8 long, so its angle gives the radius.
+bend_strip(bend, wind) {
+  // laps multiply rather than add: 1 -> 2 has to look as fast as 6 -> 12
+  sweep = TAU * max(bend * pow(years, wind), 0.001); // never 0: radius divides by it
+  radius = max(8 / sweep, size);
+  top = radius * bend; // flat along y = 0, coiled around the origin
+}
+
+// Finds the reading at a moment, year = 0 to years, plus a gap above the line,
+// and sets its color. The graph and its labels both use it, so labels ride along.
+place(year, gap, alpha) {
+  float share, lift, angle, half;
+  share = year / years; // 0 = oldest reading, 1 = newest
+  // invented data: growth times season, lowest in January, highest in July
+  lift = 0.05 * ((13.5 + 0.7 * year + 0.035 * year * year) * (1 - 0.34 * cos(TAU * year)) - 20) + gap;
+  angle = (share - 0.5) * sweep;
+  half = sin(angle / 2); // 2 r half^2 = r (1 - cos), but exact for a huge r
+  x = sin(angle) * (radius + lift);
+  y = top - 2 * radius * half * half + cos(angle) * lift;
+  glColor4f(lerp(0.15, 1, share), lerp(0.55, 0.35, share), lerp(1, 0.2, share), alpha); // AZURE -> CORAL
+}
+
+graph() {
+  glBegin(GL_LINE_STRIP);
+    for(i, 0, 721) {
+      place(i / 720 * years, 0, 0.7);
+      glVertex3f(x, y, 0);
+    }
+  glEnd();
+}
+
+// Every summer carries its year and rides the strip. Once coiled the summers
+// meet on one spoke, so only the first and last year stay.
+year_label(k, gap, alpha) {
+  place(k + 0.5, gap, alpha);
+  glRasterPos3f(x - 0.23, y - 0.05, 0);
+  label("%f", 2014 + k);
+}
+
+// Marks a month outside the newest lap; month 12 is the January that ends it.
+month_mark(month, gap, alpha) {
+  place(years - 1 + month / 12, gap, alpha);
+  glColor4f(0.92, 0.95, 0.98, alpha); // MIST
+  glRasterPos3f(x - 0.17, y - 0.05, 0);
+}
+
+labels(winding, coiled) {
+  for(k, 0, years - 1) {
+    year_label(k, 0.3, 1 - winding);
+  }
+  year_label(years - 1, 0.3, 1);
+  year_label(0, -0.3, coiled);
+  month_mark(12, 0.3, coiled);
+  label("Jan");
+  month_mark(3, 0.3, coiled);
+  label("Apr");
+  month_mark(6, 0.52, coiled); // below the year on the same spoke
+  label("Jul");
+  month_mark(9, 0.3, coiled);
+  label("Oct");
+}
+display() {
+
+  glTranslatef(0.0000f, 0.0000f, -7.0000f);   // @camera dist
+  glRotatef(0.0000f, 1.0f, 0.0f, 0.0f);   // @camera rx
+  glRotatef(0.0000f, 0.0f, 1.0f, 0.0f);   // @camera ry
+  glTranslatef(-0.0000f, -0.0000f, -0.0000f);   // @camera pan
+
+  // --- Render State -------------------
+  glClearColor(0.05, 0.06, 0.08, 1);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_LINE_SMOOTH);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE); // laps add up, so crossings glow
+  glLineWidth(2);
+
+  // --- Scene Geometry -----------------
+  // phase is a triangle wave, 0 -> 8.5 -> 0 every 17 s. Everything reads
+  // phase instead of t, so the coil unwinds exactly as it wound.
+  years = clamp(round(years), 2, 14);
+  size = clamp(size, 0.9, 1.3);
+  phase = 8.5 - abs(fmod(t, 17) - 8.5);
+  bend_strip(smoothstep(1, 3.4, phase), smoothstep(3, 7.2, phase));
+  graph();
+  labels(smoothstep(3, 4, phase), smoothstep(6.8, 7.4, phase));
+}

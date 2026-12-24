@@ -138,6 +138,7 @@ WARM_SPLASH=190  # currently SPLASH_TOTAL_FRAMES = 150 + 36
 GIF_ASSETS=(
     view-mode-2d clip-plane-sweep xform-guide replay animated-ring
     sc-torus-knot sc-snowfall sc-recursive-tree sc-spirograph sc-ripple-ring
+    sc-coiling-line-graph
     sc-bubble-sort sc-wave-surface sc-ringed-planet sc-grass sc-jellyfish
     sc-conditional-colors sc-sierpinski-carpet sc-sierpinski-sponge
     sc-whale sc-stress-test sc-lantern-festival sc-aurora-observatory
@@ -2613,6 +2614,13 @@ fi
 if want sc-sunflower; then
     still "$SHOW/sunflower.png" 16 \
         --example "Golden angle sunflower"
+fi
+
+# One 17 s cycle without its flat rest, so the loop has no seam: --time 15 plus
+# WARM_EXAMPLE's 3 s starts at t=18, where the strip is about to bend.
+if want sc-coiling-line-graph; then
+    clip "$SHOW/coiling-line-graph" 900 5 20 560 \
+        --time 15 --example "Coiling line graph"
 fi
 
 if want sc-wave-surface; then

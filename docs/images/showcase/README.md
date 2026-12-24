@@ -25,6 +25,7 @@ scripts/docs-assets.sh --list             # asset names
 | `recursive-tree.gif` | `sc-recursive-tree` | 3D tree (func + recursion) |
 | `spirograph.gif` | `sc-spirograph` | Spirograph curve |
 | `ripple-ring.gif` | `sc-ripple-ring` | Traveling ripple ring |
+| `coiling-line-graph.gif` | `sc-coiling-line-graph` | Coiling line graph - one full wind and unwind |
 | `bezier.png` | `sc-bezier` | Bezier curve with guides (draws its own control points) |
 | `bubble-sort.gif` | `sc-bubble-sort` | Bubble sort (scratch arrays) |
 | `orbit-plot.png` | `sc-orbit-plot` | Annotated orbit plot (labels) |

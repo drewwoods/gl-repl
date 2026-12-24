@@ -9,7 +9,7 @@
 /* @cfg replay = 0 */
 /* @cfg replay_mode = 1 */
 /* @cfg replay_expand = 1 */
-/* @cfg grid = GRID_THEME_PLANES */
+/* @cfg grid = GRID_THEME_OFF */
 /* @cfg grid_major = GRID_MAJOR_1 */
 /* @cfg grid_extent = GRID_EXTENT_FAR */
 /* @cfg grid_brightness = GRID_BRIGHTNESS_NORMAL */
@@ -33,7 +33,7 @@
 /* @cfg vertex_outlines = 0 */
 /* @cfg vertex_outline_style = VERTEX_OUTLINE_STYLE_DEFAULT */
 /* @cfg normal_vectors = 0 */
-/* @cfg polygon_highlight = 0 */
+/* @cfg polygon_highlight = 1 */
 /* @cfg transform_guides = 2 */
 /* @cfg variable_panel = 1 */
 /* @cfg compute_profile = 0 */
@@ -92,90 +92,105 @@ static GLfloat *repl_glfloat4(GLfloat a, GLfloat b, GLfloat c, GLfloat d) {
 }
 float A[16], B[16], C[16];
 --- source_prologue ---
-// --- Description --------------------
-// Bubble sort, scrubbed by t. A[0..15] holds 16 bar heights; the nested
-// loops below are the classic compare-and-swap, but each compare only
-// runs once enough time has passed (its overall index p*15 + j must stay
-// under steps). Every frame re-seeds and re-sorts from scratch, so the
-// bars freeze mid-algorithm at exactly floor(steps) compares -- drag the
-// time slider or replay to scrub the sort.
+static float years = 12; // @tune @config years on the strip, one lap each
+static float size = 1.24; // @tune @config radius of the coil
+static float phase; // seconds into the winding
+static float sweep, radius, top; // the bent strip: total angle, radius, highest point
+static float x, y; // where place() landed
 
-static float rate = 45; // compare steps per second @tune
-static float hold = 1.5; // seconds to rest on the sorted bars @tune
-static float period, cycle, steps; // seconds per cycle; shuffle index; compares done so far
-static float tmp; // swap scratch
-static float x, h, s; // bar center x, bar height, palette mix
-static float cur; // bar index under the compare marker
+// Bends the strip. bend 0 -> 1 closes it into a ring; wind 0 -> 1 takes it
+// from one lap to one per year. It stays 8 long, so its angle gives the radius.
+void bend_strip(bend, wind) {
+  // laps multiply rather than add: 1 -> 2 has to look as fast as 6 -> 12
+  sweep = TAU * max(bend * pow(years, wind), 0.001); // never 0: radius divides by it
+  radius = max(8 / sweep, size);
+  top = radius * bend; // flat along y = 0, coiled around the origin
+}
+
+// Finds the reading at a moment, year = 0 to years, plus a gap above the line,
+// and sets its color. The graph and its labels both use it, so labels ride along.
+void place(year, gap, alpha) {
+  float share, lift, angle, half;
+  share = year / years; // 0 = oldest reading, 1 = newest
+  // invented data: growth times season, lowest in January, highest in July
+  lift = 0.05 * ((13.5 + 0.7 * year + 0.035 * year * year) * (1 - 0.34 * cos(TAU * year)) - 20) + gap;
+  angle = (share - 0.5) * sweep;
+  half = sin(angle / 2); // 2 r half^2 = r (1 - cos), but exact for a huge r
+  x = sin(angle) * (radius + lift);
+  y = top - 2 * radius * half * half + cos(angle) * lift;
+  glColor4f(lerp(0.15, 1, share), lerp(0.55, 0.35, share), lerp(1, 0.2, share), alpha); // AZURE -> CORAL
+}
+
+void graph() {
+  glBegin(GL_LINE_STRIP);
+    for(i, 0, 721) {
+      place(i / 720 * years, 0, 0.7);
+      glVertex3f(x, y, 0);
+    }
+  glEnd();
+}
+
+// Every summer carries its year and rides the strip. Once coiled the summers
+// meet on one spoke, so only the first and last year stay.
+void year_label(k, gap, alpha) {
+  place(k + 0.5, gap, alpha);
+  glRasterPos3f(x - 0.23, y - 0.05, 0);
+  label("%f", 2014 + k);
+}
+
+// Marks a month outside the newest lap; month 12 is the January that ends it.
+void month_mark(month, gap, alpha) {
+  place(years - 1 + month / 12, gap, alpha);
+  glColor4f(0.92, 0.95, 0.98, alpha); // MIST
+  glRasterPos3f(x - 0.17, y - 0.05, 0);
+}
+
+void labels(winding, coiled) {
+  for(k, 0, years - 1) {
+    year_label(k, 0.3, 1 - winding);
+  }
+  year_label(years - 1, 0.3, 1);
+  year_label(0, -0.3, coiled);
+  month_mark(12, 0.3, coiled);
+  label("Jan");
+  month_mark(3, 0.3, coiled);
+  label("Apr");
+  month_mark(6, 0.52, coiled); // below the year on the same spoke
+  label("Jul");
+  month_mark(9, 0.3, coiled);
+  label("Oct");
+}
 --- display_header ---
 void display(void) {
   glLoadIdentity();
   glPushAttrib(GL_ALL_ATTRIB_BITS);
 --- lights_pre_camera ---
 --- camera ---
-  glTranslatef(0.0000f, 0.0000f, -8.5000f);   // @camera dist
+  glTranslatef(0.0000f, 0.0000f, -7.0000f);   // @camera dist
   glRotatef(0.0000f, 1.0f, 0.0f, 0.0f);   // @camera rx
   glRotatef(0.0000f, 0.0f, 1.0f, 0.0f);   // @camera ry
   glTranslatef(-0.0000f, -0.0000f, -0.0000f);   // @camera pan
 --- header_post ---
 --- source ---
 
-  period = 225/rate + hold;
-  cycle = floor(t/period);
-  steps = fmod(t, period)*rate;
 
   // --- Render State -------------------
   glClearColor(0.05, 0.06, 0.08, 1);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-  glEnable(GL_DEPTH_TEST);
-  glEnable(GL_POINT_SMOOTH);
+  glEnable(GL_LINE_SMOOTH);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE); // laps add up, so crossings glow
+  glLineWidth(2);
 
   // --- Scene Geometry -----------------
-
-  // A fresh deterministic shuffle each cycle
-  for(i, 0, 16) {
-    A[i] = rand(i, cycle);
-  }
-  // Pass p bubbles the largest unsorted value to the right
-  for(p, 0, 15) {
-    for(j, 0, 15) {
-      if(p*15 + j < steps && A[j] > A[j+1]) {
-        tmp = A[j];
-        A[j] = A[j+1];
-        A[j+1] = tmp;
-      }
-    }
-  }
-  // Bars: height and color both follow the value, so sorted reads as a
-  // staircase with a smooth left-to-right gradient
-  glBegin(GL_QUADS);
-    for(i, 0, 16) {
-      s = A[i];
-      glColor3f(1 - 0.85*s, 0.35 + 0.2*s, 0.2 + 0.8*s); // CORAL -> AZURE
-      x = (i - 7.5)*0.42;
-      h = 0.3 + 2.4*s;
-      glVertex3f(x - 0.15, -1.5, 0);
-      glVertex3f(x + 0.15, -1.5, 0);
-      glVertex3f(x + 0.15, -1.5 + h, 0);
-      glVertex3f(x - 0.15, -1.5 + h, 0);
-    }
-  glEnd();
-  if(steps < 225) {
-    // Two dots mark the pair the sort is comparing right now
-    cur = fmod(floor(steps), 15);
-    glPointSize(7);
-    glColor3f(1, 0.85, 0.15);
-    glBegin(GL_POINTS);
-      glVertex3f((cur - 7.5)*0.42, -1.75, 0);
-      glVertex3f((cur - 6.5)*0.42, -1.75, 0);
-    glEnd();
-    glColor3f(0.92, 0.95, 0.98);
-    glRasterPos3f(-3.4, 1.7, 0);
-    label("pass %f of 15", floor(steps/15) + 1);
-  } else {
-    glColor3f(0.92, 0.95, 0.98);
-    glRasterPos3f(-3.4, 1.7, 0);
-    label("sorted");
-  }
+  // phase is a triangle wave, 0 -> 8.5 -> 0 every 17 s. Everything reads
+  // phase instead of t, so the coil unwinds exactly as it wound.
+  years = clamp(round(years), 2, 14);
+  size = clamp(size, 0.9, 1.3);
+  phase = 8.5 - abs(fmod(t, 17) - 8.5);
+  bend_strip(smoothstep(1, 3.4, phase), smoothstep(3, 7.2, phase));
+  graph();
+  labels(smoothstep(3, 4, phase), smoothstep(6.8, 7.4, phase));
 --- render_state ---
   glEnable(GL_MULTISAMPLE);
   glDisable(GL_LINE_SMOOTH);

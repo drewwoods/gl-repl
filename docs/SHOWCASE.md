@@ -245,6 +245,20 @@ Grouped by what they show off. Load any with `./gl-repl --example "<name>"`.
 
 </td>
 </tr>
+<tr>
+<td align="center">
+
+<!-- images/showcase/coiling-line-graph.gif
+     scripts/docs-assets.sh sc-coiling-line-graph -->
+<img src="images/showcase/coiling-line-graph.gif" alt="A line graph of twelve years winding up into rings, one lap per year" width="100%">
+
+**[Coiling line graph](../examples/scenes/coiling-line-graph.glr)**
+<br><sub>a triangle wave winds it up and back</sub>
+
+</td>
+<td></td>
+<td></td>
+</tr>
 </table>
 
 ### Surfaces
