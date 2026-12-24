@@ -428,14 +428,17 @@ whether they pass a NaN along:
 
 ## Working without state
 
-A frame being a pure function of `t` cuts both ways: there is nowhere to
-*accumulate* anything between frames. You cannot write `pos = pos + vel`
-once per frame and expect `pos` to remember where it was - next frame the
-scene re-evaluates from source, not from last frame's values. Scenes that
-would normally keep state use one of three patterns instead. They read a
-little differently from typical game-loop code, but they are not harder
-to write - and they are *easier to debug*, because any moment can be
-reproduced exactly by setting `t`, without replaying history to get there.
+Game-loop code moves things with `pos = pos + vel`. That line runs here too,
+and `pos` does keep its value, but it steps each time the scene is
+re-evaluated rather than each time a frame of time passes. Pause and edit a
+line, and `pos` moves. Step `t` back, and `pos` still goes forward. The
+[user guide](USER_GUIDE.md#working-without-state) lists the cases.
+
+Scenes that would normally keep state use one of three patterns instead, which
+make a frame depend on `t` alone. They read a little differently from
+game-loop code, but they are not harder to write - and they are *easier to
+debug*, because any moment can be reproduced exactly by setting `t`, without
+replaying history to get there.
 
 **Deterministic randomness instead of stored random state.** Where a
 game loop would roll a particle's attributes once and store them, here

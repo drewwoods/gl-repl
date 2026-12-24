@@ -906,10 +906,10 @@ glRotatef(t*45, 0, 1, 0);
 glVertex3f(sin(t), cos(t), 0);
 ```
 
-This is the whole animation model: there is no keyframe data and no
-accumulated state. The scene re-evaluates every frame, so anything written
-in terms of `t` animates, and a frame is a *pure function of `t`*. The same
-`t` always produces the same picture.
+This is the whole animation model: there is no keyframe data. The scene
+re-evaluates as `t` advances, so anything written in terms of `t` animates.
+Written that way, a frame is a *pure function of `t`*: the same `t` always
+produces the same picture.
 
 - **Ctrl+T** plays/pauses time (the *Auto time* config item is the same
   toggle).
@@ -919,15 +919,23 @@ in terms of `t` animates, and a frame is a *pure function of `t`*. The same
 
 ### Working without state
 
-A frame being a pure function of `t` means you cannot write `pos = pos + vel`
-and expect `pos` to remember where it was. Scenes that would normally keep
-state use one of three patterns instead: deterministic `rand` keyed on an
-index (*Snowfall particles*, *Swaying grass field*), closed-form integrals of
-velocity (*Whale*), or replaying an algorithm from the start each frame
-(*Bubble sort*). The same `t` always rebuilds the same picture, which is what
-makes scrubbing, [replay](#replay), and `--time`-anchored capture
-reproducible. Worked versions of all three live in
-[TUTORIAL.md](TUTORIAL.md#working-without-state).
+Don't build motion on `pos = pos + vel`. A program-wide variable does keep its
+last value, so it looks right while time plays, but `pos` steps whenever the
+scene is re-evaluated, not when time passes:
+
+- While paused, every edit, slider drag and frame step moves it on, even a step
+  *back*.
+- If the scene never uses `t`, playing doesn't move it at all.
+- **Ctrl+Shift+T**, dragging `t` and `--time` set `t` only. `pos` does not
+  follow.
+
+Scenes that would normally keep state use one of three patterns instead:
+deterministic `rand` keyed on an index (*Snowfall particles*, *Swaying grass
+field*), closed-form integrals of velocity (*Whale*), or replaying an
+algorithm from the start each frame (*Bubble sort*). The same `t` always
+rebuilds the same picture, which is what makes scrubbing, [replay](#replay),
+and `--time`-anchored capture reproducible. Worked versions of all three live
+in [TUTORIAL.md](TUTORIAL.md#working-without-state).
 
 ### The Variable Panel
 

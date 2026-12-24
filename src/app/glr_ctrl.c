@@ -3174,8 +3174,8 @@ void glr_ctrl_display_frame(void) {
     }
     /* Bring the flat program current through the one refresh boundary. It
      * owns dirty routing, rebake fallback, and PROF_REBAKE/PROF_FLATTEN.
-     * This runs inside the frame-level predef/scratch save/restore below, so
-     * assignment threading is undone after the frame. */
+     * This runs before the frame-level predef/scratch save below, so what
+     * assignments write here carries over to the next evaluation. */
     {
         flat_refresh = repl_refresh_flat_program(editor_state_edit_line());
         if (flat_refresh != REPL_FLAT_REFRESH_NONE) {
