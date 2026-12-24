@@ -32,7 +32,7 @@ The pieces map onto standard interpreter parts:
 | General concept | Here |
 |---|---|
 | Lexer/parser → AST | [`parser.c`](parser.c) → [`GLCmd`](command.h#L127) records |
-| Static validation / compile pass | [`compile.c`](compile.c) → [`ReplCompiledChange`](compile.h#L132) (pure, never mutates) |
+| Static validation / compile pass | [`compile.c`](compile.c) → [`ReplCompiledChange`](compile.h#L121) (pure, never mutates) |
 | Expression evaluator | [`eval.c`](eval.c) (recursive descent; `sin`, `cos`, `%`, comparisons, vars) |
 | IR / lowering | [`flatten.c`](flatten.c): unrolls loops, inlines functions, resolves `if` → a flat command stream; [`flatten_query.c`](flatten_query.c): live flat-program cost/cursor queries |
 | Bytecode VM / executor | [`executor.c`](executor.c): walks the flat stream emitting GL calls |
@@ -157,7 +157,7 @@ at build time, like the example catalog.
 | [`parser.c`](parser.c) / `.h` | One source line → [`GLCmd`](command.h#L127) + canonical text |
 | [`normalize.c`](normalize.c) / `.h` | Parse-and-normalize pipeline |
 | [`eval.c`](eval.c) / `.h` | Expression evaluator, predefined-variable lookup, REPL↔C translation |
-| [`compile.c`](compile.c) / `.h` | Pure validators → [`ReplCompiledChange`](compile.h#L132) (never mutates) |
+| [`compile.c`](compile.c) / `.h` | Pure validators → [`ReplCompiledChange`](compile.h#L121) (never mutates) |
 | [`apply.c`](apply.c) / `.h` | Applies a compiled change to REPL runtime state (cmd store + predef/scratch/alias ops) |
 | [`command_store.c`](command_store.c) / `.h` | Low-level [`GLCmd`](command.h#L127) array mechanics (insert/replace/delete/load) |
 | [`load.c`](load.c) / `.h` | Non-editor line loader + apply transaction (import/example/tutorial/tests) |

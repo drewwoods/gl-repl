@@ -6,7 +6,6 @@
  *   editor_commit_apply_external_change(change, capture_undo, publish_status)
  *       preflight repl_apply_can_apply_compiled_change(change)
  *       repl_apply_predef_ops(change)                // predef-var cascade
- *       repl_apply_scratch_ops(change)               // scratch-array cascade
  *       editor_buffer_apply_compiled_change(change)  // editor text buffer
  *       repl_apply_compiled_change(change, &cursor)  // ReplState only
  *       repl_apply_alias_ops(change)                 // function aliases
@@ -106,7 +105,6 @@ static void apply_compiled_change_full(const ReplCompiledChange *change) {
     }
     int at_before = repl_source_scope_display_body_start();
     repl_apply_predef_ops(change);
-    repl_apply_scratch_ops(change);
     editor_buffer_apply_compiled_change(change);
     int edit_line = editor_state_edit_line();
     if (repl_apply_compiled_change(change, &edit_line)) {
@@ -117,9 +115,10 @@ static void apply_compiled_change_full(const ReplCompiledChange *change) {
 }
 
 /* Fire the tutorial REQUIRE_VAR notify for any predef-var writeback
- * (typed `name = expr;`, `float n = 5;` decl-with-initializer, or a
- * variable-panel slider drag) - but only AFTER the commit's editor
- * post-effects (cursor park, input clear) have settled.
+ * (`float n = 5;` decl-with-initializer or a variable-panel slider drag) -
+ * but only AFTER the commit's editor post-effects (cursor park, input
+ * clear) have settled. A typed `n = 5;` sets n in the next frame, so
+ * glr_ctrl_tick() notifies for that one.
  *
  * The notify may advance the tutorial, which inserts the next step's
  * instruction comment and re-parks the cursor. Firing it from inside

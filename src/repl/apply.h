@@ -81,10 +81,6 @@ int  repl_apply_compiled_change(const ReplCompiledChange *change,
  * new state. */
 void repl_apply_predef_ops(const ReplCompiledChange *change);
 
-/* Replay scratch-array side-effects in `change` against the evaluator's
- * bound scratch storage. */
-void repl_apply_scratch_ops(const ReplCompiledChange *change);
-
 /* Publish pending function-alias updates carried by `change`. Call this
  * after `repl_apply_compiled_change()` succeeds so a failed command-store
  * mutation cannot leave aliases pointing at nonexistent source rows. */

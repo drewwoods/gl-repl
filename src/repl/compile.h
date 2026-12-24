@@ -102,12 +102,6 @@ typedef struct {
 } ReplPredefOp;
 
 typedef struct {
-    int   array_idx;
-    int   elem_idx;
-    float value;
-} ReplScratchOp;
-
-typedef struct {
     int  slot;                         /* -1 = no alias update */
     char name[REPL_FUNC_NAME_MAX];     /* empty clears the slot */
 } ReplFuncAliasOp;
@@ -121,12 +115,6 @@ typedef struct {
  * (32 vs. 17), so we pick that. */
 #ifndef MAX_PREDEF_OPS_PER_COMMIT
 #define MAX_PREDEF_OPS_PER_COMMIT MAX_PREDEF_VARS
-#endif
-
-/* One op per cell written by a single commit. `A[i] = expr;` writes one;
- * the block form `A[base] = {e0, ..., eN-1}` writes up to a whole array. */
-#ifndef MAX_SCRATCH_OPS_PER_COMMIT
-#define MAX_SCRATCH_OPS_PER_COMMIT REPL_SCRATCH_ARRAY_LEN
 #endif
 
 typedef struct ReplCompiledChange_s {
@@ -153,13 +141,11 @@ typedef struct ReplCompiledChange_s {
     int                    delete_pos;
     int                    delete_count;
 
-    /* Predef-variable side-effects, replayed by the apply step. */
+    /* Predef-variable side-effects, replayed by the apply step. Only
+     * declarations and the variable panel set values here. An assignment
+     * row does not: committing `n = n + 1;` is not running it, flatten is. */
     ReplPredefOp           predef_ops[MAX_PREDEF_OPS_PER_COMMIT];
     int                    predef_op_count;
-
-    /* Scratch-array side-effects, replayed by the apply step. */
-    ReplScratchOp          scratch_ops[MAX_SCRATCH_OPS_PER_COMMIT];
-    int                    scratch_op_count;
 
     /* Func-alias side-effect emitted by compile and committed by apply.
      * Compile never mutates the alias table; new names are parsed through
@@ -619,7 +605,7 @@ ReplCompileResult repl_compile_comment_range(int first, int last,
  * after leading whitespace; otherwise REPL_COMPILE_ERROR), then re-parse
  * the stripped text via the dispatch handlers + GL parser fallback.
  * The result is coerced to REPLACE_ONE at line_idx (override
- * kind/pos/count, preserve cmds[0], text[0], predef_ops, scratch_ops) -
+ * kind/pos/count, preserve cmds[0], text[0], predef_ops) -
  * in place, because a re-parsed `float x;` would otherwise hoist to the
  * top of its scope instead of returning to the row it came from.
  * Re-parses producing INSERT_MANY / DELETE_RANGE are rejected as

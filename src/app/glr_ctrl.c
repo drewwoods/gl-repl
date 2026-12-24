@@ -5230,6 +5230,9 @@ void glr_ctrl_tick(void) {
             glr_ctrl_tick_view_transition(GLR_FRAME_DT_SECS);
         glr_camera_tick();
     }
+    /* A typed `n = 5;` sets n in the frame after its commit, too late for the
+     * commit's own notify. */
+    tutorial_notify_state_changed();
     glr_ctrl_tick_overlay_xn();
 
     {

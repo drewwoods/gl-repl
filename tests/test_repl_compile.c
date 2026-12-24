@@ -24,6 +24,7 @@
 #include "editor/input.h"
 #include "repl/command.h"
 #include "repl/eval.h"
+#include "repl/pipeline.h"
 #include "repl/load.h"           /* repl_load_apply_line for [P2] dup-check test */
 #include "subsystems/tutorial/tutorial.h"  /* tutorial_start / _stop / _active */
 #include "repl/state_owners.h"
@@ -465,19 +466,16 @@ static void test_compile_apply_var_assign_updates_value(void) {
 
     int ok = editor_commit_apply_external_change(&change, 0, 0);
     ASSERT_INT("apply returns 1", ok, 1);
+    ASSERT_TRUE("commit alone leaves k at 0", g_predef_vars[slot].value == 0.0f);
+    repl_refresh_flat_program(repl_state_document_count());
     ASSERT_TRUE("k value is 7", g_predef_vars[slot].value == 7.0f);
     ASSERT_INT("doc has decl + assign", repl_state_document_count(), 2);
 }
 
-/* Regression: when an `X = expr;` assignment overwrites a
- * `float Y;` decl row (overwrite mode, Y unused elsewhere), the
- * SET_VALUE op for X must survive the UNDECLARE op insertion for
- * Y. Pre-fix, src/repl/compile.c:983 documents that the UNDECLARE
- * loop clobbers slot 0 (where the scalar branch parked SET_VALUE
- * for X) and the salvage block copies the already-clobbered slot,
- * producing [UNDECLARE_Y, UNDECLARE_Y] and silently dropping the
- * SET_VALUE for X. X's predef value stays at its old value. */
-static void test_overwrite_decl_with_assign_preserves_set_value(void) {
+/* Regression: when an `X = expr;` assignment overwrites a `float Y;` decl
+ * row (overwrite mode, Y unused elsewhere), Y's UNDECLARE must not cost X
+ * its assignment. */
+static void test_overwrite_decl_with_assign_keeps_assignment(void) {
     glr_ctrl_reset_all();
 
     char err[REPL_STATUS_TEXT_MAX];
@@ -539,13 +537,142 @@ static void test_overwrite_decl_with_assign_preserves_set_value(void) {
     ASSERT_INT("Y undeclared after overwrite",
                repl_eval_find_predef_var_idx("Y"), -1);
 
-    /* The bug: X's predef value should now be 42, but the dropped
-     * SET_VALUE op leaves it at 5. Re-find X's slot in case Y's
-     * removal shifted slot indices. */
+    /* X's assignment must land in X once a frame runs it. Re-find X's
+     * slot in case Y's removal shifted slot indices. */
+    repl_refresh_flat_program(repl_state_document_count());
     x_slot = repl_eval_find_predef_var_idx("X");
     ASSERT_TRUE("X still declared after overwrite", x_slot >= 0);
-    ASSERT_FLOAT("X = 42 SET_VALUE survives UNDECLARE cascade",
+    ASSERT_FLOAT("X = 42 survives UNDECLARE cascade",
                  g_predef_vars[x_slot].value, 42.0f, 1e-6f);
+}
+
+static float live_value(const char *name) {
+    int slot = repl_eval_find_predef_var_idx(name);
+    ASSERT_TRUE("live_value finds the variable", slot >= 0);
+    return slot >= 0 ? g_predef_vars[slot].value : 0.0f;
+}
+
+static float scratch_value(int array_idx, int elem_idx) {
+    float value = 0.0f;
+    ASSERT_TRUE("scratch_value cell is in range",
+                repl_eval_scratch_get(array_idx, elem_idx, &value));
+    return value;
+}
+
+/* Regression: committing an assignment inside a block used to run it, so an
+ * untaken `if` or an uncalled function overwrote the declared value - which
+ * the C export then saved as the variable's starting value. */
+static void test_assign_in_block_leaves_live_values_to_flatten(void) {
+    static const char *const never_run[] = {
+        "static float y = 2, z = 3, w = 4;",
+        "func0() {", "z = 30;", "}",          /* never called */
+        "if(t < 0) {", "y = 20;", "}",        /* never true */
+        "for(i, 0, 0) {", "w = 40;", "}",     /* no iterations */
+        "if(t < 0) {", "A[1] = 7;", "B[0] = {8, 9};", "}",
+    };
+    int line_count = (int)(sizeof(never_run) / sizeof(never_run[0]));
+
+    for (int typed = 0; typed <= 1; typed++) {
+        char err[REPL_DIAG_TEXT_MAX] = "";
+        int cursor = 0;
+
+        glr_ctrl_reset_all();
+        for (int i = 0; i < line_count; i++) {
+            /* The editor adds each block's closing brace itself; feeding the
+             * `}` row then just steps past it. */
+            if (typed)
+                editor_feed_line(never_run[i]);
+            else
+                ASSERT_TRUE("in-block assign: line loads",
+                            repl_load_apply_line(never_run[i], err,
+                                                 sizeof(err), &cursor));
+        }
+        ASSERT_INT("in-block assign: every row landed",
+                   repl_state_document_count(), line_count);
+        ASSERT_FLOAT("untaken if keeps the declared value",
+                     live_value("y"), 2.0f, 1e-6f);
+        ASSERT_FLOAT("uncalled function keeps the declared value",
+                     live_value("z"), 3.0f, 1e-6f);
+        ASSERT_FLOAT("empty loop keeps the declared value",
+                     live_value("w"), 4.0f, 1e-6f);
+        ASSERT_FLOAT("untaken if leaves A alone",
+                     scratch_value(0, 1), 0.0f, 1e-6f);
+        ASSERT_FLOAT("untaken if leaves B alone",
+                     scratch_value(1, 1), 0.0f, 1e-6f);
+
+        repl_refresh_flat_program(repl_state_document_count());
+        ASSERT_FLOAT("flatten skips the untaken if too",
+                     live_value("y"), 2.0f, 1e-6f);
+    }
+
+    /* A block that does run still writes - from flatten. */
+    glr_ctrl_reset_all();
+    editor_feed_line("static float y = 2;");
+    editor_feed_line("if(t < 1) {");
+    editor_feed_line("y = 20;");
+    repl_refresh_flat_program(repl_state_document_count());
+    ASSERT_FLOAT("taken if writes at flatten", live_value("y"), 20.0f, 1e-6f);
+}
+
+/* Regression: a top-level assignment used to run on commit and again in the
+ * first frame, so a counter started one step ahead and the C export saved
+ * that step. */
+static void test_assign_runs_once_per_flatten_not_on_commit(void) {
+    static const char *const counter[] = {
+        "static float count = 5;",
+        "count = count + 1;",
+        "A[0] = A[0] + 7;",
+        "B[0] = {8, 9};",
+    };
+
+    for (int typed = 0; typed <= 1; typed++) {
+        char err[REPL_DIAG_TEXT_MAX] = "";
+        int cursor = 0;
+
+        glr_ctrl_reset_all();
+        repl_eval_scratch_set(0, 0, 0.0f);
+        repl_eval_scratch_set(1, 1, 0.0f);
+        for (int i = 0; i < (int)(sizeof(counter) / sizeof(counter[0])); i++) {
+            if (typed)
+                editor_feed_line(counter[i]);
+            else
+                ASSERT_TRUE("counter: line loads",
+                            repl_load_apply_line(counter[i], err,
+                                                 sizeof(err), &cursor));
+        }
+        ASSERT_FLOAT("commit keeps the declared value",
+                     live_value("count"), 5.0f, 1e-6f);
+        ASSERT_FLOAT("commit leaves the cell alone",
+                     scratch_value(0, 0), 0.0f, 1e-6f);
+        ASSERT_FLOAT("commit leaves the block alone",
+                     scratch_value(1, 1), 0.0f, 1e-6f);
+
+        repl_refresh_flat_program(repl_state_document_count());
+        ASSERT_FLOAT("first flatten is step one",
+                     live_value("count"), 6.0f, 1e-6f);
+        ASSERT_FLOAT("first flatten adds to the cell once",
+                     scratch_value(0, 0), 7.0f, 1e-6f);
+        ASSERT_FLOAT("first flatten writes the block",
+                     scratch_value(1, 1), 9.0f, 1e-6f);
+    }
+}
+
+/* A variable index is unknown until flatten; judging it on the value from
+ * before the rows above it ran would reject valid code. */
+static void test_assign_defers_variable_index_check(void) {
+    glr_ctrl_reset_all();
+    editor_feed_line("static float k = 20;");
+    editor_feed_line("k = 3;");
+    editor_feed_line("A[k] = 1;");
+    ASSERT_INT("index check: A[k] is accepted",
+               repl_state_document_count(), 3);
+    editor_feed_line("A[20] = 1;");
+    ASSERT_INT("index check: a literal index is still checked",
+               repl_state_document_count(), 3);
+
+    repl_refresh_flat_program(repl_state_document_count());
+    ASSERT_FLOAT("index check: flatten writes A[3]",
+                 scratch_value(0, 3), 1.0f, 1e-6f);
 }
 
 /* Regression: when a later variable assignment overwrites an earlier
@@ -614,6 +741,7 @@ static void test_overwrite_earlier_decl_with_later_assign_rebases_slot(void) {
 
     y_slot = repl_eval_find_predef_var_idx("Y");
     ASSERT_TRUE("Y still declared after overwrite", y_slot >= 0);
+    repl_refresh_flat_program(repl_state_document_count());
     ASSERT_FLOAT("Y value survives overwrite",
                  g_predef_vars[y_slot].value, 42.0f, 1e-6f);
     ASSERT_INT("replacement row is var assign",
@@ -686,6 +814,7 @@ static void test_overwrite_assign_ignores_shadowed_param_refs(void) {
                repl_eval_find_predef_var_idx("x"), -1);
     y_slot = repl_eval_find_predef_var_idx("y");
     ASSERT_TRUE("shadowed param assign overwrite kept y", y_slot >= 0);
+    repl_refresh_flat_program(repl_state_document_count());
     ASSERT_FLOAT("shadowed param assign overwrite set y",
                  g_predef_vars[y_slot].value, 3.0f, 1e-6f);
 }
@@ -2648,7 +2777,10 @@ int main(void) {
     test_compile_no_change_leaves_state();
     test_compile_apply_updates_both();
     test_compile_apply_var_assign_updates_value();
-    test_overwrite_decl_with_assign_preserves_set_value();
+    test_overwrite_decl_with_assign_keeps_assignment();
+    test_assign_in_block_leaves_live_values_to_flatten();
+    test_assign_runs_once_per_flatten_not_on_commit();
+    test_assign_defers_variable_index_check();
     test_overwrite_earlier_decl_with_later_assign_rebases_slot();
     test_overwrite_decl_ignores_shadowed_param_refs();
     test_overwrite_assign_ignores_shadowed_param_refs();

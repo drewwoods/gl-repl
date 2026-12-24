@@ -1828,7 +1828,7 @@ static int compile_parse_scratch_base_literal(const char *index_expr, int *out) 
 }
 
 /* A[base] = {e0, ..., eN} - 2..16 cells into a scratch array.
- * Fills *cmd, out->scratch_ops / commit_message, and rewrites *rhs to
+ * Fills *cmd / commit_message, and rewrites *rhs to
  * the canonical ", "-separated form. Shared text formatting is still
  * done by the caller. */
 static ReplCompileResult compile_var_assign_block_scratch(
@@ -1979,13 +1979,6 @@ static ReplCompileResult compile_var_assign_block_scratch(
     for (k = 0; k < cell_count; k++)
         cmd->payload.scratch_block.v[k] = vals[k];
 
-    for (k = 0; k < cell_count; k++) {
-        out->scratch_ops[k].array_idx = scratch_array_idx;
-        out->scratch_ops[k].elem_idx = base_idx + k;
-        out->scratch_ops[k].value = vals[k];
-    }
-    out->scratch_op_count = cell_count;
-
     snprintf(out->commit_message, sizeof(out->commit_message),
              "%s[%d..%d] = %d values", name, base_idx,
              base_idx + cell_count - 1, cell_count);
@@ -2065,13 +2058,16 @@ static ReplCompileResult compile_var_assign_indexed_scratch(
     rhs_ctx = (ExprCtx){ rhs, vis_n > 0 ? vis : NULL, vis_n, NULL, 0,
                          ctx->predef.vars, ctx->predef.count };
     elem_idx = (int)repl_eval_expr(&idx_ctx);
-    if (elem_idx < 0 || elem_idx >= REPL_SCRATCH_ARRAY_LEN)
+    has_index_vars = input_has_any_visible_vars(index_expr,
+                                                vis_n > 0 ? vis : NULL, vis_n);
+    /* A variable index has no value yet: `k = 3; A[k] = 1;` would be judged
+     * on k from before `k = 3` ran. Flatten checks the real one. */
+    if ((elem_idx < 0 || elem_idx >= REPL_SCRATCH_ARRAY_LEN) &&
+        !has_index_vars)
         return compile_set_err(err, err_size,
                                "scratch array index out of range: %d", elem_idx);
 
     val = repl_eval_expr(&rhs_ctx);
-    has_index_vars = input_has_any_visible_vars(index_expr,
-                                                vis_n > 0 ? vis : NULL, vis_n);
     has_rhs_vars = input_has_any_visible_vars(rhs,
                                               vis_n > 0 ? vis : NULL, vis_n);
 
@@ -2082,11 +2078,6 @@ static ReplCompileResult compile_var_assign_indexed_scratch(
     cmd->args[2] = val;
     cmd->num_args = 3;
     cmd->has_vars = has_index_vars || has_rhs_vars;
-
-    out->scratch_ops[0].array_idx = scratch_array_idx;
-    out->scratch_ops[0].elem_idx = elem_idx;
-    out->scratch_ops[0].value = val;
-    out->scratch_op_count = 1;
 
     snprintf(out->commit_message, sizeof(out->commit_message),
              "%s[%d] = %g", name, elem_idx, (double)val);
@@ -2159,17 +2150,6 @@ static ReplCompileResult compile_var_assign_scalar(
     cmd->var_idx  = var_idx; /* predef slot the executor will write, or
                               * REPL_VAR_IDX_LOCAL for a scoped target */
     cmd->has_vars = has_rhs_vars;
-
-    /* A local has no slot to set: its value exists only inside a call
-     * frame, so flatten writes it and the executor skips the row. */
-    if (var_idx >= 0 && out->predef_op_count < MAX_PREDEF_OPS_PER_COMMIT) {
-        out->predef_ops[out->predef_op_count].kind = REPL_PREDEF_OP_SET_VALUE;
-        repl_copy_string_fits(out->predef_ops[out->predef_op_count].name,
-                              sizeof(out->predef_ops[out->predef_op_count].name), name);
-        out->predef_ops[out->predef_op_count].value = val;
-        out->predef_ops[out->predef_op_count].has_value = 1;
-        out->predef_op_count++;
-    }
 
     snprintf(out->commit_message, sizeof(out->commit_message),
              "%s = %g", name, (double)val);

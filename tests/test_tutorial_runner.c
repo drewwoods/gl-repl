@@ -13,6 +13,7 @@
 #include "keys.h"
 #include <stdio.h>
 #include "repl/example_loader.h"
+#include "repl/pipeline.h"
 #include "repl/examples.h"        /* repl_example_name for the promotion regression */
 #include "repl/cfg_baseline.h"
 #include "repl/host_effects.h"
@@ -4654,6 +4655,40 @@ static void test_require_var_advances_on_typed_assignment(void) {
                     fabsf(g_predef_vars[n_idx].value - target0) <= TUTORIAL_VAR_EPS);
 }
 
+/* A typed `n = <target>;` reaches n in the next frame, not in the commit, so
+ * the tick after that frame is what advances the step. */
+static void test_require_var_advances_on_typed_reassignment(void) {
+    reset_fixture();
+
+    int idx = find_tutorial_idx("Variable Slider");
+    ASSERT_TRUE("Variable Slider in catalog", idx >= 0);
+    if (idx < 0) return;
+    int last = repl_tutorial_step_count(idx) - 1;
+    tutorial_start(idx);
+
+    char line[96];
+    format_decl_line(idx, 0, line, sizeof line);
+    set_input_text(line);
+    editor_handle_key(';', 0, 0);
+    while (tutorial_state_view().step < last) {
+        int before = tutorial_state_view().step;
+        set_input_text(tutorial_current_expected_text());
+        editor_handle_key(';', 0, 0);
+        ASSERT_INT("command step advanced", tutorial_state_view().step, before + 1);
+        if (tutorial_state_view().step == before) return;
+    }
+
+    snprintf(line, sizeof line, "n = %g",
+             (double)repl_tutorial_step_var_target(idx, last));
+    set_input_text(line);
+    editor_handle_key(';', 0, 0);
+    ASSERT_TRUE("commit alone does not finish the lesson", tutorial_active());
+
+    repl_refresh_flat_program(editor_state_edit_line());
+    glr_ctrl_tick();
+    ASSERT_TRUE("the tick after the frame finishes it", !tutorial_active());
+}
+
 /* Regression for the skipped-glBegin bug: the declaration commit's
  * predef-writeback notify advances step 0 -> step 1 (a COMMAND step,
  * whose instruction comment is emitted). The commit-side advance must
@@ -5513,6 +5548,7 @@ int main(void) {
     test_catalog_includes_variable_slider_tutorial();
     test_require_var_does_not_predeclare();
     test_require_var_advances_on_typed_assignment();
+    test_require_var_advances_on_typed_reassignment();
     test_require_var_declaration_does_not_skip_next_step();
     test_require_var_tab_accepts_ghost();
     test_require_var_enter_commits_declaration();

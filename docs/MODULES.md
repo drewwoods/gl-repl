@@ -365,7 +365,7 @@ editor-overlay snapshot types in [`src/ui/app/editor.h`](../src/ui/app/editor.h)
   concepts; audited by `check-ui-replay-pure`.
 - **Borrowed cross-module API types** - a header *referencing* a type
   another module owns is correct C design, not a defect:
-  [`ReplCompileContext`](../src/repl/compile.h#L180) / [`ReplCompiledChange`](../src/repl/compile.h#L132) in
+  [`ReplCompileContext`](../src/repl/compile.h#L175) / [`ReplCompiledChange`](../src/repl/compile.h#L121) in
   [`src/editor/commit.h`](../src/editor/commit.h); the `Repl*` snapshot fields in
   [`src/ui/app/snapshot.h`](../src/ui/app/snapshot.h); the export / replay-annotation bridge types in
   [`src/app/glr_ctrl.h`](../src/app/glr_ctrl.h); and [`VariablePanelViewState`](../src/subsystems/variable_panel/variable_panel_state.h#L25)
@@ -516,7 +516,7 @@ commands.
 | `repl_normalize` | Parse-and-normalize front door (`repl_parse_and_normalize`): canonicalizes a raw line before compile sees it |
 | `repl_source_scope` | Computes source depth, indentation, and inclusive cursor geometry extents (`glBegin`, GLU polygon, GLU contour) shared by controller, flatten queries, and UI snapshots |
 | `repl_compile` | Pure validation layer. Converts proposed source text + context into parsed command changes or diagnostics. Never mutates state. Reads existing source through the read-only `source_document` view |
-| `repl_apply` | The mutating half compile deliberately lacks: applies a validated [`ReplCompiledChange`](../src/repl/compile.h#L132) to the runtime arrays. Pure mutator - no status, no diagnostics (`check-repl-compile-no-set-status`) |
+| `repl_apply` | The mutating half compile deliberately lacks: applies a validated [`ReplCompiledChange`](../src/repl/compile.h#L121) to the runtime arrays. Pure mutator - no status, no diagnostics (`check-repl-compile-no-set-status`) |
 | `repl_load` | Non-editor apply orchestration: compile → predef apply → source-document apply → command-store apply, mirroring the REPL halves of `editor_commit_apply_plan` without editor effects (cursor, insert mode, input buffer). Callers: save-file importer, example loader, tutorial comment injector, tests. Keeps `repl_compile` a pure validator |
 | `repl_replace` | Whole-document rebuild (`repl_document_rebuild`) behind find-bar replace: replays substituted text through `repl_load_apply_line` under a [`SceneSnapshot`](../src/repl/scene_snapshot.h#L17) that is restored wholesale if any line is rejected. A rename is invalid at every intermediate step, so this is a transaction, not a sequence of commits |
 | `repl_comment_toggle` | The whole Ctrl+/ operation: which rows move (selection, enclosing block, or the cursor line) and which way. Commenting is one pure `repl_compile_comment_range` change; uncommenting is a range transaction in the same family as `repl_replace` - each row is re-parsed in place against a document where the rows above it are already restored, under a [`SceneSnapshot`](../src/repl/scene_snapshot.h#L17) restored wholesale if any row is rejected. The editor keeps only the undo snapshot, the status line, and the input row - and because its undo push is also the one-way transient-scene promotion hook, the toggle is rehearsed (`REPL_COMMENT_TOGGLE_REHEARSE`) before it is committed |

@@ -652,6 +652,7 @@ static void run_var_statement_route_matrix(void) {
             test_commit_input_via_route(routes[ri], cases[ci].input);
 
             after = test_count_cmd_type(cases[ci].expected_type);
+            repl_refresh_flat_program(repl_state_document_count());
             snprintf(label, sizeof(label), "var route %s/%s: committed type",
                      test_commit_route_name(routes[ri]), cases[ci].name);
             ASSERT_INT(label, after, before + 1);
@@ -946,6 +947,7 @@ static void run_scratch_block_matrix(void) {
         ASSERT_TRUE("constant block has no vars", c->has_vars == 0);
     }
     /* The window is written, and only the window. */
+    repl_refresh_flat_program(repl_state_document_count());
     ASSERT_TRUE("block wrote cell 4", fabsf(scratch_cell(0, 4) - 1.0f) < 1e-6f);
     ASSERT_TRUE("block wrote cell 7", fabsf(scratch_cell(0, 7) - 4.0f) < 1e-6f);
     ASSERT_TRUE("block left cell 3 alone", fabsf(scratch_cell(0, 3)) < 1e-6f);
@@ -982,6 +984,7 @@ static void run_scratch_block_matrix(void) {
                (int)repl_state_document_cmds()[0].args[0], 1);
     ASSERT_INT("block base idx",
                (int)repl_state_document_cmds()[0].args[1], 0);
+    repl_refresh_flat_program(repl_state_document_count());
     ASSERT_TRUE("block wrote B[0]", fabsf(scratch_cell(1, 0) - 7.0f) < 1e-6f);
     ASSERT_TRUE("block wrote B[1]", fabsf(scratch_cell(1, 1) - 8.0f) < 1e-6f);
 
@@ -993,6 +996,7 @@ static void run_scratch_block_matrix(void) {
     ASSERT_INT("full-array block count",
                (int)repl_state_document_cmds()[0].args[2],
                REPL_SCRATCH_ARRAY_LEN);
+    repl_refresh_flat_program(repl_state_document_count());
     ASSERT_TRUE("full-array last cell",
                 fabsf(scratch_cell(2, 15) - 15.0f) < 1e-6f);
 
@@ -1269,6 +1273,7 @@ int main(void) {
     editor_feed_line("z = -0.55;");
     ASSERT_TRUE("var assign cmd count", repl_state_document_count() == 1);
     ASSERT_TRUE("var assign type", repl_state_document_cmds()[0].type == CMD_VAR_ASSIGN);
+    repl_refresh_flat_program(repl_state_document_count());
     {
         int z_idx = -1;
         for (int i = 0; i < g_num_predef_vars; i++) {
@@ -1292,6 +1297,7 @@ int main(void) {
                   "A[0] = 1;") != NULL);
     {
         float scratch = -1.0f;
+        repl_refresh_flat_program(repl_state_document_count());
         ASSERT_TRUE("scratch assign applied live",
                     repl_eval_scratch_get(0, 0, &scratch) && fabsf(scratch - 1.0f) < 1e-6f);
         ASSERT_TRUE("scratch assign cached array idx",

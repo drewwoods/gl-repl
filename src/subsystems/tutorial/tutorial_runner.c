@@ -1314,10 +1314,10 @@ static TutorialStepResult tutorial_enter_step_require_var(int idx, int step,
                                                           int declare_step,
                                                           TutorialRuntimeState *state) {
     /* Check: advance when the named predefined variable reaches the
-     * target value (typed `name = expr;` / `float name = ...;` commit OR
-     * slider drag - both land through repl_apply_predef_ops, which the
-     * editor commit path notifies after). Auto-advance on entry if
-     * already satisfied.
+     * target value: a `float name = ...;` commit or slider drag (the editor
+     * commit path notifies), or a typed `name = expr;` once a frame has run
+     * it (the controller tick notifies). Auto-advance on entry if already
+     * satisfied.
      *
      * Unlike SET/REQUIRE, the document stays writable: the user must be
      * able to type the assignment and have it commit.

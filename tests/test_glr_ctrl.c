@@ -6229,6 +6229,7 @@ static void test_numeric_swatch_step_commits_bare_assignment(void) {
     ASSERT_STR("bare assignment swatch rewrites line",
                editor_buffer_view_line(buf, 1), "  x = 5.05;");
 
+    repl_refresh_flat_program(repl_state_document_count());
     x_idx = repl_eval_find_predef_var_idx("x");
     ASSERT_TRUE("bare assignment swatch x declared", x_idx >= 0);
     if (x_idx >= 0)

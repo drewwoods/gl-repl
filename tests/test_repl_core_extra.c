@@ -1521,11 +1521,13 @@ void test_user_scene_preserves_scratch_state(void) {
 
     ASSERT_INT("new scratch scene slot", repl_scenes_create_empty_user_scene(), 0);
     editor_feed_line("A[0] = 1;");
+    repl_refresh_flat_program(repl_state_document_count());
     repl_load_example(0);
     ASSERT_INT("scratch scene saved in slot 0", repl_user_scene_slot_used(0), 1);
 
     ASSERT_INT("promotion creates slot 1", repl_promote_transient_if_needed(), 1);
     editor_feed_line("A[0] = 5;");
+    repl_refresh_flat_program(repl_state_document_count());
 
     {
         float scratch = 0.0f;

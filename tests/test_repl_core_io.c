@@ -218,6 +218,8 @@ int main(void) {
     editor_feed_line("glEnd();");
 
     ASSERT_TRUE("pre-save cmds", repl_state_document_count() > 0);
+    /* The export snapshots live values, so run the frame that sets x. */
+    repl_refresh_flat_program(repl_state_document_count());
     ASSERT_TRUE("init has host-only ambient line",
                 find_init_line("  glLightModelfv(GL_LIGHT_MODEL_AMBIENT, repl_glfloat4(0.15f, 0.15f, 0.20f, 1.0f));") >= 0);
     ASSERT_TRUE("init omits quadric header line",
@@ -799,6 +801,8 @@ int main(void) {
         ASSERT_INT("else chain built with one else-if", built_elif, 1);
         ASSERT_INT("else chain built with one else", built_else, 1);
 
+        /* Same state as the re-export below, which follows a flatten. */
+        repl_refresh_flat_program(repl_state_document_count());
         repl_export_save_output(else_path, source_document_view(), NULL);
         {
             char buf[16384];

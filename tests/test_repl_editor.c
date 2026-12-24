@@ -933,6 +933,7 @@ int main() {
         float scratch = 0.0f;
         glr_ctrl_reset_all(); declare_test_vars();
         editor_feed_line("A[0] = 3;");
+        repl_refresh_flat_program(repl_state_document_count());
         ASSERT_INT("num_cmds 1", repl_state_document_count(), 1);
         ASSERT_TRUE("scratch set before undo snapshot",
                     repl_eval_scratch_get(0, 0, &scratch) && fabsf(scratch - 3.0f) < 1e-6f);
@@ -940,6 +941,7 @@ int main() {
         editor_undo_push_snapshot();
         editor_feed_line("A[0] = 7;");
         editor_feed_line("glVertex3f(2,2,2)");
+        repl_refresh_flat_program(repl_state_document_count());
         ASSERT_INT("num_cmds 3", repl_state_document_count(), 3);
         ASSERT_TRUE("scratch changed after redo mutation",
                     repl_eval_scratch_get(0, 0, &scratch) && fabsf(scratch - 7.0f) < 1e-6f);
@@ -2763,6 +2765,7 @@ int main() {
         editor_feed_line("a = 1;");
         editor_feed_line("b = 2;");
         editor_feed_line("c = 3;");
+        repl_refresh_flat_program(repl_state_document_count());
         ASSERT_INT("expand decl: baseline cmd count", repl_state_document_count(), 4);
 
         int ai = repl_eval_find_predef_var_idx("a");

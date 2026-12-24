@@ -49,7 +49,7 @@ The standard interpreter parts map cleanly onto files:
 | Lexer / parser → AST | [`parser.c`](parser.c) → [`GLCmd`](command.h#L127) records |
 | Symbol / spec table | [`command_spec.c`](command_spec.c) (per-command arity, arg kinds, highlight category) |
 | Expression evaluator | [`eval.c`](eval.c) (recursive descent: `+ - * / %`, comparisons, `sin`/`cos`/…, variables) |
-| Static validation / compile pass | [`compile.c`](compile.c) → [`ReplCompiledChange`](compile.h#L132) (**pure**; never mutates) |
+| Static validation / compile pass | [`compile.c`](compile.c) → [`ReplCompiledChange`](compile.h#L121) (**pure**; never mutates) |
 | Mutation / "linker" | [`apply.c`](apply.c) + [`command_store.c`](command_store.c) (write the program model) |
 | IR lowering | [`flatten.c`](flatten.c) (unroll loops, inline functions, resolve `if`) |
 | Bytecode VM / executor | [`executor.c`](executor.c) (walk the flat program, emit GL) |
@@ -436,10 +436,10 @@ absolute and machine-checked:
 
 > A `repl_compile_*` function is **pure**: no editor mutation, no
 > command-store mutation, no status mutation, no undo entry. It returns
-> a [`ReplCompiledChange`](compile.h#L132) describing what *should* happen, or fills an
+> a [`ReplCompiledChange`](compile.h#L121) describing what *should* happen, or fills an
 > `err` buffer.
 
-The compiler reads everything it needs from a [`ReplCompileContext`](compile.h#L180)
+The compiler reads everything it needs from a [`ReplCompileContext`](compile.h#L175)
 snapshot (current cmds, edit line, source-scope view, predef table,
 func aliases) - it never reaches into REPL globals. Build one with
 `repl_compile_context_from_live(edit_line_idx)`; the caller supplies the
@@ -452,7 +452,7 @@ separate calls (`repl_apply_predef_ops`, `repl_apply_scratch_ops`,
 `repl_apply_alias_ops`) so the orchestrator can sequence them correctly
 relative to undo capture.
 
-### 4.2 [`ReplCompiledChange`](compile.h#L132) - the descriptor
+### 4.2 [`ReplCompiledChange`](compile.h#L121) - the descriptor
 
 A compiled change ([`compile.h`](compile.h)) is a *source-command-level* plan, not a
 flat program. Its `kind` selects the meaningful fields:
@@ -470,19 +470,22 @@ Beyond the source edit it carries replayable side-effect lists:
 - `predef_ops[]` - `DECLARE` / `UNDECLARE` / `SET_VALUE` against the
   variable table. Apply runs `UNDECLARE`s first and cascades
   `CMD_VAR_ASSIGN.var_idx` compaction when a slot is freed.
-- `scratch_ops[]` - writes to `A`/`B`/`C[]`.
 - `alias_op` - a pending `funcN` alias publish.
 - An optional **pre-insert delete** (`delete_pos`/`delete_count`) lets a
   single atomic plan express "delete a range, then insert at a new
   position" (used by block comment-toggle). `pos` is in *post-delete*
   coordinates - compile does that math so apply doesn't.
 
+Only declarations and the variable panel emit `SET_VALUE`. An assignment row
+does not: committing `n = n + 1;` is not running it. Flatten runs it, once per
+frame evaluation, so a scene starts from its declared values.
+
 This descriptor is the seam that decouples validation from mutation:
 tests and the demo can compile-and-inspect without ever mutating state.
 
 ### 4.3 The compile dispatcher and handler order
 
-[`repl_compile_dispatch()`](compile.h#L288) walks per-kind validators in **canonical
+[`repl_compile_dispatch()`](compile.h#L274) walks per-kind validators in **canonical
 order** and returns the first non-`NO_CHANGE` result:
 
 ```
@@ -501,7 +504,7 @@ Block constructs share a **kernel** (`repl_compile_*_kernel`) between two
 callers: the lean loader's thin wrapper and the editor's richer wrapper
 (which adds header-replace, one-liner-body, and paired-end branches).
 The kernel does the parse/validate work; the wrappers shape it into the
-right [`ReplCompiledChange`](compile.h#L132). This is why import, examples, and live typing
+right [`ReplCompiledChange`](compile.h#L121). This is why import, examples, and live typing
 all agree on what a valid `for(...)` is.
 
 ### 4.4 The two apply paths
@@ -1356,20 +1359,21 @@ flowchart LR
 
 Each line is fed to [`repl_load_apply_line()`](load.h#L78) ([`load.c`](load.c)) - the same
 non-editor entry the example loader and file importer use (§4.4). For
-each line it builds a [`ReplCompileContext`](compile.h#L180), runs `repl_compile_dispatch`
+each line it builds a [`ReplCompileContext`](compile.h#L175), runs `repl_compile_dispatch`
 (falling back to the GL parser), and applies the resulting
-[`ReplCompiledChange`](compile.h#L132) to the source array + variable table:
+[`ReplCompiledChange`](compile.h#L121) to the source array + variable table:
 
 ```
 float r;       src+1 (now 1)  [t=0.00 r=0.00]   ← compile float_decl → predef DECLARE r
-r = 1.5;       src+1 (now 2)  [t=0.00 r=1.50]   ← compile var_assign → predef SET_VALUE
-glPointSize(7) src+1 (now 3)  [t=0.00 r=1.50]   ← GL parser → CMD_POINT_SIZE
-for(i, 0, 6) { src+1 (now 6)  [t=0.00 r=1.50]   ← for-loop kernel → CMD_FOR_BEGIN
+r = 1.5;       src+1 (now 2)  [t=0.00 r=0.00]   ← compile var_assign → CMD_VAR_ASSIGN
+glPointSize(7) src+1 (now 3)  [t=0.00 r=0.00]   ← GL parser → CMD_POINT_SIZE
+for(i, 0, 6) { src+1 (now 6)  [t=0.00 r=0.00]   ← for-loop kernel → CMD_FOR_BEGIN
 ...
 ```
 
 The `[t=… r=…]` readout *is* the predef-variable side-effects (§4.2)
-landing: `r` appears after the decl, gets `1.50` after the assignment.
+landing: `r` appears after the decl. It stays `0.00` after `r = 1.5;`, which
+is only stored here; flatten (stage 3) runs it.
 This is the compile-is-pure / apply-mutates seam (§4.1) running live.
 
 ### Stage 2 - the source program  (`repl_state_document_cmds`)

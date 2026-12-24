@@ -63,7 +63,6 @@ int repl_load_apply_compiled_change_transaction(
     result.wrote_local = 1;
 
     repl_apply_predef_ops(change);
-    repl_apply_scratch_ops(change);
 
     /* The command-store apply repeats the same preflight internally. Reaching
      * a failure here means the live store changed during this transaction or
