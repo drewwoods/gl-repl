@@ -1130,19 +1130,20 @@ const char *repl_eval_next_ident(const char *s, const char *end,
                                  const char **out_start) {
     while (s && *s && (!end || s < end)) {
         const char *next;
+        int has_next = !end || s + 1 < end;
 
-        if (s[0] == '/' && s[1] == '/')
+        if (s[0] == '/' && has_next && s[1] == '/')
             return NULL;
         if (*s == '"') {
             s++;
-            while (*s && *s != '"')
+            while ((!end || s < end) && *s && *s != '"')
                 s += (*s == '\\' && s[1]) ? 2 : 1;
-            if (*s)
+            if ((!end || s < end) && *s)
                 s++;
             continue;
         }
         if (isdigit((unsigned char)*s) ||
-            (*s == '.' && isdigit((unsigned char)s[1]))) {
+            (*s == '.' && has_next && isdigit((unsigned char)s[1]))) {
             next = skip_numeric_literal(s);
             if (next != s) {
                 s = next;
@@ -1151,7 +1152,7 @@ const char *repl_eval_next_ident(const char *s, const char *end,
         }
         next = repl_eval_eat_identifier(s, out_start);
         if (next)
-            return next;
+            return end && next > end ? end : next;
         s++;
     }
     return NULL;

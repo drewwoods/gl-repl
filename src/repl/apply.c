@@ -20,6 +20,7 @@
 #include "repl/eval.h"
 #include "repl/expr_program.h"
 #include "repl/state_owners.h"
+#include "repl/variable_usage.h"
 
 int repl_apply_can_apply_compiled_change(const ReplCompiledChange *change) {
     if (!change) return 0;
@@ -147,8 +148,10 @@ void repl_apply_predef_ops(const ReplCompiledChange *change) {
         /* Undeclare shifts every higher predef slot down, so compiled
          * expressions' compile-time-resolved slots are stale. The source
          * edit carried by the same change invalidates too; this keeps the
-         * cache safe even for a predef-op-only change. */
+         * cache safe even for a predef-op-only change. The variable-usage
+         * masks are indexed by slot too. */
         repl_expr_cache_invalidate(repl_expr_cache_live());
+        repl_variable_usage_invalidate();
         ReplCommandStore store = repl_command_store_live();
         for (int cmd_idx = 0; cmd_idx < repl_command_store_count(&store); cmd_idx++) {
             if (store.cmds[cmd_idx].type == CMD_VAR_ASSIGN &&

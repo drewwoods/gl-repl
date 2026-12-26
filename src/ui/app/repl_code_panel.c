@@ -1168,7 +1168,7 @@ typedef enum {
 /* Variable-usage markers. Neutral on purpose: every hue in the left strip
  * already means something (see the MarkerPriority colours), and the bright/dim
  * step is the whole message - this row names the variable, this row only
- * follows from it. Same two colours in the off-screen labels. */
+ * follows from it. */
 static const float k_clr_usage_named[4]    = { 1.00f, 1.00f, 1.00f, 0.95f };
 static const float k_clr_usage_affected[4] = { 0.62f, 0.64f, 0.70f, 0.75f };
 

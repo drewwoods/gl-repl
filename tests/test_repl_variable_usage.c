@@ -14,7 +14,11 @@
  * two can only agree by both being right.
  */
 #include "app/glr_ctrl.h"
+#include "editor/commit.h"
 #include "editor/input.h"
+#include "editor/state.h"
+#include "repl/apply.h"
+#include "repl/compile.h"
 #include "repl/eval.h"
 #include "repl/example_loader.h"
 #include "repl/examples.h"
@@ -286,6 +290,212 @@ static void test_iterator_shadows_global(void) {
                marks_for("i"), "N...N");
 }
 
+/* Declaring a local over an existing global retargets the function's older
+ * assignments without rewriting the slot they were committed with. */
+static void test_local_declared_over_assigned_global(void) {
+    printf("--- retargeting local ---\n");
+    const char *lines[] = {
+        "static float x;",
+        "func0() {",
+        "x = t;",
+        "glPointSize(x);",
+        "}",
+        "x = 1;",
+        "func0();",
+        "glLineWidth(x);",
+    };
+    ReplCompileContext ctx;
+    ReplCompiledChange change;
+    char err[REPL_STATUS_TEXT_MAX];
+
+    load_scene(lines, COUNT_OF(lines));
+    ASSERT_STR("the function assigns the global", marks_for("t"), "..Na...a");
+
+    editor_state_edit_line_set(2);
+    editor_insert_mode_set(0);
+    editor_input_set_text("float x;");
+    ctx = repl_compile_context_from_live(2);
+    ASSERT_INT("the local compiles",
+               repl_compile_float_decl("float x;", &ctx, &change, err,
+                                       sizeof(err)), REPL_COMPILE_OK);
+    ASSERT_INT("and commits",
+               editor_commit_apply_external_change(&change, 0, 0), 1);
+    ASSERT_STR("then the local, which stays inside", marks_for("t"),
+               "...Na....");
+    ASSERT_STR("the global keeps its own reader", marks_for("x"),
+               "N.....N.N");
+}
+
+/* Conditions on a jump count for the rows above it too: a loop's next
+ * iteration runs only because the jump was not taken. */
+static void test_return_inside_loops(void) {
+    printf("--- return inside loops ---\n");
+    const char *lines[] = {
+        "float limit;",
+        "for(i, 0, 10) {",
+        "glPointSize(i);",
+        "if(i > limit) {",
+        "return;",
+        "}",
+        "}",
+        "glLineWidth(1);",
+    };
+    load_scene(lines, COUNT_OF(lines));
+    ASSERT_STR("the body and everything after", marks_for("limit"),
+               "N.aNa..a");
+
+    const char *nested[] = {
+        "float limit;",
+        "for(i, 0, 10) {",
+        "glPointSize(i);",
+        "for(j, 0, 10) {",
+        "glLineWidth(j);",
+        "if(j > limit) {",
+        "return;",
+        "}",
+        "}",
+        "}",
+    };
+    load_scene(nested, COUNT_OF(nested));
+    ASSERT_STR("the enclosing loop's body as well", marks_for("limit"),
+               "N.aaaNa...");
+}
+
+/* Only one arm runs, so what one of them jumps on is nothing to the others -
+ * until a loop comes round again. */
+static void test_jump_in_a_sibling_arm(void) {
+    printf("--- sibling arms ---\n");
+    const char *lines[] = {
+        "float a, b;",
+        "if(a > 0) {",
+        "if(b > 0) {",
+        "return;",
+        "}",
+        "glScalef(1, 1, 1);",
+        "} else {",
+        "glPointSize(1);",
+        "}",
+        "glLineWidth(1);",
+    };
+    load_scene(lines, COUNT_OF(lines));
+    ASSERT_STR("the else arm does not depend on b", marks_for("b"),
+               "N.Na.a...a");
+    ASSERT_STR("but it does on a", marks_for("a"), "NNaa.aaa.a");
+
+    const char *looped[] = {
+        "float a, b;",
+        "for(i, 0, 9) {",
+        "if(i > a) {",
+        "if(b > 0) {",
+        "break;",
+        "}",
+        "} else {",
+        "glPointSize(1);",
+        "}",
+        "}",
+    };
+    load_scene(looped, COUNT_OF(looped));
+    ASSERT_STR("a break in the last iteration reaches it", marks_for("b"),
+               "N.aNa.aa..");
+}
+
+/* A block that reads its own array: a full flatten evaluates every cell
+ * before writing any, while the rebake and the exported C write as they go
+ * (scratch_block_self_ref in test_export_trace_parity). Either can be what is
+ * on screen, so a row either one reaches is marked. */
+static void test_block_reading_its_own_array(void) {
+    printf("--- self-referential block ---\n");
+    const char *before[] = {
+        "A[0] = t;",
+        "A[0] = {0, A[0]};",
+        "glPointSize(A[1]);",
+        "glLineWidth(A[0]);",
+        "A[1] = 0;",
+    };
+    load_scene(before, COUNT_OF(before));
+    ASSERT_STR("the value from before the row", marks_for("t"), "Naa..");
+
+    const char *during[] = {
+        "A[0] = 1;",
+        "A[0] = {t, A[0]};",
+        "glPointSize(A[1]);",
+        "glLineWidth(1);",
+    };
+    load_scene(during, COUNT_OF(during));
+    ASSERT_STR("the value the row just wrote", marks_for("t"), ".Na.");
+}
+
+/* The count comes from the command, so a bad one must not reach the next
+ * array's cells. */
+static void test_block_count_stays_in_its_array(void) {
+    static ReplVariableUsage usage;
+    static GLCmd cmds[2];
+    printf("--- block count ---\n");
+    const char *lines[] = {
+        "A[0] = {t, 1};",
+        "glPointSize(B[0]);",
+    };
+    load_scene(lines, COUNT_OF(lines));
+    memcpy(cmds, repl_state_document_cmds(), sizeof(cmds));
+    cmds[0].args[2] = REPL_SCRATCH_ARRAY_LEN + 4;
+    repl_variable_usage_analyze(&usage, source_document_view(), cmds,
+                                COUNT_OF(cmds), repl_eval_predef_view());
+    ASSERT_INT("B is untouched", (int)usage.affected[1], 0);
+    cmds[0].args[2] = -3;
+    repl_variable_usage_analyze(&usage, source_document_view(), cmds,
+                                COUNT_OF(cmds), repl_eval_predef_view());
+    ASSERT_INT("nor by a negative count", (int)usage.affected[1], 0);
+}
+
+/* Undeclaring shifts the later slots down, which is what the masks are
+ * indexed by. */
+static void test_follows_undeclare(void) {
+    static ReplCompiledChange change;
+    printf("--- undeclare ---\n");
+    const char *lines[] = {
+        "float a;",
+        "float b;",
+        "glPointSize(b);",
+    };
+    load_scene(lines, COUNT_OF(lines));
+    ASSERT_STR("b before", marks_for("b"), ".NN");
+    memset(&change, 0, sizeof(change));
+    change.predef_op_count = 1;
+    change.predef_ops[0].kind = REPL_PREDEF_OP_UNDECLARE;
+    snprintf(change.predef_ops[0].name, sizeof(change.predef_ops[0].name),
+             "a");
+    repl_apply_predef_ops(&change);
+    ASSERT_STR("b in its new slot", marks_for("b"), ".NN");
+}
+
+/* A span may stop anywhere, including inside a token. */
+static void test_next_ident_stops_at_end(void) {
+    static const char text[] = "ab/\"x\" /cd";
+    const char *start = NULL;
+    const char *end;
+    printf("--- identifier spans ---\n");
+
+    end = repl_eval_next_ident(text, text + 1, &start);
+    ASSERT_INT("a name is cut at the end", (int)(end - text), 1);
+    ASSERT_TRUE("an unclosed string ends the scan",
+                repl_eval_next_ident(text + 3, text + 5, &start) == NULL);
+    ASSERT_TRUE("whitespace before a name past the end",
+                repl_eval_next_ident("  ab", NULL, &start) != NULL);
+    {
+        static const char spaced[] = "1  ab";
+        ASSERT_TRUE("no name starts inside the span",
+                    repl_eval_next_ident(spaced, spaced + 2, &start) == NULL);
+    }
+    {
+        static const char slash[] = "/";
+        static const char cut[] = "a//b";
+        ASSERT_TRUE("a lone slash", repl_eval_next_ident(slash, NULL, &start)
+                                        == NULL);
+        end = repl_eval_next_ident(cut, cut + 2, &start);
+        ASSERT_INT("the name before a cut comment", (int)(end - cut), 1);
+    }
+}
+
 static void test_uncalled_function(void) {
     printf("--- uncalled function ---\n");
     const char *lines[] = {
@@ -485,6 +695,13 @@ int main(void) {
     test_recursion();
     test_scratch_arrays();
     test_iterator_shadows_global();
+    test_local_declared_over_assigned_global();
+    test_return_inside_loops();
+    test_jump_in_a_sibling_arm();
+    test_block_reading_its_own_array();
+    test_block_count_stays_in_its_array();
+    test_follows_undeclare();
+    test_next_ident_stops_at_end();
     test_uncalled_function();
     test_follows_edits();
     test_slot_at_cursor();

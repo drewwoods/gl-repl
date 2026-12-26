@@ -10,13 +10,14 @@
 
 /* The variable-panel row under the pointer. The bare row test comes first
  * because it is cheap and usually fails; the layered test then rules out a row
- * covered by something drawn over it (help, a menu, another panel). */
+ * covered by a menu or another panel. That test leaves modal help to its
+ * caller, so help is ruled out here. */
 static int usage_hovered_var(const UiRenderSnapshot *snap) {
     UiVariablePanelView view;
     UiHit hit;
     int row;
 
-    if (!snap->variable_panel.visible)
+    if (!snap->variable_panel.visible || snap->help.visible)
         return -1;
     view = ui_app_variable_panel_view(snap);
     if (!ui_variable_panel_hit_row(&view, snap->pointer.mouse_x,

@@ -1774,6 +1774,12 @@ static void test_variable_usage_pick(void) {
     ASSERT_INT("and only that one",
                snap.variable_panel_vars.vars[size_idx].usage_shown, 0);
 
+    /* Help is modal and drawn over the panel, so the row is not visible. */
+    ui_state_help_mut()->visible = 1;
+    glr_ctrl_build_ui_snapshot(&snap);
+    ASSERT_TRUE("not through the help overlay", !snap.variable_usage_rows);
+    ui_state_help_mut()->visible = 0;
+
     /* The caret answers when the pointer is elsewhere, and hover outranks it. */
     glr_ctrl_set_edit_line(2);
     editor_insert_mode_set(0);

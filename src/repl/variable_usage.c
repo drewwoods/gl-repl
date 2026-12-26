@@ -258,21 +258,43 @@ static int usage_scratch_target(const UsageContext *ctx, int row,
     const char *start;
     const char *name_end = repl_eval_next_ident(text, NULL, &start);
     int array = (int)cmd->args[0];
-    int idx;
+    int base, idx;
 
     if (!name_end || array < 0 || array >= REPL_SCRATCH_ARRAY_COUNT)
         return 0;
     idx = usage_literal_index(name_end);
     *exact = idx >= 0;
-    *first = USAGE_CELLS + array * REPL_SCRATCH_ARRAY_LEN +
-             (idx >= 0 ? idx : 0);
+    base = idx >= 0 ? idx : 0;
+    *first = USAGE_CELLS + array * REPL_SCRATCH_ARRAY_LEN + base;
     *count = idx < 0 ? REPL_SCRATCH_ARRAY_LEN
            : cmd->type == CMD_SCRATCH_BLOCK_ASSIGN ? (int)cmd->args[2] : 1;
-    return *first + *count <= USAGE_LOCALS;
+    return *count >= 0 && base + *count <= REPL_SCRATCH_ARRAY_LEN;
+}
+
+/* Split a scalar assignment row and find the cell it writes, or -1 for none.
+ * The scope decides, as in flatten: the row's var_idx is where it was committed
+ * to write, and a local declared over that global since then takes the write
+ * without the row being updated. */
+static int usage_assign_target(const UsageContext *ctx, int row,
+                               const UsageScope *scope, char *rhs,
+                               int rhs_sz) {
+    char name[REPL_PREDEF_NAME_MAX];
+    int var_idx = ctx->cmds[row].var_idx;
+    int slot;
+
+    if (!repl_extract_assignment_parts(usage_row_text(ctx, row), name,
+                                       sizeof(name), rhs, rhs_sz))
+        return -1;
+    slot = usage_scope_find(scope, name);
+    if (slot >= 0)
+        return USAGE_LOCALS + slot;
+    return var_idx >= 0 && var_idx < MAX_PREDEF_VARS ? var_idx : -1;
 }
 
 /* Which globals and cells each function can assign, through its callees too. */
 static void usage_collect_writes(UsageContext *ctx) {
+    char rhs[MAX_LINE_LEN];
+    UsageScope scope;
     int grew;
 
     do {
@@ -281,6 +303,7 @@ static void usage_collect_writes(UsageContext *ctx) {
             UsageFunc *func = &ctx->funcs[f];
             if (func->def_row < 0)
                 continue;
+            usage_scope_enter_function(ctx, func->def_row, &scope);
             for (int i = func->def_row + 1;
                  i < ctx->block_end[func->def_row]; i++) {
                 const GLCmd *cmd = &ctx->cmds[i];
@@ -298,9 +321,11 @@ static void usage_collect_writes(UsageContext *ctx) {
                     }
                     continue;
                 }
-                if (cmd->type == CMD_VAR_ASSIGN && cmd->var_idx >= 0 &&
-                    cmd->var_idx < MAX_PREDEF_VARS) {
-                    first = cmd->var_idx;
+                if (cmd->type == CMD_VAR_ASSIGN) {
+                    first = usage_assign_target(ctx, i, &scope, rhs,
+                                                sizeof(rhs));
+                    if (first < 0 || first >= USAGE_LOCALS)
+                        continue;
                     count = 1;
                 } else if (!repl_cmd_is_scratch_assign(cmd->type) ||
                            !usage_scratch_target(ctx, i, &first, &count,
@@ -321,19 +346,11 @@ static void usage_walk(UsageContext *ctx, int start, int end, UsageFlow *flow,
 
 static void usage_walk_assign(UsageContext *ctx, int row, UsageFlow *flow,
                               const UsageScope *scope, ReplExprDepMask run) {
-    char name[REPL_PREDEF_NAME_MAX];
     char rhs[MAX_LINE_LEN];
-    int target = ctx->cmds[row].var_idx;
+    int target = usage_assign_target(ctx, row, scope, rhs, sizeof(rhs));
 
-    if (!repl_extract_assignment_parts(usage_row_text(ctx, row), name,
-                                       sizeof(name), rhs, sizeof(rhs)))
+    if (target < 0)
         return;
-    if (target < 0 || target >= MAX_PREDEF_VARS) {
-        int slot = usage_scope_find(scope, name);
-        if (slot < 0)
-            return;
-        target = USAGE_LOCALS + slot;
-    }
     run |= usage_read(ctx, flow, scope, rhs, NULL);
     ctx->out->affected[row] |= run;
     flow->v[target] = run;
@@ -360,11 +377,17 @@ static void usage_walk_scratch_assign(UsageContext *ctx, int row,
     if (ctx->cmds[row].type == CMD_SCRATCH_BLOCK_ASSIGN &&
         repl_split_scratch_block_rhs(rhs, cells, REPL_SCRATCH_ARRAY_LEN) ==
             count) {
-        /* Cells are evaluated in order, each seeing the ones before it. */
-        for (int c = 0; c < count; c++)
+        /* A cell that reads the array being written sees the values from
+         * before the row in a full flatten, and the cells already written in
+         * a rebake or the exported C. Either may be what is on screen. */
+        UsageFlow before = *flow;
+        for (int c = 0; c < count; c++) {
+            const char *start = cells[c].start;
+            const char *end = start + cells[c].len;
             flow->v[first + c] = run |
-                usage_read(ctx, flow, scope, cells[c].start,
-                           cells[c].start + cells[c].len);
+                usage_read(ctx, &before, scope, start, end) |
+                usage_read(ctx, flow, scope, start, end);
+        }
         return;
     }
     for (int e = first; e < first + count; e++)
@@ -394,12 +417,15 @@ static void usage_walk_loop(UsageContext *ctx, int row, UsageFlow *flow,
     do {
         UsageFlow pass = *flow;
         ReplExprDepMask jump_run = jump.run;
+        ReplExprDepMask frame_run = frame->run;
 
         usage_walk(ctx, row + 1, ctx->block_end[row], &pass, scope, run, &jump,
                    frame);
         grew = usage_join(flow->v, pass.v, USAGE_ENTITIES);
         grew |= usage_join(flow->v, jump.flow.v, USAGE_ENTITIES);
-        grew |= jump.run != jump_run;
+        /* A condition that can leave the loop, by break or by return, decides
+         * whether the rows above it get another iteration. */
+        grew |= jump.run != jump_run || frame->run != frame_run;
     } while (grew && ctx->budget > 0);
     scope->count = saved;
 }
@@ -410,6 +436,10 @@ static void usage_walk_if(UsageContext *ctx, int row, UsageFlow *flow,
     int if_end = ctx->block_end[row];
     int has_else = 0;
     UsageFlow merged = { { 0 } };
+    /* One arm runs, so an arm's jump conditions are held back from its
+     * siblings and released to the rows after the chain. */
+    ReplExprDepMask loop_before = loop ? loop->run : 0, loop_after = loop_before;
+    ReplExprDepMask frame_before = frame->run, frame_after = frame_before;
 
     for (int arm = row; arm < if_end; ) {
         UsageFlow taken = *flow;
@@ -431,8 +461,17 @@ static void usage_walk_if(UsageContext *ctx, int row, UsageFlow *flow,
         ctx->out->affected[arm] |= run;
         usage_walk(ctx, arm + 1, next, &taken, scope, run, loop, frame);
         usage_join(merged.v, taken.v, USAGE_ENTITIES);
+        frame_after |= frame->run;
+        frame->run = frame_before;
+        if (loop) {
+            loop_after |= loop->run;
+            loop->run = loop_before;
+        }
         arm = next;
     }
+    frame->run = frame_after;
+    if (loop)
+        loop->run = loop_after;
     if (!has_else)
         usage_join(merged.v, flow->v, USAGE_ENTITIES);
     *flow = merged;
