@@ -111,6 +111,18 @@ edit, going back and then forward can end up somewhere new.
 Neither runs `update()`. Blur samples keep the frame's state, so blur only
 smears motion driven by `t`. Replay already pauses time.
 
+### Usage markers
+
+`src/repl/variable_usage.c` works out which rows a variable reaches, for the
+code panel's markers. It models today's carry-over: `frame_start` takes in
+whatever `display()` leaves behind, repeated until nothing changes. That has to
+change with the rest:
+
+- **Phase 1:** `display()` no longer feeds itself. Only a write to `t` does.
+- **Phase 2:** what `update()` leaves behind feeds `display()` and the next
+  `update()`. Nothing calls `update()`, and the pass skips uncalled functions,
+  so it has to start a walk there itself or those rows get no markers.
+
 ### Exported C
 
 ```c
@@ -139,14 +151,23 @@ void tick(int value) {
 3. **No `init()`.** Declarations cover variables. Arrays need a guard:
    `if(!ready) { ...; ready = 1; }`. *Recommended:* leave it out until that
    proves annoying.
+4. **`update()` takes one of the 10 function slots.** Any named function does,
+   which is why it already parses, saves and loads. A slot of its own would be
+   the first without a `funcN` name, and the parser reads that number as one
+   digit. The cost is nine helpers instead of ten: two shipped scenes
+   (`lantern-festival.glr`, `jellyfish-gldepthmask-translucency.glr`) already
+   use nine, so an `update()` would fill them. *Recommended:* use an ordinary
+   slot, and raise the limit for every scene if it gets tight.
 
 ## Phases
 
 1. **State and working copy.** Take the copy before the refresh, in
    `glr_ctrl.c`. Point blur, replay, undo, scene snapshots and export at state,
-   and the panel and plots at the copy. *Gate:* flat programs identical for all
+   and the panel and plots at the copy. Stop the usage markers feeding
+   `display()` back into itself. *Gate:* flat programs identical for all
    tracked scenes, and the whale still loops.
-2. **`update()`.** Recognise it, run it per tick, reject GL, reset with time.
+2. **`update()`.** Recognise it, run it per tick, reject GL, reset with time,
+   and include it in the usage markers.
    Land with phase 1: on its own, phase 1 only takes away.
 3. **Export and import.** *Gate:* the REPL and the compiled C agree on every
    state value after N ticks.
@@ -162,6 +183,8 @@ void tick(int value) {
 - Step back 10, forward 10: same state. `--time 5` equals playing for 5 s.
 - GL in `update()`, directly or through a call, is refused and names the line.
 - `t = 0` in `display()` restarts state with the clock.
+- A variable written in `update()` marks the `display()` rows that read it, and
+  one written only in `display()` does not mark the rows above that write.
 
 ## Risks
 
