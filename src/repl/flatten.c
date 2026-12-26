@@ -1393,7 +1393,8 @@ static int flatten_scratch_assign(FlattenContext *ctx, const GLCmd *src_cmd,
     prof_begin(PROF_FLATTEN_SCRATCH_ASSIGN);
     int rv = 1;
     int array_idx = (int)src_cmd->args[0];
-    int elem_idx = (int)src_cmd->args[1];
+    float idx_value = src_cmd->args[1];
+    int elem_idx;
     float value = src_cmd->args[2];
     char name[REPL_PREDEF_NAME_MAX] = "";
     char index_expr[MAX_LINE_LEN] = "";
@@ -1418,7 +1419,7 @@ static int flatten_scratch_assign(FlattenContext *ctx, const GLCmd *src_cmd,
             &ctx->expr, i, REPL_EXPR_ROLE_SCRATCH_RHS, 0,
             vars, var_deps, nv, /*structural=*/0);
         if (vi.found && vr.found) {
-            elem_idx = (int)vi.value;
+            idx_value = vi.value;
             value = vr.value;
             assign_deps = vi.deps | vr.deps;
             if (vars && nv > 0) {
@@ -1449,7 +1450,7 @@ static int flatten_scratch_assign(FlattenContext *ctx, const GLCmd *src_cmd,
 
         ExprCtx index_ctx = { repl_index, vars, nv, NULL, 0 };
         ExprCtx rhs_ctx = { repl_rhs, vars, nv, NULL, 0 };
-        elem_idx = (int)repl_eval_expr(&index_ctx);
+        idx_value = repl_eval_expr(&index_ctx);
         value = repl_eval_expr(&rhs_ctx);
         if (vars && nv > 0) {
             local_index_vars = input_has_expr_vars(index_expr, vars, nv);
@@ -1471,10 +1472,11 @@ static int flatten_scratch_assign(FlattenContext *ctx, const GLCmd *src_cmd,
                 vars, var_deps, nv, 0, 1);
     repl_flatten_expr_note_value(&ctx->expr, assign_deps);
 
-    if (elem_idx < 0 || elem_idx >= REPL_SCRATCH_ARRAY_LEN) {
+    elem_idx = repl_eval_scratch_elem_index(idx_value);
+    if (elem_idx < 0) {
         char msg[REPL_DIAG_TEXT_MAX];
         snprintf(msg, sizeof(msg),
-                 "scratch array index out of range: %d", elem_idx);
+                 "scratch array index out of range: %g", (double)idx_value);
         flatten_fail(ctx, msg);
         prof_accum_end(PROF_FLATTEN_SCRATCH_ASSIGN);
         return 0;
@@ -2050,10 +2052,10 @@ static int rebake_one_cmd(const ReplRebakeOptions *o, int k,
         int elem_idx;
         if (!ok_idx || !ok_rhs)
             return 1;   /* extraction-failure case: keep baked args */
-        elem_idx = (int)idx_f;
-        if (elem_idx < 0 || elem_idx >= REPL_SCRATCH_ARRAY_LEN) {
+        elem_idx = repl_eval_scratch_elem_index(idx_f);
+        if (elem_idx < 0) {
             snprintf(result->status, sizeof(result->status),
-                     "scratch array index out of range: %d", elem_idx);
+                     "scratch array index out of range: %g", (double)idx_f);
             return 0;
         }
         repl_eval_scratch_set((int)cmd->args[0], elem_idx, value);

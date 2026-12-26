@@ -764,7 +764,8 @@ ReplExprValue repl_expr_program_eval(const ReplExprCache *cache, int prog,
             /* Out-of-range reads yield 0, matching eval_primary's
              * error-and-0.0f. The dependency remains that of the index;
              * see the value-position rules in expr_program.h. */
-            (void)repl_eval_scratch_get(ins->a, (int)stack[sp - 1], &v);
+            (void)repl_eval_scratch_get(
+                ins->a, repl_eval_scratch_elem_index(stack[sp - 1]), &v);
             stack[sp - 1] = v;
             break;
         }

@@ -158,7 +158,7 @@ at build time, like the example catalog.
 | [`normalize.c`](normalize.c) / `.h` | Parse-and-normalize pipeline |
 | [`eval.c`](eval.c) / `.h` | Expression evaluator, predefined-variable lookup, REPL↔C translation |
 | [`compile.c`](compile.c) / `.h` | Pure validators → [`ReplCompiledChange`](compile.h#L121) (never mutates) |
-| [`apply.c`](apply.c) / `.h` | Applies a compiled change to REPL runtime state (cmd store + predef/scratch/alias ops) |
+| [`apply.c`](apply.c) / `.h` | Applies a compiled change to REPL runtime state (cmd store + predef/alias ops) |
 | [`command_store.c`](command_store.c) / `.h` | Low-level [`GLCmd`](command.h#L127) array mechanics (insert/replace/delete/load) |
 | [`load.c`](load.c) / `.h` | Non-editor line loader + apply transaction (import/example/tutorial/tests) |
 | [`replace.c`](replace.c) / `.h`, [`comment_toggle.c`](comment_toggle.c) / `.h` | Range transactions - whole-document rebuild behind find/replace, and the Ctrl+/ range + direction. Both are invalid at every intermediate step, so both run under a [`SceneSnapshot`](scene_snapshot.h#L17) restored wholesale on any rejection (`ARCHITECTURE.md` §4.5) |

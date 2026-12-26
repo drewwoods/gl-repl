@@ -675,6 +675,99 @@ static void test_assign_defers_variable_index_check(void) {
                  scratch_value(0, 3), 1.0f, 1e-6f);
 }
 
+/* NaN and floats beyond int have no cell. Converting one to int first is
+ * undefined: on arm64 a NaN index used to land in cell 0. */
+static void test_assign_index_without_a_cell(void) {
+    static const char *const literal[] = {
+        "A[NAN] = 1;", "A[INFINITY] = 1;", "A[1e20] = 1;", "A[-1] = 1;",
+        "n = A[NAN];", "n = A[1e20];",
+    };
+    static const char *const bad_k[] = { "k = NAN;", "k = -1e20;" };
+
+    for (int i = 0; i < (int)(sizeof(literal) / sizeof(literal[0])); i++) {
+        glr_ctrl_reset_all();
+        editor_feed_line("static float n;");
+        editor_feed_line(literal[i]);
+        ASSERT_INT(literal[i], repl_state_document_count(), 1);
+        ASSERT_TRUE("literal index: says why",
+                    strstr(ui_state_status().text,
+                           "scratch array index out of range: ") != NULL);
+    }
+
+    for (int i = 0; i < (int)(sizeof(bad_k) / sizeof(bad_k[0])); i++) {
+        glr_ctrl_reset_all();
+        repl_eval_scratch_set(0, 0, 5.0f);
+        editor_feed_line("static float k = 1, n = 3;");
+        editor_feed_line(bad_k[i]);
+        editor_feed_line("n = A[k];");
+        editor_feed_line("A[k] = 1;");
+        ASSERT_INT("variable index: every row commits",
+                   repl_state_document_count(), 4);
+        repl_refresh_flat_program(repl_state_document_count());
+        ASSERT_FLOAT("variable index: the read gives 0",
+                     live_value("n"), 0.0f, 1e-6f);
+        ASSERT_FLOAT("variable index: no cell is written",
+                     scratch_value(0, 0), 5.0f, 1e-6f);
+        ASSERT_TRUE("variable index: the frame says why",
+                    strstr(ui_state_status().text,
+                           "scratch array index out of range: ") != NULL);
+    }
+}
+
+/* Compile answers from ctx->predef. A variable the live table does not have
+ * must still count as one, or its row is frozen - and A[k] rejected. */
+static void test_compile_finds_variables_in_its_context(void) {
+    static const char *const rows[] = {
+        "A[k] = 1;", "A[0] = k;", "A[0] = {k, 1};", "n = k;",
+        "if(k > 0) {", "for(i, 0, k) {",
+    };
+    ExprVar vars[2];
+
+    memset(vars, 0, sizeof(vars));
+    snprintf(vars[0].name, sizeof(vars[0].name), "n");
+    snprintf(vars[1].name, sizeof(vars[1].name), "k");
+    vars[1].value = 20.0f;
+
+    glr_ctrl_reset_all();
+    for (int i = 0; i < (int)(sizeof(rows) / sizeof(rows[0])); i++) {
+        ReplCompileContext ctx =
+            repl_compile_context_from_live(editor_state_edit_line());
+        ReplCompiledChange change;
+        char err[REPL_DIAG_TEXT_MAX] = "";
+
+        ctx.predef = (ReplPredefView){ .vars = vars, .count = 2 };
+        ASSERT_INT(rows[i],
+                   repl_compile_dispatch(rows[i], &ctx, &change,
+                                         err, sizeof(err)), REPL_COMPILE_OK);
+        ASSERT_STR("context variable: no error", err, "");
+        ASSERT_INT("context variable: the row has variables",
+                   change.cmds[0].has_vars, 1);
+    }
+}
+
+/* Committing an assignment does not run it, so the status must not report a
+ * value the row has not produced. */
+static void test_assign_status_shows_what_was_committed(void) {
+    static const struct { const char *line, *status; } cases[] = {
+        { "n = n + 1;",        "n = n + 1" },
+        { "n = n % 4; // wrap", "n = n % 4" },
+        { "n = 2 * 3;",        "n = 6" },
+        { "A[k] = 1;",         "A[k] = 1" },
+        { "A[k + 1] = n * 2;", "A[k + 1] = n * 2" },
+        { "A[1 + 2] = 2 * 3;", "A[3] = 6" },
+        { "A[2] = n;",         "A[2] = n" },
+    };
+
+    for (int i = 0; i < (int)(sizeof(cases) / sizeof(cases[0])); i++) {
+        glr_ctrl_reset_all();
+        editor_feed_line("static float n = 5, k = 20;");
+        editor_feed_line(cases[i].line);
+        ASSERT_INT("status: the row commits", repl_state_document_count(), 2);
+        UiStatusState st = ui_state_status();
+        ASSERT_STR(cases[i].line, st.text, cases[i].status);
+    }
+}
+
 /* Regression: when a later variable assignment overwrites an earlier
  * decl row, the staged CMD_VAR_ASSIGN must be rebased to the post-
  * undeclare slot index before the replacement lands. Pre-fix the
@@ -2781,6 +2874,9 @@ int main(void) {
     test_assign_in_block_leaves_live_values_to_flatten();
     test_assign_runs_once_per_flatten_not_on_commit();
     test_assign_defers_variable_index_check();
+    test_assign_index_without_a_cell();
+    test_compile_finds_variables_in_its_context();
+    test_assign_status_shows_what_was_committed();
     test_overwrite_earlier_decl_with_later_assign_rebases_slot();
     test_overwrite_decl_ignores_shadowed_param_refs();
     test_overwrite_assign_ignores_shadowed_param_refs();

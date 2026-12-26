@@ -24,9 +24,10 @@
  * Reading guide - entry points and what they emit:
  *   repl_compile_float_decl         INSERT_ONE / REPLACE_ONE  +
  *                                   DECLARE / UNDECLARE / SET_VALUE
- *   repl_compile_var_assign         INSERT_ONE / REPLACE_ONE  +
- *                                   SET_VALUE (+ UNDECLARE on
- *                                   decl-row overwrite)
+ *   repl_compile_var_assign         INSERT_ONE / REPLACE_ONE
+ *                                   (+ UNDECLARE on decl-row
+ *                                   overwrite); sets no value -
+ *                                   flatten runs the row
  *   repl_compile_set_predef_value   REPLACE_ONE on the decl
  *                                   initializer that backs the named
  *                                   variable; pure SET_VALUE if no
@@ -281,6 +282,27 @@ static int compile_set_err(char *err, int err_size, const char *fmt, ...) {
     vsnprintf(err, (size_t)err_size, fmt, ap);
     va_end(ap);
     return REPL_COMPILE_ERROR;
+}
+
+/* input_has_any_visible_vars() for this file's contract: the globals come from
+ * the context, not the live table. */
+static int compile_input_has_vars(const char *s, const ReplCompileContext *ctx,
+                                  ExprVar *vars, int num_vars) {
+    return repl_eval_input_has_predef_vars_in(s, ctx->predef) ||
+           input_has_expr_vars(s, vars, num_vars);
+}
+
+/* Committing an assignment does not run it, so an expression with variables
+ * has no value to report yet; the status shows its text instead. */
+static void compile_set_assign_message(ReplCompiledChange *out,
+                                       const char *target, const char *rhs,
+                                       int has_rhs_vars, float val) {
+    if (has_rhs_vars)
+        snprintf(out->commit_message, sizeof(out->commit_message),
+                 "%s = %s", target, rhs);
+    else
+        snprintf(out->commit_message, sizeof(out->commit_message),
+                 "%s = %g", target, (double)val);
 }
 
 /* Explain a name the language will never accept as a variable.
@@ -1910,7 +1932,7 @@ static ReplCompileResult compile_var_assign_block_scratch(
                                  ctx->predef.vars, ctx->predef.count };
             vals[k] = repl_eval_expr(&cell_ctx);
         }
-        if (input_has_any_visible_vars(cell, vis_n > 0 ? vis : NULL, vis_n))
+        if (compile_input_has_vars(cell, ctx, vis, vis_n))
             has_cell_vars = 1;
     }
 
@@ -2024,10 +2046,11 @@ static ReplCompileResult compile_var_assign_indexed_scratch(
     int scratch_array_idx = repl_eval_scratch_array_index(name);
     ExprCtx idx_ctx;
     ExprCtx rhs_ctx;
-    int elem_idx;
+    int elem_idx = 0;
     float val;
     int has_index_vars;
     int has_rhs_vars;
+    char target[MAX_LINE_LEN];
 
     if (scratch_array_idx < 0)
         return compile_set_err(err, err_size, "unknown array '%s'", name);
@@ -2057,19 +2080,23 @@ static ReplCompileResult compile_var_assign_indexed_scratch(
                          ctx->predef.vars, ctx->predef.count };
     rhs_ctx = (ExprCtx){ rhs, vis_n > 0 ? vis : NULL, vis_n, NULL, 0,
                          ctx->predef.vars, ctx->predef.count };
-    elem_idx = (int)repl_eval_expr(&idx_ctx);
-    has_index_vars = input_has_any_visible_vars(index_expr,
-                                                vis_n > 0 ? vis : NULL, vis_n);
+    has_index_vars = compile_input_has_vars(index_expr, ctx, vis, vis_n);
     /* A variable index has no value yet: `k = 3; A[k] = 1;` would be judged
-     * on k from before `k = 3` ran. Flatten checks the real one. */
-    if ((elem_idx < 0 || elem_idx >= REPL_SCRATCH_ARRAY_LEN) &&
-        !has_index_vars)
-        return compile_set_err(err, err_size,
-                               "scratch array index out of range: %d", elem_idx);
+     * on k from before `k = 3` ran. Flatten evaluates and checks it. */
+    if (has_index_vars) {
+        snprintf(target, sizeof(target), "%s[%s]", name, index_expr);
+    } else {
+        float idx_value = repl_eval_expr(&idx_ctx);
+        elem_idx = repl_eval_scratch_elem_index(idx_value);
+        if (elem_idx < 0)
+            return compile_set_err(err, err_size,
+                                   "scratch array index out of range: %g",
+                                   (double)idx_value);
+        snprintf(target, sizeof(target), "%s[%d]", name, elem_idx);
+    }
 
     val = repl_eval_expr(&rhs_ctx);
-    has_rhs_vars = input_has_any_visible_vars(rhs,
-                                              vis_n > 0 ? vis : NULL, vis_n);
+    has_rhs_vars = compile_input_has_vars(rhs, ctx, vis, vis_n);
 
     cmd->type = CMD_SCRATCH_ASSIGN;
     cmd->valid = 1;
@@ -2079,8 +2106,7 @@ static ReplCompileResult compile_var_assign_indexed_scratch(
     cmd->num_args = 3;
     cmd->has_vars = has_index_vars || has_rhs_vars;
 
-    snprintf(out->commit_message, sizeof(out->commit_message),
-             "%s[%d] = %g", name, elem_idx, (double)val);
+    compile_set_assign_message(out, target, rhs, has_rhs_vars, val);
     return REPL_COMPILE_OK;
 }
 
@@ -2140,8 +2166,7 @@ static ReplCompileResult compile_var_assign_scalar(
     eval_ctx = (ExprCtx){ rhs, vis_n > 0 ? vis : NULL, vis_n, NULL, 0,
                           ctx->predef.vars, ctx->predef.count };
     val = repl_eval_expr(&eval_ctx);
-    has_rhs_vars = input_has_any_visible_vars(rhs,
-                                              vis_n > 0 ? vis : NULL, vis_n);
+    has_rhs_vars = compile_input_has_vars(rhs, ctx, vis, vis_n);
 
     cmd->type     = CMD_VAR_ASSIGN;
     cmd->valid    = 1;
@@ -2151,8 +2176,7 @@ static ReplCompileResult compile_var_assign_scalar(
                               * REPL_VAR_IDX_LOCAL for a scoped target */
     cmd->has_vars = has_rhs_vars;
 
-    snprintf(out->commit_message, sizeof(out->commit_message),
-             "%s = %g", name, (double)val);
+    compile_set_assign_message(out, name, rhs, has_rhs_vars, val);
     return REPL_COMPILE_OK;
 }
 
@@ -2287,11 +2311,10 @@ ReplCompileResult repl_compile_var_assign(const char *input,
 
     /* Overwrite-feasibility check + UNDECLARE operations. Mirrors the
      * float-decl overwrite check; the in-use predicate skips the line
-     * being replaced. SET_VALUE and UNDECLARE ordering is irrelevant:
-     * repl_apply_predef_ops runs independent passes per op kind. When
-     * queued undeclares remove lower predef slots, rebase the staged
-     * CMD_VAR_ASSIGN slot to the post-undeclare index before publish. */
-    int op_count = out->predef_op_count;
+     * being replaced. When queued undeclares remove lower predef slots,
+     * rebase the staged CMD_VAR_ASSIGN slot to the post-undeclare index
+     * before publish. */
+    int op_count = 0;
     int old_decl_is_local = overwriting_decl &&
                             old_decl->var_idx == REPL_VAR_IDX_LOCAL;
     if (overwriting_decl) {
@@ -2838,9 +2861,7 @@ ReplCompileResult repl_compile_uncomment_line(int line_idx,
         int vis_n = collect_visible_vars_in(ctx->text, ctx->document_cmds,
                                             ctx->document_count, line_idx,
                                             vis, MAX_EXPR_VARS, NULL, NULL);
-        int preserve_expr = input_has_any_visible_vars(stripped,
-                                                       vis_n > 0 ? vis : NULL,
-                                                       vis_n);
+        int preserve_expr = compile_input_has_vars(stripped, ctx, vis, vis_n);
         GLCmd parsed_cmd;
         char parsed_text[MAX_LINE_LEN];
         memset(&parsed_cmd, 0, sizeof(parsed_cmd));
@@ -3145,9 +3166,8 @@ ReplCompileResult repl_compile_if_branch_kernel(const char *input,
             out->branch.args[0] = repl_eval_expr(&cond_ctx);
         }
         out->branch.num_args = 1;
-        out->branch.has_vars = input_has_any_visible_vars(cond_text,
-                                                          visible_vars,
-                                                          visible_nv);
+        out->branch.has_vars = compile_input_has_vars(cond_text, ctx,
+                                                      visible_vars, visible_nv);
 
         if (!repl_format_fits(out->branch_text, sizeof(out->branch_text),
                               "%s} else if(%s) {", out->indent, cond_text)) {
@@ -3347,8 +3367,8 @@ ReplCompileResult repl_compile_if_block_kernel(const char *input,
     out->ib.type    = CMD_IF_BEGIN;
     out->ib.args[0] = cond_val;
     out->ib.valid   = 1;
-    out->ib.has_vars = input_has_any_visible_vars(cond_text,
-                                                  visible_vars, visible_nv);
+    out->ib.has_vars = compile_input_has_vars(cond_text, ctx,
+                                              visible_vars, visible_nv);
 
     /* Trim cond_text in place for canonical formatting. */
     char *ct = cond_text;
@@ -3807,7 +3827,7 @@ ReplCompileResult repl_compile_for_loop_kernel(const char *input,
         return REPL_COMPILE_ERROR;
     }
 
-    if (input_has_any_visible_vars(ra, out->visible_vars, out->visible_nv)) {
+    if (compile_input_has_vars(ra, ctx, out->visible_vars, out->visible_nv)) {
         out->fb.has_vars = 1;
         if (!repl_format_fits(out->fb_text, sizeof(out->fb_text),
                               "%sfor(%s, %s) {",

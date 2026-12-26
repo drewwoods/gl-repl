@@ -1053,7 +1053,7 @@ flat command - its first expansion, or its last when the snapshot's
 `normal_args` from the already-substituted flat command. For normal guides it
 also walks forward to find the live anchor point, because source-line parsing
 alone cannot know the world-space vertex the normal belongs to. Argument-slot
-parsing uses [`repl_scan_next_arg_delim()`](../src/repl/eval.h#L451) so nested expressions such as
+parsing uses [`repl_scan_next_arg_delim()`](../src/repl/eval.h#L456) so nested expressions such as
 `cos(i + phase)` do not truncate at an inner comma/paren.
 
 ##### Live transform guides (render-while-typing)
@@ -3544,17 +3544,6 @@ work can either close the gap or document the intentional behaviour.
   unrolled `for(i, 0, 1000000)` body would specifically hit the visit
   budget; a single deeply nested mutual-recursion would specifically hit the
   depth limit.
-
-### Known TODO with no regression test yet
-
-- **SET_VALUE drop on decl-row overwrite (different name).**
-  `repl_compile_var_assign` in [`src/repl/compile.c`](../src/repl/compile.c) documents (line ~889) that
-  when an assignment overwrites a `CMD_VAR_DECLARE` whose dropped names
-  include a name *other* than the assigned identifier, the salvage block
-  reorders the `predef_op` list in a way that turns the SET_VALUE into a
-  duplicate UNDECLARE. The behaviour is benign because `repl_apply_predef_ops`
-  is idempotent, but the SET_VALUE for the assigned name is silently
-  dropped on this path. The TODO calls for a focused test before fixing.
 
 ### Covered - keep tests around
 

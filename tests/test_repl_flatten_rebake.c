@@ -18,6 +18,7 @@
  * rebake (not a full flatten), a structural change refuses it, and a failed
  * rebake leaves the baseline restored.
  */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -645,6 +646,24 @@ static void test_midwalk_failure_rolls_back_before_full(void) {
                 n_idx >= 0 && g_predef_vars_mut[n_idx].value == 2.0f);
 }
 
+/* The rebake re-evaluates A[index] itself, so it needs the same refusal as
+ * the full flatten: a NaN index has no cell, and must not become cell 0. */
+static void test_index_without_a_cell_refuses_rebake(void) {
+    const char *const scene[] = { "A[0] = 5;", "A[t] = 1;", NULL };
+    float cell = 0.0f;
+
+    printf("--- refresh: NaN array index refuses the rebake ---\n");
+    load_scene(scene);
+    repl_state_time_set(1.0f);
+    ASSERT_INT("in-range index rebakes",
+               repl_refresh_flat_program(0), REPL_FLAT_REFRESH_REBAKE);
+    repl_state_time_set(NAN);
+    ASSERT_INT("NaN index falls back to full",
+               repl_refresh_flat_program(0), REPL_FLAT_REFRESH_FULL);
+    ASSERT_TRUE("NaN index leaves A[0] alone",
+                repl_eval_scratch_get(0, 0, &cell) && cell == 5.0f);
+}
+
 static void test_negative_flat_count_is_invalid(void) {
     ReplRebakeOptions options;
     ReplRebakeResult result;
@@ -847,6 +866,7 @@ int main(void) {
     test_structural_change_takes_full_flatten();
     test_not_ok_routes_to_full_flatten();
     test_midwalk_failure_rolls_back_before_full();
+    test_index_without_a_cell_refuses_rebake();
     test_negative_flat_count_is_invalid();
     test_real_scene_time_routes();
     test_refresh_profile_frame_aggregation();

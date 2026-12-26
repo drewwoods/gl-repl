@@ -186,6 +186,14 @@ static int scratch_elem_in_range(int elem_idx) {
     return elem_idx >= 0 && elem_idx < REPL_SCRATCH_ARRAY_LEN;
 }
 
+int repl_eval_scratch_elem_index(float index) {
+    /* Compare before the cast: converting NaN or an out-of-range float to
+     * int is undefined, and arm64 turns NaN into a valid-looking 0. */
+    if (!(index > -1.0f && index < (float)REPL_SCRATCH_ARRAY_LEN))
+        return -1;
+    return (int)index;
+}
+
 int repl_eval_scratch_get(int array_idx, int elem_idx, float *out) {
     if (array_idx < 0 || array_idx >= REPL_SCRATCH_ARRAY_COUNT ||
         !scratch_elem_in_range(elem_idx) || !out)
@@ -974,11 +982,12 @@ static int validate_expression_idents_range(
                     .predef_vars = cfg->predef.vars,
                     .predef_count = cfg->predef.count,
                 };
-                int elem_idx = (int)repl_eval_expr(&idx_ctx);
-                if (!scratch_elem_in_range(elem_idx)) {
+                float idx_value = repl_eval_expr(&idx_ctx);
+                if (repl_eval_scratch_elem_index(idx_value) < 0) {
                     if (err)
                         snprintf(err, (size_t)errsz,
-                                 "scratch array index out of range: %d", elem_idx);
+                                 "scratch array index out of range: %g",
+                                 (double)idx_value);
                     return 0;
                 }
             }
@@ -1189,6 +1198,10 @@ int repl_eval_validate_expression_idents(
 }
 
 int repl_eval_input_has_predef_vars(const char *s) {
+    return repl_eval_input_has_predef_vars_in(s, repl_eval_predef_view());
+}
+
+int repl_eval_input_has_predef_vars_in(const char *s, ReplPredefView predef) {
     while (*s) {
         if (s[0] == '/' && s[1] == '/')
             break;
@@ -1199,9 +1212,9 @@ int repl_eval_input_has_predef_vars(const char *s) {
         int len = (int)(s - start);
         if (len == 1 && (*start == 'A' || *start == 'B' || *start == 'C'))
             return 1;
-        for (int pv = 0; pv < g_num_predef_vars; pv++) {
-            int nlen = (int)strlen(g_predef_vars[pv].name);
-            if (nlen == len && strncmp(start, g_predef_vars[pv].name, len) == 0)
+        for (int pv = 0; pv < predef.count; pv++) {
+            int nlen = (int)strlen(predef.vars[pv].name);
+            if (nlen == len && strncmp(start, predef.vars[pv].name, len) == 0)
                 return 1;
         }
     }
@@ -1324,10 +1337,11 @@ static float eval_primary(ExprCtx *ctx) {
                 }
                 ctx->p++;
 
-                int elem_idx = (int)idx_value;
+                int elem_idx = repl_eval_scratch_elem_index(idx_value);
                 float value = 0.0f;
                 if (!repl_eval_scratch_get(scratch_idx, elem_idx, &value)) {
-                    expr_write_err(ctx, "scratch array index out of range: %d", elem_idx);
+                    expr_write_err(ctx, "scratch array index out of range: %g",
+                                   (double)idx_value);
                     return 0.0f;
                 }
                 return value;

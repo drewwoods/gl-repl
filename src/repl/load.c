@@ -2,8 +2,8 @@
  * src/repl/load.c -- Apply orchestration for non-editor source loading.
  *
  * Drives compile (via repl_compile_*) into the non-editor apply transaction:
- * source-document write, predef/scratch side effects, command-store mutation,
- * and alias publication.
+ * source-document write, predef side effects, command-store mutation, and
+ * alias publication.
  *
  * Lives in its own module so src/repl/compile.c can stay a pure validator
  * (per the file's contract: never writes the editor buffer / command

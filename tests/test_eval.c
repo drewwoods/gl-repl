@@ -611,6 +611,12 @@ static void run_tests(void) {
                      sqrtf(10.0f * 10.0f + 20.0f * 20.0f));
         ASSERT_FLOAT("max(A[0], A[1]) - min(A[0], A[1])", 10.0f);
 
+        ASSERT_FLOAT("A[1.9]", 20.0f);             /* truncates, like C */
+        ASSERT_FLOAT("A[-0.5]", 10.0f);
+        ASSERT_FLOAT("A[NAN]", 0.0f);              /* no such cell */
+        ASSERT_FLOAT("A[INFINITY]", 0.0f);
+        ASSERT_FLOAT("A[1e20]", 0.0f);
+
         repl_eval_reset_scratch_arrays();
     }
 

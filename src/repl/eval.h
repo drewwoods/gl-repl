@@ -223,6 +223,9 @@ void repl_eval_bind_scratch_storage(
     float arrays[REPL_SCRATCH_ARRAY_COUNT][REPL_SCRATCH_ARRAY_LEN]);
 void repl_eval_reset_scratch_arrays(void);
 int  repl_eval_scratch_array_index(const char *name);
+/* The cell a computed index names, truncated toward zero like C's (int), or
+ * -1 when there is none - NaN and values too big for an int included. */
+int  repl_eval_scratch_elem_index(float index);
 int  repl_eval_scratch_get(int array_idx, int elem_idx, float *out);
 int  repl_eval_scratch_set(int array_idx, int elem_idx, float value);
 void repl_eval_copy_scratch_arrays(
@@ -305,6 +308,8 @@ int  repl_eval_named_constant(const char *name, float *out);
 /* Query: does input contain references to runtime-bound values (predef vars or
  * scratch arrays), not just literals? */
 int  repl_eval_input_has_predef_vars(const char *s);
+/* Context-driven variant: `predef` instead of the live table. */
+int  repl_eval_input_has_predef_vars_in(const char *s, ReplPredefView predef);
 /* Look up a variable by name; returns index in g_predef_vars, or -1 if not found. */
 int  repl_eval_find_predef_var_idx(const char *name);
 /* Context-driven variant: search an explicit predef table (no live read).

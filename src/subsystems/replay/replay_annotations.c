@@ -244,8 +244,9 @@ static void replay_subst_scratch_reads(
                     if (replay_eval_expr_with_state(flat_idx, index_expr,
                                                     predef, scratch_arrays,
                                                     &index_value)) {
-                        int elem_idx = (int)index_value;
-                        if (elem_idx >= 0 && elem_idx < REPL_SCRATCH_ARRAY_LEN) {
+                        int elem_idx =
+                            repl_eval_scratch_elem_index(index_value);
+                        if (elem_idx >= 0) {
                             oi += snprintf(out + oi, out_size - oi, "%g",
                                            scratch_arrays[array_idx][elem_idx]);
                             p = close + 1;

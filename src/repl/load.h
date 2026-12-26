@@ -27,7 +27,7 @@ typedef struct ReplLoadTransactionResult {
  * transaction:
  *   1. preflight command-store feasibility before any mutation,
  *   2. write source text through source_document,
- *   3. apply predef/scratch side effects,
+ *   3. apply predef side effects,
  *   4. apply the command-store change,
  *   5. publish function-alias changes after command-store success.
  *

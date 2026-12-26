@@ -174,6 +174,7 @@ static void test_parity_corpus(void) {
         "A[i]",              /* i == 3 */
         "A[0 + 0]", "A[1 - 1]", "B[i - 1]",
         "A[20]", "A[-1]",    /* out of range -> 0, evaluation continues */
+        "A[NAN]", "A[1e20]", "B[0 - INFINITY]",
         "A[A[1]]",           /* nested subscript (A[1] == 0 -> A[0]) */
         "A[0] * 2 + 1",
         /* whitespace forms */

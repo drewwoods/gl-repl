@@ -448,9 +448,8 @@ cursor because pipeline code does not call editor accessors.
 [`apply.c`](apply.c) is the dual. [`repl_apply_compiled_change()`](apply.h#L74) mutates the
 REPL runtime command array **only** - it does not touch source text,
 status, undo, predef registrations, or aliases. Those cascades are
-separate calls (`repl_apply_predef_ops`, `repl_apply_scratch_ops`,
-`repl_apply_alias_ops`) so the orchestrator can sequence them correctly
-relative to undo capture.
+separate calls (`repl_apply_predef_ops`, `repl_apply_alias_ops`) so the
+orchestrator can sequence them correctly relative to undo capture.
 
 ### 4.2 [`ReplCompiledChange`](compile.h#L121) - the descriptor
 

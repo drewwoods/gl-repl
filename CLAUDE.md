@@ -363,7 +363,7 @@ Load-bearing single-source-of-truth files: [`src/app/glr_defaults.h`](src/app/gl
   subset predicate). That's the *control-flow* taxonomy;
   [`CmdSyntaxCategory`](src/repl/command_spec.h#L152) is the separate *visual* one - don't fold one through
   the other. A drift test in [`tests/test_replay_walk.c`](tests/test_replay_walk.c) asserts agreement.
-- Splitting comma-separated call args: [`repl_scan_next_arg_delim()`](src/repl/eval.h#L451) from
+- Splitting comma-separated call args: [`repl_scan_next_arg_delim()`](src/repl/eval.h#L456) from
   [`src/repl/eval.h`](src/repl/eval.h), never bare `strchr(s, ',')` - those
   are paren-naive and truncate `cos(i + phase)`.
 - **Keyboard bindings**: one [`keymap.h`](keymap.h) pair per action; call
@@ -377,7 +377,7 @@ Load-bearing single-source-of-truth files: [`src/app/glr_defaults.h`](src/app/gl
   macOS Cmd+letter is normalized to Ctrl form at the top of
   `glr_ctrl_keyboard`.
 - Expression variables: [`ExprVar`](src/repl/eval.h#L136) in eval.h; predef set via
-  `repl_state_variables()` + [`repl_eval_declare_predef_var()`](src/repl/eval.h#L319).
+  `repl_state_variables()` + [`repl_eval_declare_predef_var()`](src/repl/eval.h#L324).
 
 ## Architecture - agent gotchas
 
@@ -484,7 +484,7 @@ is [`repl_parse_and_normalize()`](src/repl/normalize.h#L20) → `parse_command()
   before the run rather than splitting it. Editing an existing decl
   overwrites in place (carried-over names are exempt from the dup check).
 - No-op in executor/flatten - registration happens at commit time via
-  [`repl_eval_declare_predef_var()`](src/repl/eval.h#L319). Locals register
+  [`repl_eval_declare_predef_var()`](src/repl/eval.h#L324). Locals register
   nowhere: `flatten_bind_func_locals` re-derives them from
   `payload.decl.names[]` per call.
 - [`GLCmd`](src/repl/command.h#L127) payload is a tagged union keyed on `type`
@@ -579,7 +579,7 @@ only (`check-repl-export-via-bridge`).
 **The exported expression must evaluate in float, like the evaluator.** C
 promotes on any `double` it sees, and the evaluator (`eval_term` /
 `eval_additive`, all `float`) rounds after every operation instead - so
-[`repl_eval_expr_to_c()`](src/repl/eval.h#L527) lowers `PI`/`TAU`/`e` through
+[`repl_eval_expr_to_c()`](src/repl/eval.h#L532) lowers `PI`/`TAU`/`e` through
 `(float)` casts and suffixes fractional literals (`1.2` → `1.2f`). Integers
 stay bare: C converts an int operand without promoting the expression, which
 is also what keeps `A[2]` and `0xFF` intact. Canonical REPL text carries no
